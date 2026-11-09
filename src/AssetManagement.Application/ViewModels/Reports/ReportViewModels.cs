@@ -48,6 +48,9 @@ namespace AssetManagement.Application.ViewModels
         public bool UsesForwardPeriods { get; set; }
 
         public string RequiredPermission { get; set; }
+
+        /// <summary>Linked items (migration 114): the report offers "Combine linked items" (default on).</summary>
+        public bool SupportsLinkedItems { get; set; }
     }
 
     public class ReportLookupVm
@@ -85,6 +88,9 @@ namespace AssetManagement.Application.ViewModels
         public string SortBy { get; set; }
 
         public string SortDirection { get; set; }
+
+        /// <summary>Linked items (migration 114): null/true = count linked sub-types together (default); false = separately.</summary>
+        public bool? CombineLinked { get; set; }
 
         /// <summary>Optional host base URL (e.g. https://app.example.com) for absolute logo URLs in HTML/PDF exports.</summary>
         public string ApplicationBaseUrl { get; set; }

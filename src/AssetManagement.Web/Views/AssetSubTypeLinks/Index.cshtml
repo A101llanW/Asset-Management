@@ -1,0 +1,85 @@
+@model System.Collections.Generic.IList<AssetManagement.Application.ViewModels.AssetSubTypeLinkGroupVm>
+@using System.Linq
+@{
+    ViewBag.Title = "Linked items";
+    var available = ViewBag.Available is bool && (bool)ViewBag.Available;
+    var canManage = ViewBag.CanManage is bool && (bool)ViewBag.CanManage;
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Linked items",
+    Subtitle = "Sub-types of the same asset type that are one physical item under different names (e.g. a Senior school chair and the KG / Prep chair). Reports, the asset list grouped by sub-type and search count them together.",
+    PrimaryActionUrl = available && canManage ? Url.Action("Create") : null,
+    PrimaryActionLabel = available && canManage ? "Link sub-types" : null,
+    SecondaryActionUrl = Url.Action("Index", "Settings"),
+    SecondaryActionLabel = "Settings"
+})
+@if (!available)
+{
+    <div class="alert alert-warning">Linked items are not available yet: database migration 114 (AssetSubTypeLink) has not been applied to this database.</div>
+}
+else if (!Model.Any())
+{
+    <div class="card card-kpi">
+        <div class="card-body am-empty-state">
+            <p class="mb-1 fw-medium">No linked items yet.</p>
+            <p class="text-muted small mb-0">
+                Link two or more sub-types of one asset type so they are counted as one item.
+                @if (!canManage)
+                {
+                    <span>Ask a Company Admin (permission "Manage Linked Items").</span>
+                }
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card card-kpi">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Report name</th>
+                        <th>Category / type</th>
+                        <th>Linked sub-types</th>
+                        <th class="text-end">Units</th>
+                        @if (canManage)
+                        {
+                            <th class="text-end pe-3">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in Model)
+                    {
+                        <tr>
+                            <td class="ps-3 fw-bold">@group.ReportName <span class="badge bg-info-subtle text-info-emphasis ms-1">Linked</span></td>
+                            <td>@group.AssetCategoryName / @group.AssetTypeName</td>
+                            <td>
+                                @foreach (var member in group.Members)
+                                {
+                                    <div>
+                                        <a href="@Url.Action("Details", "AssetSubTypes", new { id = member.AssetSubTypeId })">@member.Name</a>
+                                        <span class="text-muted small">(@member.ActiveAssetCount)</span>
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-end">@group.Members.Sum(x => x.ActiveAssetCount)</td>
+                            @if (canManage)
+                            {
+                                <td class="text-end pe-3 text-nowrap">
+                                    <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Edit", new { id = group.Id })">Edit</a>
+                                    <form method="post" action="@Url.Action("Delete", new { id = group.Id })" class="d-inline" onsubmit="return confirm('Remove this linked item? Its sub-types will be counted separately again. No asset is changed.');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

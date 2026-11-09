@@ -63,6 +63,9 @@ namespace AssetManagement.Application.Services
                 case "asset-depreciation":
                     context = BuildAssetDepreciationContext(request, period);
                     break;
+                case LinkedItemsReportKey:
+                    context = BuildLinkedItemsContext(request);
+                    break;
                 default:
                     throw new InvalidOperationException("Unknown report type: " + reportType);
             }
@@ -1196,6 +1199,7 @@ namespace AssetManagement.Application.Services
                 Status = request.Status,
                 SortBy = request.SortBy,
                 SortDirection = request.SortDirection,
+                CombineLinked = request.CombineLinked,
                 ApplicationBaseUrl = request.ApplicationBaseUrl
             };
         }
@@ -1238,6 +1242,11 @@ namespace AssetManagement.Application.Services
             if (!string.IsNullOrWhiteSpace(request.SortBy))
             {
                 parts.Add("Sort: " + request.SortBy + " " + (request.SortDirection ?? "asc"));
+            }
+
+            if (string.Equals((request.ReportType ?? string.Empty).Trim(), LinkedItemsReportKey, StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add(AssetSubTypeLinkRules.ShouldCombine(request.CombineLinked) ? "Linked items combined" : "Linked items listed separately");
             }
 
             return parts.Count == 0 ? "All records in scope" : string.Join("; ", parts);
@@ -1323,7 +1332,7 @@ namespace AssetManagement.Application.Services
         public static bool SupportsDateRange(this ReportExportRequestVm request)
         {
             var reportType = (request.ReportType ?? string.Empty).Trim().ToLowerInvariant();
-            return reportType != "department-summary";
+            return reportType != "department-summary" && reportType != ReportService.LinkedItemsReportKey;
         }
     }
 }

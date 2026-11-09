@@ -107,6 +107,10 @@
         setValue('.am-report-status', payload.Status);
         setValue('.am-report-sort', payload.SortBy);
         setValue('.am-report-sort-direction', payload.SortDirection);
+        var combineLinked = document.querySelector('.am-report-combine-linked[data-report-key="' + reportKey + '"]');
+        if (combineLinked && payload.CombineLinked !== undefined && payload.CombineLinked !== null) {
+            combineLinked.checked = String(payload.CombineLinked) !== 'false';
+        }
 
         var period = document.querySelector('.am-report-period[data-report-key="' + reportKey + '"]');
         if (period) {
@@ -235,6 +239,12 @@
         var status = document.querySelector('.am-report-status[data-report-key="' + reportKey + '"]');
         if (status && status.value) {
             payload.Status = status.value;
+        }
+
+        // Linked items (migration 114): only sent when the report offers it; unticked = list sub-types separately.
+        var combineLinked = document.querySelector('.am-report-combine-linked[data-report-key="' + reportKey + '"]');
+        if (combineLinked) {
+            payload.CombineLinked = combineLinked.checked ? 'true' : 'false';
         }
 
         var sort = document.querySelector('.am-report-sort[data-report-key="' + reportKey + '"]');

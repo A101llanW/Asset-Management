@@ -103,6 +103,22 @@
                             <dd class="col-sm-8">@singleLine.ClassificationLabel</dd>
                         }
                     }
+                    @{ var linkedStockHints = ViewBag.LinkedStockHints as System.Collections.Generic.IList<string>; }
+                    @if (linkedStockHints != null && linkedStockHints.Count > 0)
+                    {
+                        @* Migration 114 (Allan 2026-11-09): read-only hint when a line's sub-type has no free stock but a linked
+                           sub-type does. No transfer / fill action on purpose. *@
+                        <dt class="col-sm-4">Linked stock</dt>
+                        <dd class="col-sm-8" data-am-linked-stock-hint>
+                            <ul class="mb-0 ps-3">
+                                @foreach (var hint in linkedStockHints)
+                                {
+                                    <li>@hint</li>
+                                }
+                            </ul>
+                            <div class="form-text mt-0">For information only: these units are of a linked sub-type (same item, another name). Nothing is moved.</div>
+                        </dd>
+                    }
                     @if (Model.TargetAssetId.HasValue)
                     {
                         <dt class="col-sm-4">Tagged asset</dt>

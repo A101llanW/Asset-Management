@@ -13,7 +13,35 @@ namespace AssetManagement.Infrastructure.Queries
 {
     public class SearchQueryService : ISearchQueryService
     {
-        private static readonly string SearchSql = @"
+        internal static readonly string SearchSql = BuildSearchSql(false);
+
+        /// <summary>Search with linked items (migration 114): also returns units of sub-types linked to a match.</summary>
+        internal static readonly string LinkedSearchSql = BuildSearchSql(true);
+
+        /// <summary>
+        /// Linked item whose report name, or any member sub-type's name, matches the prefix, for the asset's own
+        /// sub-type. Same company throughout (asset, member, group, member sub-type).
+        /// </summary>
+        internal const string LinkedApplySql = @"
+OUTER APPLY (
+    SELECT TOP (1) slg.[ReportName] AS LinkedName
+    FROM [AssetSubTypeLinkMember] slm
+    INNER JOIN [AssetSubTypeLinkGroup] slg ON slg.[Id] = slm.[GroupId] AND slg.[OrganizationId] = slm.[OrganizationId] AND slg.[IsActive] = 1
+    WHERE a.[AssetSubTypeId] IS NOT NULL
+      AND slm.[AssetSubTypeId] = a.[AssetSubTypeId]
+      AND slm.[OrganizationId] = a.[OrganizationId]
+      AND (
+        slg.[ReportName] LIKE @Prefix
+        OR EXISTS (
+            SELECT 1 FROM [AssetSubTypeLinkMember] om
+            INNER JOIN [AssetSubType] ost ON ost.[Id] = om.[AssetSubTypeId] AND ost.[OrganizationId] = om.[OrganizationId]
+            WHERE om.[GroupId] = slg.[Id] AND om.[OrganizationId] = slg.[OrganizationId] AND ost.[Name] LIKE @Prefix)
+      )
+) lk";
+
+        private static string BuildSearchSql(bool includeLinked)
+        {
+            return @"
 SELECT TOP (@MaxResults)
     a.[Id] AS AssetId,
     a.[AssetTag],
@@ -36,10 +64,11 @@ SELECT TOP (@MaxResults)
             OR u.[Email] LIKE @Prefix
         ) THEN 1
         ELSE 0
-    END AS MatchCustodian
+    END AS MatchCustodian" + (includeLinked ? @",
+    lk.[LinkedName] AS LinkedItemName" : string.Empty) + @"
 FROM [Asset] a
 LEFT JOIN [Department] d ON d.[Id] = a.[DepartmentId]
-LEFT JOIN [Users] u ON u.[Id] = a.[CurrentCustodianId]
+LEFT JOIN [Users] u ON u.[Id] = a.[CurrentCustodianId]" + (includeLinked ? LinkedApplySql : string.Empty) + @"
 WHERE a.[OrganizationId] = @OrganizationId
   AND a.[IsActive] = 1
   AND " + SqlQueryHelper.FormatAssetDepartmentScopeSql("a") + @"
@@ -50,9 +79,11 @@ WHERE a.[OrganizationId] = @OrganizationId
     OR a.[AssetName] LIKE @Prefix
     OR d.[Name] LIKE @Prefix
     OR (ISNULL(u.[FirstName], '') + ' ' + ISNULL(u.[LastName], '')) LIKE @Prefix
-    OR u.[Email] LIKE @Prefix
+    OR u.[Email] LIKE @Prefix" + (includeLinked ? @"
+    OR lk.[LinkedName] IS NOT NULL" : string.Empty) + @"
   )
 ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
+        }
 
         private readonly ISqlConnectionFactory _connectionFactory;
         private readonly IOrganizationScopeService _organizationScope;
@@ -88,9 +119,10 @@ ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
             using (var connection = _connectionFactory.CreateConnection())
             {
                 connection.Open();
+                var includeLinked = AssetSubTypeLinkAvailability.TablesExist(connection);
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = SearchSql;
+                    command.CommandText = includeLinked ? LinkedSearchSql : SearchSql;
                     scope.AddScopeParameters(command);
                     SqlQueryHelper.AddParameter(command, "@Prefix", SqlQueryHelper.BuildPrefixPattern(query));
                     SqlQueryHelper.AddParameter(command, "@MaxResults", take);
@@ -99,7 +131,7 @@ ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
                     {
                         while (reader.Read())
                         {
-                            hits.Add(MapHit(reader));
+                            hits.Add(MapHit(reader, includeLinked));
                         }
                     }
                 }
@@ -113,7 +145,7 @@ ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
             };
         }
 
-        private static GlobalSearchHitVm MapHit(IDataRecord record)
+        private static GlobalSearchHitVm MapHit(IDataRecord record, bool includeLinked)
         {
             var reasons = new List<string>();
             if (Convert.ToInt32(record["MatchTag"]) == 1)
@@ -139,6 +171,16 @@ ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
             if (Convert.ToInt32(record["MatchCustodian"]) == 1)
             {
                 reasons.Add("Custodian");
+            }
+
+            // Linked items (migration 114): a unit found only through its linked item says so.
+            if (includeLinked && reasons.Count == 0)
+            {
+                var linkedName = SqlQueryHelper.GetString(record, "LinkedItemName");
+                if (!string.IsNullOrWhiteSpace(linkedName))
+                {
+                    reasons.Add(AssetManagement.Application.Helpers.AssetSubTypeLinkRules.SearchMatchLabel(linkedName));
+                }
             }
 
             return new GlobalSearchHitVm

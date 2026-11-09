@@ -89,6 +89,9 @@ namespace AssetManagement.Web.App_Start
 
             builder.RegisterType<AssetStockService>().As<IAssetStockService>().InstancePerHttpRequest();
             builder.RegisterType<AssetSubTypeService>().As<IAssetSubTypeService>().InstancePerHttpRequest();
+            // Migration 114: linked items (sub-types of one type counted together). Availability probes the tables.
+            builder.RegisterType<AssetSubTypeLinkAvailability>().As<IAssetSubTypeLinkAvailability>().InstancePerHttpRequest();
+            builder.RegisterType<AssetSubTypeLinkService>().As<IAssetSubTypeLinkService>().InstancePerHttpRequest();
             builder.RegisterType<AssetClassificationCreateService>().As<IAssetClassificationCreateService>().InstancePerHttpRequest();
             builder.RegisterType<AssetSubTypeResolver>().InstancePerHttpRequest();
             builder.RegisterType<AssetService>().As<IAssetService>().InstancePerHttpRequest();

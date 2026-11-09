@@ -160,7 +160,10 @@ namespace AssetManagement.Web.Controllers
                 filter.GroupBy = parsedGroupKey.GroupBy;
                 groupCategoryId = parsedGroupKey.CategoryId;
                 groupAssetTypeId = parsedGroupKey.AssetTypeId;
-                assetSubTypeId = parsedGroupKey.AssetSubTypeId;
+                // Linked item row (migration 114): the query service reads a negative sub-type id as -GroupId.
+                assetSubTypeId = parsedGroupKey.LinkGroupId.HasValue
+                    ? -parsedGroupKey.LinkGroupId.Value
+                    : parsedGroupKey.AssetSubTypeId;
                 groupDepartmentId = parsedGroupKey.DepartmentId;
                 groupStatus = parsedGroupKey.Status;
             }

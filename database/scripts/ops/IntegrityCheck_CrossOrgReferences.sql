@@ -168,6 +168,9 @@ INSERT #Checks (Category, SourceTable, SourceColumn, TargetTable) VALUES
  ('FK', 'Asset',                   'DepartmentId',          'Department'),
  ('FK', 'AssetType',               'AssetCategoryId',       'AssetCategory'),
  ('FK', 'AssetSubType',            'AssetTypeId',           'AssetType'),
+ ('FK', 'AssetSubTypeLinkGroup',   'AssetTypeId',           'AssetType'),             -- migration 114 (skipped while the table is absent)
+ ('FK', 'AssetSubTypeLinkMember',  'GroupId',               'AssetSubTypeLinkGroup'), -- migration 114
+ ('FK', 'AssetSubTypeLinkMember',  'AssetSubTypeId',        'AssetSubType'),          -- migration 114
  ('FK', 'Department',              'ParentDepartmentId',    'Department'),
  ('FK', 'Department',              'ClassTeacherUserId',    'Users'),
  ('FK', 'Department',              'RoomCustodianUserId',   'Users'),

@@ -122,6 +122,14 @@ namespace AssetManagement.Web.Controllers
                 CanEditPrice = true
             };
 
+            // Migration 114: show the linked item this sub-type belongs to (none until 114 runs).
+            var linkService = DependencyResolver.Current.GetService<IAssetSubTypeLinkService>();
+            if (linkService != null && linkService.IsAvailable)
+            {
+                var link = linkService.GetLinkForSubType(id);
+                ViewBag.LinkedItem = link == null ? null : linkService.GetGroup(link.GroupId);
+            }
+
             ViewBag.ReturnUrl = ResolveReturnUrl(returnUrl, "Index");
             return View(model);
         }

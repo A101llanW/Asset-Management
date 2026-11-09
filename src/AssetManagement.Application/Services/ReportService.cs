@@ -22,6 +22,7 @@ namespace AssetManagement.Application.Services
         private readonly IAssetQueryService _assetQueryService;
         private readonly IAuthorizationService _authorizationService;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IAssetSubTypeLinkService _linkService;
 
         public ReportService(
             IUnitOfWork unitOfWork,
@@ -31,8 +32,10 @@ namespace AssetManagement.Application.Services
             IOrganizationScopeService organizationScope,
             IAssetQueryService assetQueryService,
             IAuthorizationService authorizationService = null,
-            ICurrentUserContext currentUser = null)
+            ICurrentUserContext currentUser = null,
+            IAssetSubTypeLinkService linkService = null)
         {
+            _linkService = linkService;
             _authorizationService = authorizationService;
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
@@ -275,6 +278,19 @@ namespace AssetManagement.Application.Services
                     SupportsDateRange = true,
                     UsesForwardPeriods = true,
                     DefaultPeriodPreset = "next-90-days"
+                },
+                new ReportDefinitionVm
+                {
+                    Key = LinkedItemsReportKey,
+                    Title = "Item Counts by Section",
+                    Description = "Units per sub-type in KG, Prep and Senior school. Linked items are counted together (untick to list each sub-type).",
+                    Section = "Asset & custody",
+                    ThemeColor = "#0b7285",
+                    SupportsDepartmentFilter = true,
+                    SupportsCategoryFilter = true,
+                    SupportsStatusFilter = true,
+                    SupportsLinkedItems = true,
+                    DefaultPeriodPreset = string.Empty
                 }
             };
         }

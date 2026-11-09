@@ -14,7 +14,9 @@
     Title = "Asset Categories",
     Subtitle = "Define the top-level categories used to classify assets and drive asset type choices.",
     PrimaryActionUrl = Url.Action("Create"),
-    PrimaryActionLabel = "Create Category"
+    PrimaryActionLabel = "Create Category",
+    SecondaryActionUrl = Html.HasPermission("Assets.View") ? Url.Action("Index", "AssetSubTypeLinks") : null,
+    SecondaryActionLabel = Html.HasPermission("Assets.View") ? "Linked items" : null
 })
 <form class="am-list-toolbar" method="get" data-live-filter-form data-live-results="#amAssetCategoriesLiveResults">
     <div class="row g-2">

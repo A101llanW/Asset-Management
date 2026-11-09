@@ -1,6 +1,7 @@
 @model AssetManagement.Application.ViewModels.AssetSubTypeDetailsVm
 @using System
 @using System.Globalization
+@using System.Linq
 @using AssetManagement.Application
 @using AssetManagement.Application.Helpers
 @using AssetManagement.Domain.Enums
@@ -61,6 +62,16 @@
                         <span id="amSubTypePricedTotal">@CurrencyFormatter.Format(summary.PricedTotal)</span>
                         <div class="form-text mt-0" id="amSubTypeUnpricedNote">@AssetPriceRules.FormatUnpricedNote(summary.UnpricedCount)</div>
                     </dd>
+                    @{ var linkedItem = ViewBag.LinkedItem as AssetManagement.Application.ViewModels.AssetSubTypeLinkGroupVm; }
+                    @if (linkedItem != null)
+                    {
+                        @* Migration 114: the linked item this sub-type is counted in. *@
+                        <dt class="col-sm-5">Linked item</dt>
+                        <dd class="col-sm-7">
+                            <a href="@Url.Action("Index", "AssetSubTypeLinks")">@linkedItem.ReportName</a>
+                            <div class="form-text mt-0">Counted with: @string.Join(", ", linkedItem.Members.Where(m => m.AssetSubTypeId != Model.SubType.Id).Select(m => m.Name))</div>
+                        </dd>
+                    }
                 </dl>
             </div>
         </div>

@@ -163,6 +163,7 @@
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\AssetCategoriesController.cs" />
     <Compile Include="Controllers\AssetSubTypesController.cs" />
+    <Compile Include="Controllers\AssetSubTypeLinksController.cs" />
     <Compile Include="Controllers\AssetTypesController.cs" />
     <Compile Include="Controllers\AssetRequestsController.cs" />
     <Compile Include="Controllers\AssetLabelsController.cs" />
@@ -360,6 +361,7 @@
     <Content Include="Scripts\app\supplier-create.js" />
     <Content Include="Scripts\app\purchase-request-details.js" />
     <Content Include="Scripts\app\purchase-request-create.js" />
+    <Content Include="Scripts\app\purchase-request-linked-stock.js" />
     <Content Include="Scripts\app\purchase-request-classification.js" />
     <Content Include="Scripts\app\classification-inline-create.js" />
     <Content Include="Scripts\app\purchase-create.js" />
@@ -417,6 +419,8 @@
     <Content Include="Views\AssetSubTypes\CreateSelectType.cshtml" />
     <Content Include="Views\AssetSubTypes\Edit.cshtml" />
     <Content Include="Views\AssetSubTypes\Details.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Index.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Edit.cshtml" />
     <Content Include="Views\AssetTypes\Create.cshtml" />
     <Content Include="Views\AssetTypes\Details.cshtml" />
     <Content Include="Views\AssetTypes\Edit.cshtml" />
