@@ -202,6 +202,16 @@
         if (listFilter.departmentId != null) {
             params.push("DepartmentId=" + encodeURIComponent(String(listFilter.departmentId)));
         }
+        // Department popup (2026-11-09): sub-department / room / include-below, same names as the page URL.
+        if (listFilter.subDepartmentId != null) {
+            params.push("SubDepartmentId=" + encodeURIComponent(String(listFilter.subDepartmentId)));
+        }
+        if (listFilter.filterRoomId != null) {
+            params.push("FilterRoomId=" + encodeURIComponent(String(listFilter.filterRoomId)));
+        }
+        if (listFilter.includeSubUnits != null) {
+            params.push("IncludeSubUnits=" + (listFilter.includeSubUnits ? "true" : "false"));
+        }
         if (listFilter.section) {
             params.push("Section=" + encodeURIComponent(String(listFilter.section)));
         }

@@ -1274,7 +1274,14 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
 )");
                 }
 
-                if (filter.DepartmentId.HasValue)
+                if (filter.UnitDepartmentIds != null && filter.UnitDepartmentIds.Count > 0)
+                {
+                    // Department popup (2026-11-09): the chosen room, or the chosen department / sub-department and the
+                    // units below it. Ids were checked against the user's scoped departments (AssetUnitFilter.Apply);
+                    // the tenant and department-scope clauses above still apply.
+                    clauses.Add("a.[DepartmentId] IN (" + string.Join(", ", filter.UnitDepartmentIds.Select((x, i) => "@FilterUnitIds" + i)) + ")");
+                }
+                else if (filter.DepartmentId.HasValue)
                 {
                     clauses.Add("a.[DepartmentId] = @FilterDepartmentId");
                 }
@@ -1387,6 +1394,14 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
                 for (var i = 0; i < filter.DepartmentIds.Count; i++)
                 {
                     SqlQueryHelper.AddParameter(command, "@FilterDeptIds" + i, filter.DepartmentIds[i]);
+                }
+            }
+
+            if (filter.UnitDepartmentIds != null)
+            {
+                for (var i = 0; i < filter.UnitDepartmentIds.Count; i++)
+                {
+                    SqlQueryHelper.AddParameter(command, "@FilterUnitIds" + i, filter.UnitDepartmentIds[i]);
                 }
             }
 

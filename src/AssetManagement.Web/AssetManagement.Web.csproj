@@ -333,6 +333,7 @@
     <Content Include="Scripts\app\list-bulk.js" />
     <Content Include="Scripts\app\assets-by-room.js" />
     <Content Include="Scripts\app\assets-grouped.js" />
+    <Content Include="Scripts\app\asset-unit-filter.js" />
     <Content Include="Scripts\app\approval-approver-picker.js" />
     <Content Include="Scripts\app\approval-process-matrix.js" />
     <Content Include="Scripts\app\approval-stage-person.js" />
@@ -438,6 +439,8 @@
     <Content Include="Views\Assets\CustodyList.cshtml" />
     <Content Include="Views\Assets\Index.cshtml" />
     <Content Include="Views\Assets\_AssetRoomGroups.cshtml" />
+    <Content Include="Views\Assets\_AssetUnitFilterHidden.cshtml" />
+    <Content Include="Views\Assets\_AssetUnitFilterModal.cshtml" />
     <Content Include="Views\Assets\_AssetLabelCodeTypeSelector.cshtml" />
     <Content Include="Views\AssetLabels\BulkPrint.cshtml" />
     <Content Include="Views\AssetLabels\_BulkPrintPanel.cshtml" />

@@ -31,6 +31,7 @@ namespace AssetManagement.Web.Helpers
             }
 
             var hasExplicitFilter = filter.DepartmentId.HasValue
+                || AssetManagement.Application.Helpers.AssetUnitFilter.HasUnitSelection(filter)
                 || filter.Section.HasValue
                 || filter.Status.HasValue
                 || filter.CategoryId.HasValue
