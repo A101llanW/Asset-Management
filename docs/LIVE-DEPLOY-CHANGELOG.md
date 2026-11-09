@@ -1,5 +1,14 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-09 14:48 EAT - AssetMovements/Index view parse fix (579957f) on integ/linked-items-on-checkpoint (project manager, 2026-11-09 14:41 EAT) - LOCAL COMMIT ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, localhost:8080 and Desktop\publish not touched, no DB change, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Cause: 5ff465c (live search) opened <div id="amAssetMovementsLiveResults" data-live-results> inside the Razor else block (filter form), so Razor read the block's closing } as markup ("The else block is missing a closing }", line 38) and the page failed to compile. Fix: the opening tag moves to just after the else block's closing brace (the blank line goes too); the </div> already at the end of the view closes it. 3 lines changed, markup otherwise unchanged. Regression test Assets/AssetMovementsViewTests (1).
+- Other branches: main and feature/linked-subtypes have the pre-live-search file (blob a2742f4, no wrapper): no bug, and the fix does not apply there (nothing to fix). The bug is also on checkpoint/pre-sections-20261105, feature/live-search-sort and feature/ga4-superadmin-setting (not changed), and on localhost:8080 (published 066f0c6) until a publish.
+- Tests on 579957f: aspnet_compiler in place exit 0 (every view, no errors); 1779 total / 1771 passed / 8 skipped / 0 failed; Release build 0 errors.
+- STAGED, NOT PUBLISHED: Desktop\Staged_579957f (326 files, no root Web.config), Web.dll 9A6FAC5F823F77C1BB2517E598B03AC96D8C2357CDC4C2683E3AEA2811257C37. localhost:8080 still runs 066f0c6 (Web.dll 46D72A2B...DD7F).
+- Housekeeping: removed the untracked artifacts/li114-iis-bakpath.txt and li114-iis-publish-exit.txt (the backup path is recorded in the 14:38 entry).
+- LIVE: nothing published.
 ## 2026-11-09 14:38 EAT - Linked items PUBLISHED to localhost:8080 (Allan GO relayed by the project manager 2026-11-09 14:17 EAT): integ/linked-items-on-checkpoint 066f0c6 = checkpoint/pre-sections-20261105 (50ac447, GA4 + live search, already on :8080) + feature/linked-subtypes (2ad060c, a0de7e8); local seed fix - LOCAL COMMITS ONLY - PUBLISHED TO LOCAL IIS, LIVE NOT TOUCHED
 
 - Scope: local only. Nothing pushed, no PR, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
