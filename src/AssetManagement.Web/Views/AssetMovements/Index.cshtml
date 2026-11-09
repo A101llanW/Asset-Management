@@ -62,9 +62,8 @@ else
             <a class="btn btn-outline-primary ms-auto" href="@Url.Action("Export", "AssetMovements", Request.QueryString)">Export CSV</a>
         </div>
     </form>
-<div id="amAssetMovementsLiveResults" data-live-results>
-
 }
+<div id="amAssetMovementsLiveResults" data-live-results>
 @if (isBatch)
 {
     <p><a class="btn btn-sm btn-outline-primary" href="@Url.Action("Export", "AssetMovements", new { BatchId = filter.BatchId })">Export batch CSV</a></p>
