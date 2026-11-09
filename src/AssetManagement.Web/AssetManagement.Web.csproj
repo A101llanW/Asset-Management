@@ -356,6 +356,7 @@
     <Content Include="Scripts\app\supplier-create.js" />
     <Content Include="Scripts\app\purchase-request-details.js" />
     <Content Include="Scripts\app\purchase-request-create.js" />
+    <Content Include="Scripts\app\purchase-request-linked-stock.js" />
     <Content Include="Scripts\app\purchase-request-classification.js" />
     <Content Include="Scripts\app\classification-inline-create.js" />
     <Content Include="Scripts\app\purchase-create.js" />

@@ -284,34 +284,90 @@ namespace AssetManagement.Web.Controllers
         /// </summary>
         private IList<string> BuildLinkedStockHints(PurchaseRequestDetailVm model)
         {
-            var hints = new List<string>();
+            if (model == null || model.LineItems == null)
+            {
+                return new List<string>();
+            }
+
+            var lines = model.LineItems
+                .Select(x => new KeyValuePair<int?, string>(
+                    x.AssetSubTypeId,
+                    string.IsNullOrWhiteSpace(x.ItemName) ? "Line " + x.LineNumber : x.ItemName))
+                .ToList();
+            return LinkedStockHintRules.ForLines(lines, ResolveLinkedStockHintSource());
+        }
+
+        /// <summary>
+        /// Migration 114: create form, hints per posted line (a re-shown form after a validation error). Tagged lines
+        /// take their classification from the asset, so they get no hint. Read-only; a failure never breaks the page.
+        /// </summary>
+        private IDictionary<int, IList<string>> BuildCreateLineLinkedStockHints(PurchaseRequestCreateVm model, Func<int, IEnumerable<string>> source)
+        {
+            if (model == null || model.Lines == null || source == null)
+            {
+                return new Dictionary<int, IList<string>>();
+            }
+
+            var ids = model.Lines
+                .Select(x => x == null || (x.TargetAssetId.HasValue && x.TargetAssetId.Value > 0) ? null : x.AssetSubTypeId)
+                .ToList();
+            return LinkedStockHintRules.PerLine(ids, source);
+        }
+
+        /// <summary>
+        /// The link service's stock hints, or null when linked items are not available (migration 114 not run).
+        /// Each call is guarded: a failure gives no hint, never an error page.
+        /// </summary>
+        private Func<int, IEnumerable<string>> ResolveLinkedStockHintSource()
+        {
             try
             {
                 var linkService = DependencyResolver.Current.GetService<IAssetSubTypeLinkService>();
-                if (model == null || model.LineItems == null || linkService == null || !linkService.IsAvailable)
+                if (linkService == null || !linkService.IsAvailable)
                 {
-                    return hints;
+                    return null;
                 }
 
-                var multipleLines = model.LineItems.Count > 1;
-                foreach (var subTypeId in model.LineItems.Where(x => x.AssetSubTypeId.HasValue).Select(x => x.AssetSubTypeId.Value).Distinct())
+                return subTypeId =>
                 {
-                    var line = model.LineItems.First(x => x.AssetSubTypeId == subTypeId);
-                    var prefix = multipleLines
-                        ? (string.IsNullOrWhiteSpace(line.ItemName) ? "Line " + line.LineNumber : line.ItemName) + ": "
-                        : string.Empty;
-                    foreach (var hint in linkService.GetStockHints(subTypeId))
+                    try
                     {
-                        hints.Add(prefix + hint);
+                        return linkService.GetStockHints(subTypeId);
                     }
-                }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning("Linked stock hint skipped: " + ex.Message);
+                        return Enumerable.Empty<string>();
+                    }
+                };
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceWarning("Linked stock hint skipped: " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Migration 114: the create form asks for the hint when a line's sub-type is picked. Read-only (GET, no
+        /// writes); the link service scopes every lookup to the current organisation.
+        /// </summary>
+        [PermissionAuthorize("Purchases.Create")]
+        public JsonResult LinkedStockHints(int? assetSubTypeId = null)
+        {
+            IList<string> hints = new List<string>();
+            if (assetSubTypeId.HasValue && assetSubTypeId.Value > 0)
+            {
+                var source = ResolveLinkedStockHintSource();
+                if (source != null)
+                {
+                    hints = LinkedStockHintRules.PerLine(new List<int?> { assetSubTypeId }, source)
+                        .Select(x => x.Value)
+                        .FirstOrDefault() ?? new List<string>();
+                }
             }
 
-            return hints;
+            return Json(new { hints }, JsonRequestBehavior.AllowGet);
         }
 
         /// <summary>
@@ -716,6 +772,12 @@ namespace AssetManagement.Web.Controllers
 
             ViewBag.LineTargetAssetLabels = lineTargetLabels;
             ViewBag.LineTargetClassifications = lineTargetClassifications;
+            // Migration 114 (Allan 2026-11-09): read-only linked-item hint on the create form too (as on Details).
+            var linkedStockSource = ResolveLinkedStockHintSource();
+            ViewBag.LinkedStockHintsUrl = linkedStockSource == null
+                ? string.Empty
+                : TenantUrlHelper.TenantRouteUrl(Url, "LinkedStockHints", "PurchaseRequests");
+            ViewBag.LineLinkedStockHints = BuildCreateLineLinkedStockHints(model, linkedStockSource);
             ViewBag.SelectedTargetAssetLabel = string.Empty;
             var profile = GetCurrentUserProfile();
             ViewBag.RequestingAsDisplayName = profile == null

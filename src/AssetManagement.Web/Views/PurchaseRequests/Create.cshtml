@@ -20,6 +20,9 @@
     var lineTargetLabels = ViewBag.LineTargetAssetLabels as IDictionary<int, string> ?? new Dictionary<int, string>();
     // QA 2026-10-28: a tagged line shows the asset's Category / Type / Sub-type read-only (the server re-resolves them from the tag).
     var lineTargetClassifications = ViewBag.LineTargetClassifications as IDictionary<int, string[]> ?? new Dictionary<int, string[]>();
+    // Migration 114: read-only linked-item stock hint per line (no transfer action).
+    var linkedStockHintsUrl = ViewBag.LinkedStockHintsUrl as string ?? string.Empty;
+    var lineLinkedStockHints = ViewBag.LineLinkedStockHints as IDictionary<int, IList<string>> ?? new Dictionary<int, IList<string>>();
     var assetNameMax = AssetManagement.Application.Helpers.AssetNameRules.MaxLength;
     // Migration 110: "Requisition target (room or person)".
     var personTargets = ViewBag.PersonTargetOptions as IList<AssetManagement.Application.ViewModels.RequisitionPersonTargetOptionVm> ?? new List<AssetManagement.Application.ViewModels.RequisitionPersonTargetOptionVm>();
@@ -160,6 +163,7 @@
                     </div>
                 </div>
                 <div class="form-text">Choose a type or sub-type from your asset categories. It applies to every line that has no pick of its own.</div>
+                <div class="small text-muted mt-1 am-linked-stock-hint d-none" data-am-linked-stock-hint aria-live="polite"></div>
             </div>
         }
         <div class="col-12">
@@ -247,6 +251,21 @@
                             <div class="small text-muted mt-1 am-line-from-asset@(lineTagged ? "" : " d-none")">Category, type and sub-type come from the tagged asset (read-only).</div>
                             @Html.ValidationMessage("Lines[" + i + "].AssetSubTypeId", new { @class = "text-danger small" })
                             <div class="small text-muted mt-1 am-line-path" aria-live="polite"></div>
+                            @{ var lineHints = lineLinkedStockHints.ContainsKey(i) ? lineLinkedStockHints[i] : null; }
+                            @* Migration 114 (Allan 2026-11-09): read-only, as on Details. No transfer / fill action on purpose. *@
+                            <div class="small text-muted mt-1 am-linked-stock-hint@(lineHints == null || lineHints.Count == 0 ? " d-none" : "")" data-am-linked-stock-hint aria-live="polite">
+                                @if (lineHints != null && lineHints.Count > 0)
+                                {
+                                    <span class="fw-semibold">Linked stock:</span>
+                                    <ul class="mb-0 ps-3">
+                                        @foreach (var hint in lineHints)
+                                        {
+                                            <li>@hint</li>
+                                        }
+                                    </ul>
+                                    <div class="form-text mt-0">@AssetManagement.Application.Helpers.LinkedStockHintRules.InformationNote</div>
+                                }
+                            </div>
                         </div>
                     </div>
                 }
@@ -322,4 +341,9 @@
     }
     <script src="@Url.Content("~/Scripts/app/purchase-request-classification.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/purchase-request-classification.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/purchase-request-create.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/purchase-request-create.js")).Ticks"></script>
+    @if (!string.IsNullOrEmpty(linkedStockHintsUrl))
+    {
+        <div id="am-linked-stock" class="d-none" data-url="@linkedStockHintsUrl" data-note="@AssetManagement.Application.Helpers.LinkedStockHintRules.InformationNote"></div>
+        <script src="@Url.Content("~/Scripts/app/purchase-request-linked-stock.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/purchase-request-linked-stock.js")).Ticks"></script>
+    }
 }
