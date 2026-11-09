@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Enums;
 
@@ -25,6 +26,9 @@ namespace AssetManagement.Application.Contracts.Queries
 
         /// <summary>Priced total plus priced/unpriced counts for the filtered active assets (nulls never summed).</summary>
         AssetPriceSummaryVm GetPriceSummary(AssetFilterVm filter);
+
+        /// <summary>Linked-items report (migration 114): unit counts and cost per sub-type and section for the filter.</summary>
+        IList<SubTypeSectionCountVm> GetSubTypeSectionCounts(AssetFilterVm filter);
 
         AssetExportResultVm StreamExport(AssetFilterVm filter, string sort, string direction, Action<AssetExportRowVm> writeRow, int? maxRows = null);
     }

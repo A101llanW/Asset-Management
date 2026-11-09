@@ -13,15 +13,18 @@ namespace AssetManagement.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAssetStockService _assetStockService;
         private readonly IAuditWriter _auditWriter;
+        private readonly IAssetSubTypeLinkService _linkService;
 
         public AssetSubTypeService(
             IUnitOfWork unitOfWork,
             IAssetStockService assetStockService,
-            IAuditWriter auditWriter = null)
+            IAuditWriter auditWriter = null,
+            IAssetSubTypeLinkService linkService = null)
         {
             _unitOfWork = unitOfWork;
             _assetStockService = assetStockService;
             _auditWriter = auditWriter;
+            _linkService = linkService;
         }
         public AssetSubTypeVm GetById(int id)
         {
@@ -76,10 +79,29 @@ namespace AssetManagement.Application.Services
             }
             NormalizeSubTypeIdentity(model);
             ValidateModel(model, entity.Id);
+            // Linked items (migration 114): a linked sub-type keeps its type (every member shares the group's type),
+            // and a deactivated sub-type leaves its linked item.
+            var linkAvailable = _linkService != null && _linkService.IsAvailable;
+            var wasActive = entity.IsActive;
+            if (linkAvailable && model.AssetTypeId != entity.AssetTypeId)
+            {
+                var link = _linkService.GetLinkForSubType(entity.Id);
+                if (link != null)
+                {
+                    throw new BusinessException("This sub-type is linked in \"" + link.ReportName
+                        + "\", whose sub-types all share one asset type. Remove it from the linked item before moving it to another type.");
+                }
+            }
+
             ApplyModel(entity, model);
             entity.UpdatedAt = DateTime.UtcNow;
             _unitOfWork.Repository<AssetSubType>().Update(entity);
             _unitOfWork.SaveChanges();
+            if (linkAvailable && wasActive && !entity.IsActive)
+            {
+                _linkService.RemoveSubType(entity.Id);
+            }
+
             _auditWriter?.Write("AssetSubTypes.Edit", nameof(AssetSubType), entity.Id.ToString(), null, entity.Name);
         }
         public int CreateFromAsset(AssetSubTypeCreateFromAssetVm model)

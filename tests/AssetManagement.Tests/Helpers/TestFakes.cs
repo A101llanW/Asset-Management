@@ -746,6 +746,16 @@ namespace AssetManagement.Tests.Helpers
 
         public AssetPriceSummaryVm GetPriceSummary(AssetFilterVm filter) => new AssetPriceSummaryVm();
 
+        public IList<SubTypeSectionCountVm> SubTypeSectionCounts { get; set; } = new List<SubTypeSectionCountVm>();
+
+        public AssetFilterVm LastSectionCountFilter { get; private set; }
+
+        public IList<SubTypeSectionCountVm> GetSubTypeSectionCounts(AssetFilterVm filter)
+        {
+            LastSectionCountFilter = filter;
+            return SubTypeSectionCounts;
+        }
+
         public AssetExportResultVm StreamExport(AssetFilterVm filter, string sort, string direction, Action<AssetExportRowVm> writeRow, int? maxRows = null)
         {
             return new AssetExportResultVm { RowCount = 0, Truncated = false };

@@ -62,6 +62,11 @@ namespace AssetManagement.Application.ViewModels
         public decimal TotalAcquisitionCost { get; set; }
 
         public IList<AssetListVm> Members { get; set; } = new List<AssetListVm>();
+
+        /// <summary>Combined linked item (migration 114) in "By sub-type": GroupLabel is its report name.</summary>
+        public bool IsLinkedItem { get; set; }
+
+        public int? LinkGroupId { get; set; }
     }
 
     public class AssetGroupListPageVm

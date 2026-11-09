@@ -10,6 +10,12 @@ namespace AssetManagement.Application.ViewModels
     {
         public string Search { get; set; }
 
+        /// <summary>
+        /// Linked items (migration 114), "By sub-type" grouped list: null/true = combine linked sub-types into one row
+        /// (default); false = show each sub-type separately.
+        /// </summary>
+        public bool? CombineLinked { get; set; }
+
         public int? DepartmentId { get; set; }
 
         /// <summary>School section filter (Prep / Senior school): assets whose own department is in that section. Null = all sections.</summary>

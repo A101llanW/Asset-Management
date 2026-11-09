@@ -122,6 +122,9 @@ namespace AssetManagement.Infrastructure.Services
             NullColumn("SupplierCatalogItem", "TaggedAssetId"),
             Delete("SupplierCatalogItem"),
             Delete("Asset"),
+            // Migration 114: linked items point at AssetSubType / AssetType; members before their group.
+            Delete("AssetSubTypeLinkMember"),
+            Delete("AssetSubTypeLinkGroup"),
             Delete("AssetSubType"),
             Delete("AssetType"),
             Delete("AssetCategory"),

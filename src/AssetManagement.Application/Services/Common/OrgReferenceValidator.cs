@@ -296,6 +296,22 @@ namespace AssetManagement.Application.Services
             throw new BusinessException(label + ": the selected person is not a user in this company.");
         }
 
+        /// <summary>Rejects sub-type ids (linked items, migration 114) that are not in the organisation.</summary>
+        public void EnsureSubTypesInOrganization(int organizationId, IEnumerable<int> assetSubTypeIds, string context, string entityType, string entityId)
+        {
+            var foreign = (assetSubTypeIds ?? Enumerable.Empty<int>())
+                .Where(id => id > 0 && !AssetSubTypeInOrganization(organizationId, id))
+                .Distinct()
+                .ToList();
+            if (foreign.Count == 0)
+            {
+                return;
+            }
+
+            Report(organizationId, context, entityType, entityId, "AssetSubTypeId", string.Join(",", foreign.Select(x => x.ToString()).ToArray()), true);
+            throw new BusinessException("Sub-type: the selected sub-type does not belong to this company.");
+        }
+
         /// <summary>Rejects a department id (parent, target) not in the organisation.</summary>
         public void EnsureDepartmentInOrganization(int organizationId, int? departmentId, string label, string context, string entityType, string entityId)
         {

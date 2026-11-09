@@ -163,6 +163,7 @@
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\AssetCategoriesController.cs" />
     <Compile Include="Controllers\AssetSubTypesController.cs" />
+    <Compile Include="Controllers\AssetSubTypeLinksController.cs" />
     <Compile Include="Controllers\AssetTypesController.cs" />
     <Compile Include="Controllers\AssetRequestsController.cs" />
     <Compile Include="Controllers\AssetLabelsController.cs" />
@@ -412,6 +413,8 @@
     <Content Include="Views\AssetSubTypes\CreateSelectType.cshtml" />
     <Content Include="Views\AssetSubTypes\Edit.cshtml" />
     <Content Include="Views\AssetSubTypes\Details.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Index.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Edit.cshtml" />
     <Content Include="Views\AssetTypes\Create.cshtml" />
     <Content Include="Views\AssetTypes\Details.cshtml" />
     <Content Include="Views\AssetTypes\Edit.cshtml" />

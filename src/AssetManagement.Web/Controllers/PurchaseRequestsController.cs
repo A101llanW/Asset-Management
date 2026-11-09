@@ -274,7 +274,44 @@ namespace AssetManagement.Web.Controllers
             ViewBag.OrderSummary = BuildPurchaseService().GetRequisitionOrderSummary(id);
             // The PDF button is shown only when DocumentFragment accepts the user (same permissions as Details).
             ViewBag.CanDownloadRequisition = RequisitionAccessRules.CanDownloadDocument(HasPermission);
+            ViewBag.LinkedStockHints = BuildLinkedStockHints(model);
             return View(model);
+        }
+
+        /// <summary>
+        /// Migration 114 (linked items): per line sub-type with no free stock of its own, "N available as linked item X
+        /// in Section" for linked sub-types that have free units. Read-only; a failure never breaks the page.
+        /// </summary>
+        private IList<string> BuildLinkedStockHints(PurchaseRequestDetailVm model)
+        {
+            var hints = new List<string>();
+            try
+            {
+                var linkService = DependencyResolver.Current.GetService<IAssetSubTypeLinkService>();
+                if (model == null || model.LineItems == null || linkService == null || !linkService.IsAvailable)
+                {
+                    return hints;
+                }
+
+                var multipleLines = model.LineItems.Count > 1;
+                foreach (var subTypeId in model.LineItems.Where(x => x.AssetSubTypeId.HasValue).Select(x => x.AssetSubTypeId.Value).Distinct())
+                {
+                    var line = model.LineItems.First(x => x.AssetSubTypeId == subTypeId);
+                    var prefix = multipleLines
+                        ? (string.IsNullOrWhiteSpace(line.ItemName) ? "Line " + line.LineNumber : line.ItemName) + ": "
+                        : string.Empty;
+                    foreach (var hint in linkService.GetStockHints(subTypeId))
+                    {
+                        hints.Add(prefix + hint);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("Linked stock hint skipped: " + ex.Message);
+            }
+
+            return hints;
         }
 
         /// <summary>

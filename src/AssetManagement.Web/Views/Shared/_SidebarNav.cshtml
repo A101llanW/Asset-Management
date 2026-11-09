@@ -213,7 +213,7 @@
         </li>
     }
 
-    @if (Html.HasPermission("Reports.View") || Html.HasPermission("AuditLogs.View") || Html.HasPermission("SecurityLogs.View") || Html.HasPermission("Settings.Manage") || Html.HasPermission("Departments.View"))
+    @if (Html.HasPermission("Reports.View") || Html.HasPermission("AuditLogs.View") || Html.HasPermission("SecurityLogs.View") || Html.HasPermission("Settings.Manage") || Html.HasPermission("Departments.View") || Html.HasPermission("Catalog.LinkItems"))
     {
         <li class="am-nav-module" data-am-module="administration">
             <div class="am-nav-module-header">
@@ -242,6 +242,11 @@
                 @if (Html.HasPermission("Settings.Manage"))
                 {
                     <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass(ctrlSettings)" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, ctrlSettings)">Settings</a></li>
+                }
+                @if (Html.HasPermission("Catalog.LinkItems"))
+                {
+                    @* Migration 114: linked items (sub-types of one type counted together). Viewers with Assets.View reach it from Asset Categories. *@
+                    <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass("AssetSubTypeLinks")" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, "AssetSubTypeLinks")">Linked items</a></li>
                 }
             </ul>
         </li>

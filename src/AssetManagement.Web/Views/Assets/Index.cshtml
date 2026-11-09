@@ -245,6 +245,10 @@ else if (isGrouped && groupedPage != null)
                                     {
                                         @groupLabel
                                     }
+                                    @if (group.IsLinkedItem)
+                                    {
+                                        <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Linked item: sub-types counted together">Linked</span>
+                                    }
                                 </td>
                                 <td>@group.Count</td>
                                 <td>@Html.FormatCurrency(group.TotalAcquisitionCost)</td>

@@ -302,14 +302,24 @@ OPTION (LOOP JOIN, ORDER GROUP)";
             string groupBy)
         {
             var dimension = ResolveListGroupDimension(groupBy);
+            // Linked items (migration 114): "By sub-type" combines linked sub-types into one row by default
+            // (filter.CombineLinked == false shows them separately). Only when the link tables exist.
+            if (string.Equals(groupBy, AssetListGroupBy.SubType, StringComparison.OrdinalIgnoreCase)
+                && AssetSubTypeLinkRules.ShouldCombine(filter == null ? null : filter.CombineLinked)
+                && LinkTablesExist())
+            {
+                dimension = ResolveLinkedSubTypeDimension();
+            }
+
             var scope = ResolveScope(filter);
             var safePageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 100);
             var whereClause = BuildWhereClause(filter);
             var orderBy = BuildSimpleDimensionGroupedOrderBy(sort, direction, dimension);
+            var dimensionFrom = FromClause + (dimension.ExtraJoinSql ?? string.Empty);
             var countSql = @"
 SELECT COUNT(*) FROM (
     SELECT 1 AS grp
-    " + FromClause + whereClause + @"
+    " + dimensionFrom + whereClause + @"
     GROUP BY " + dimension.GroupBySql + @"
 ) grouped";
 
@@ -334,7 +344,7 @@ SELECT
     COUNT(*) AS UnitCount,
     SUM(a.[AcquisitionCost]) AS TotalAcquisitionCost,
     " + dimension.LabelSelectSql + @"
-" + FromClause + whereClause + @"
+" + dimensionFrom + whereClause + @"
 GROUP BY " + dimension.GroupBySql + @"
 ORDER BY " + orderBy + @"
 OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
@@ -468,6 +478,13 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
             var safeTake = take <= 0 ? 10 : Math.Min(take, 100);
             var safeSkip = Math.Max(skip, 0);
             var groupMemberClause = BuildSimpleDimensionMemberWhereClause(groupBy);
+            if (string.Equals(AssetListGroupBy.Normalize(groupBy), AssetListGroupBy.SubType, StringComparison.OrdinalIgnoreCase)
+                && assetSubTypeId.HasValue && assetSubTypeId.Value < 0)
+            {
+                // Linked item row ("linked|{groupId}" key, passed as -groupId): units of every member sub-type.
+                groupMemberClause = LinkTablesExist() ? LinkedGroupMemberClause : " AND 1 = 0";
+            }
+
             var whereClause = BuildWhereClause(filter) + groupMemberClause;
             var countSql = "SELECT COUNT(*)" + FromClause + whereClause;
 
@@ -707,6 +724,19 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
                 ? (int?)null
                 : Convert.ToInt32(reader["GroupDimensionValue"]);
             var label = SqlQueryHelper.GetString(reader, "GroupLabel");
+            if (dimension.IsLinkedSubType && nullableId.HasValue && nullableId.Value < 0)
+            {
+                // Linked item (migration 114): every member sub-type in one row, named after the report name.
+                var linkedLabel = AssetSubTypeLinkRules.NormalizeReportName(label) ?? "Linked item";
+                item.GroupLabel = linkedLabel;
+                item.AssetName = linkedLabel;
+                item.AssetSubTypeName = linkedLabel;
+                item.IsLinkedItem = true;
+                item.LinkGroupId = -nullableId.Value;
+                item.GroupKey = BuildSimpleDimensionGroupKey(AssetListGroupKey.LinkedPrefix, (-nullableId.Value).ToString());
+                return item;
+            }
+
             if (dimension.AllowsNullLabel && !nullableId.HasValue)
             {
                 label = dimension.NullLabel;
@@ -772,7 +802,87 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
             public bool AllowsNullLabel { get; set; }
 
             public string NullLabel { get; set; }
+
+            /// <summary>Extra joins after FromClause (linked items: AssetSubTypeLinkMember / AssetSubTypeLinkGroup).</summary>
+            public string ExtraJoinSql { get; set; }
+
+            public bool IsLinkedSubType { get; set; }
         }
+
+        /// <summary>
+        /// "By sub-type" with linked items combined: a linked sub-type's units group under -GroupId (never a real
+        /// sub-type id, which is positive); unlinked sub-types group under their own id as before.
+        /// </summary>
+        private static ListGroupDimensionDefinition ResolveLinkedSubTypeDimension()
+        {
+            return new ListGroupDimensionDefinition
+            {
+                GroupBySql = LinkedSubTypeGroupBySql,
+                LabelSelectSql = "MAX(CASE WHEN lg.[Id] IS NOT NULL THEN lg.[ReportName] ELSE st.[Name] END) AS GroupLabel",
+                OrderLabelSql = "MAX(CASE WHEN lg.[Id] IS NOT NULL THEN lg.[ReportName] ELSE st.[Name] END)",
+                KeyPrefix = "subtype",
+                ExtraJoinSql = AssetSubTypeLinkAvailability.LinkJoinSql,
+                IsLinkedSubType = true
+            };
+        }
+
+        internal const string LinkedSubTypeGroupBySql = "CASE WHEN lg.[Id] IS NOT NULL THEN -lg.[Id] ELSE a.[AssetSubTypeId] END";
+
+        /// <summary>Members of a linked-item row: @GroupAssetSubTypeId carries -GroupId. Same company as the asset.</summary>
+        internal const string LinkedGroupMemberClause = @" AND a.[AssetSubTypeId] IN (
+    SELECT lm2.[AssetSubTypeId] FROM [AssetSubTypeLinkMember] lm2
+    INNER JOIN [AssetSubTypeLinkGroup] lg2 ON lg2.[Id] = lm2.[GroupId] AND lg2.[IsActive] = 1 AND lg2.[OrganizationId] = lm2.[OrganizationId]
+    WHERE lm2.[GroupId] = -@GroupAssetSubTypeId AND lm2.[OrganizationId] = a.[OrganizationId])";
+
+        private bool LinkTablesExist()
+        {
+            using (var connection = _connectionFactory.CreateConnection())
+            {
+                connection.Open();
+                return AssetSubTypeLinkAvailability.TablesExist(connection);
+            }
+        }
+
+        /// <summary>
+        /// Linked-items report (migration 114): assets per sub-type and section, tenant/department scoped like the
+        /// asset register. Section is NULL for assets with no department (company custody).
+        /// </summary>
+        public IList<SubTypeSectionCountVm> GetSubTypeSectionCounts(AssetFilterVm filter)
+        {
+            var scope = ResolveScope(filter);
+            var sql = SubTypeSectionCountsSelectSql + BuildWhereClause(filter) + @"
+GROUP BY a.[AssetSubTypeId], d.[Section]";
+            var result = new List<SubTypeSectionCountVm>();
+            using (var connection = _connectionFactory.CreateConnection())
+            {
+                connection.Open();
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = sql;
+                    scope.AddScopeParameters(command);
+                    AddFilterParameters(command, filter);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            result.Add(new SubTypeSectionCountVm
+                            {
+                                AssetSubTypeId = reader["AssetSubTypeId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["AssetSubTypeId"]),
+                                Section = reader["DeptSection"] == DBNull.Value ? (DepartmentSection?)null : (DepartmentSection)Convert.ToInt32(reader["DeptSection"]),
+                                Count = SqlQueryHelper.GetInt32(reader, "UnitCount"),
+                                TotalCost = SqlQueryHelper.GetDecimal(reader, "TotalCost")
+                            });
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        internal const string SubTypeSectionCountsSelectSql = @"SELECT a.[AssetSubTypeId], d.[Section] AS DeptSection, COUNT(*) AS UnitCount, ISNULL(SUM(a.[AcquisitionCost]), 0) AS TotalCost
+FROM [Asset] a
+LEFT JOIN [Department] d ON d.[Id] = a.[DepartmentId]";
 
         // Columns refer to the outer "g" (grouped CTE) / joined names in GetProductGroupedListPage.
         // RepresentativeId is a unique tie-breaker so OFFSET paging is deterministic.
