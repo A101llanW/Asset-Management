@@ -238,6 +238,12 @@
                                     {
                                         <div class="small text-muted">@Model.EmailRouteDetail</div>
                                     }
+                                    @if (canManageOrg && Model.Organization != null)
+                                    {
+                                        <div class="mt-2">
+                                            <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Email", "Organizations", new { area = "Platform", id = Model.Organization.Id })">Email settings</a>
+                                        </div>
+                                    }
                                 </td>
                             </tr>
                         </tbody>

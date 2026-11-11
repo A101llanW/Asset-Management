@@ -1823,7 +1823,7 @@ namespace AssetManagement.Web.Controllers
             AdminCredentialsViewModel package;
             try
             {
-                var decrypted = EncryptionHelper.Decrypt(credential.EncryptedData);
+                var decrypted = AssetManagement.Web.Helpers.EncryptionHelper.Decrypt(credential.EncryptedData);
                 package = JsonConvert.DeserializeObject<AdminCredentialsViewModel>(decrypted);
             }
             catch (Exception ex)

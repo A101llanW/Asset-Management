@@ -22,6 +22,10 @@ namespace AssetManagement.Application.ViewModels
         [Display(Name = "Loan Return Alert Threshold (Days)")]
         public int MaintenanceThresholdDays { get; set; }
 
+        [Range(1, 365)]
+        [Display(Name = "Approval Reminder Interval (Days)")]
+        public int ApprovalReminderDays { get; set; }
+
         [Required]
         [StringLength(10)]
         [Display(Name = "Default Currency")]

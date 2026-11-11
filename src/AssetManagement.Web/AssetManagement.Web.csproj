@@ -190,6 +190,7 @@
     <Compile Include="Controllers\PermissionsController.cs" />
     <Compile Include="Controllers\PurchasesController.cs" />
     <Compile Include="Controllers\PurchaseRequestsController.cs" />
+    <Compile Include="Controllers\LabelPrintsController.cs" />
     <Compile Include="Controllers\ReportsController.cs" />
     <Compile Include="Controllers\ReturnsController.cs" />
     <Compile Include="Controllers\RolesController.cs" />
@@ -206,6 +207,7 @@
     <Compile Include="Controllers\UsersController.cs" />
     <Compile Include="Areas\Platform\PlatformAreaRegistration.cs" />
     <Compile Include="Areas\Platform\Controllers\OrganizationsController.cs" />
+    <Compile Include="Areas\Platform\Controllers\OrganizationsController.Email.cs" />
     <Compile Include="Areas\Platform\Controllers\LicensesController.cs" />
     <Compile Include="Areas\Platform\Controllers\PlatformSettingsController.cs" />
     <Compile Include="Areas\Platform\Controllers\SecurityLogsController.cs" />
@@ -487,6 +489,7 @@
     <Content Include="Views\PurchaseRequests\_TargetAssetPickerModal.cshtml" />
     <Content Include="Views\PurchaseRequests\Details.cshtml" />
     <Content Include="Views\PurchaseRequests\Index.cshtml" />
+    <Content Include="Views\LabelPrints\Index.cshtml" />
     <Content Include="Views\Reports\Index.cshtml" />
     <Content Include="Views\Reports\_ReportFilters.cshtml" />
     <Content Include="Views\Returns\Create.cshtml" />
@@ -540,6 +543,7 @@
     <Content Include="Areas\Platform\Views\Organizations\Create.cshtml" />
     <Content Include="Areas\Platform\Views\Organizations\Index.cshtml" />
     <Content Include="Areas\Platform\Views\Organizations\OrganizationDetails.cshtml" />
+    <Content Include="Areas\Platform\Views\Organizations\Email.cshtml" />
     <Content Include="Areas\Platform\Views\Licenses\Index.cshtml" />
     <Content Include="Areas\Platform\Views\Licenses\Details.cshtml" />
     <Content Include="Areas\Platform\Views\Users\Index.cshtml" />

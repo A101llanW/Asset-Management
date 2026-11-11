@@ -9,6 +9,8 @@ namespace AssetManagement.Application.Helpers
         public const string WarrantyThresholdKey = "Notification.WarrantyThresholdDays";
         public const string InsuranceThresholdKey = "Notification.InsuranceThresholdDays";
         public const string MaintenanceThresholdKey = "Notification.MaintenanceThresholdDays";
+        public const string ApprovalReminderDaysKey = "Notification.ApprovalReminderDays";
+        public const int ApprovalReminderDaysDefault = 5;
 
         public static int GetWarrantyThresholdDays(IEnumerable<SystemSetting> settings)
         {
@@ -23,6 +25,22 @@ namespace AssetManagement.Application.Helpers
         public static int GetMaintenanceThresholdDays(IEnumerable<SystemSetting> settings)
         {
             return GetInt(settings, MaintenanceThresholdKey, 14);
+        }
+
+        public static int GetApprovalReminderDays(IEnumerable<SystemSetting> settings)
+        {
+            var value = GetInt(settings, ApprovalReminderDaysKey, ApprovalReminderDaysDefault);
+            if (value < 1)
+            {
+                return ApprovalReminderDaysDefault;
+            }
+
+            if (value > 365)
+            {
+                return 365;
+            }
+
+            return value;
         }
 
         private static int GetInt(IEnumerable<SystemSetting> settings, string key, int fallback)

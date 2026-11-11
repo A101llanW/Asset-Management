@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Web.Helpers
@@ -31,6 +31,7 @@ namespace AssetManagement.Web.Helpers
             "Home",
             "Incidents",
             "InsurancePolicies",
+            "LabelPrints",
             "Maintenance",
             "Notifications",
             "PendingApprovals",

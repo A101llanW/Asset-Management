@@ -50,6 +50,7 @@ namespace AssetManagement.Web.Controllers
             UpsertSetting(repository, settings, WarrantyThresholdKey, model.WarrantyThresholdDays.ToString(), "Days before warranty expiry to trigger alerts.");
             UpsertSetting(repository, settings, InsuranceThresholdKey, model.InsuranceThresholdDays.ToString(), "Days before insurance expiry to trigger alerts.");
             UpsertSetting(repository, settings, MaintenanceThresholdKey, model.MaintenanceThresholdDays.ToString(), "Days before a temporary assignment's expected return date to notify the custodian it is due back.");
+            UpsertSetting(repository, settings, NotificationSettingsHelper.ApprovalReminderDaysKey, AssetManagement.Application.Services.Approvals.ApprovalReminderService.ClampReminderDays(model.ApprovalReminderDays).ToString(), "Days a pending requisition or asset request waits before (and between) approval reminder emails.");
             UpsertSetting(repository, settings, DefaultCurrencyKey, model.DefaultCurrency.ToUpperInvariant(), "Default finance currency code.");
             CapLabelQrMagnification(model.LabelPrinter, ExternalUrlHelper.GetConfiguredBaseUrl());
             UpsertLabelPrinterSettings(repository, settings, model.LabelPrinter, includeLayoutDesign: false);
@@ -268,6 +269,7 @@ namespace AssetManagement.Web.Controllers
                 WarrantyThresholdDays = GetInt(settings, WarrantyThresholdKey, 30),
                 InsuranceThresholdDays = GetInt(settings, InsuranceThresholdKey, 30),
                 MaintenanceThresholdDays = GetInt(settings, MaintenanceThresholdKey, 14),
+                ApprovalReminderDays = NotificationSettingsHelper.GetApprovalReminderDays(settings.Values),
                 DefaultCurrency = ApprovalWorkflowSettingsHelper.GetString(settings, DefaultCurrencyKey, FinanceDefaults.DefaultCurrencyCode),
                 RequireTransferApproval = ApprovalWorkflowSettingsHelper.GetBool(settings, ApprovalProcessCodes.GetLegacyRequireSettingKey(ApprovalProcessCodes.Transfer), false),
                 RequireDisposalApproval = ApprovalWorkflowSettingsHelper.GetBool(settings, ApprovalProcessCodes.GetLegacyRequireSettingKey(ApprovalProcessCodes.Disposal), false),

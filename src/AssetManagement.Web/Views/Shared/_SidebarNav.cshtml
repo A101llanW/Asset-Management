@@ -13,6 +13,7 @@
     const string ctrlIncidents = "Incidents";
     const string ctrlClaims = "Claims";
     const string ctrlReports = "Reports";
+    const string ctrlLabelPrints = "LabelPrints";
     const string ctrlDepartments = "Departments";
     const string ctrlAssetCategories = "AssetCategories";
     const string ctrlAssetTypes = "AssetTypes";
@@ -158,7 +159,7 @@
         </li>
     }
 
-    @if (Html.HasPermission("Reports.View"))
+    @if (Html.HasPermission("Reports.View") || Html.HasPermission("Reports.LabelPrints"))
     {
         <li class="am-nav-module" data-am-module="finance">
             <div class="am-nav-module-header">
@@ -168,7 +169,14 @@
                 </button>
             </div>
             <ul class="am-nav-module-items nav flex-column" id="am-nav-finance">
-                <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass(ctrlReports)" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, ctrlReports)">Reports</a></li>
+                @if (Html.HasPermission("Reports.View"))
+                {
+                    <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass(ctrlReports)" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, ctrlReports)">Reports</a></li>
+                }
+                @if (Html.HasPermission("Reports.LabelPrints"))
+                {
+                    <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass(ctrlLabelPrints)" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, ctrlLabelPrints)">Printed labels</a></li>
+                }
             </ul>
         </li>
     }
@@ -213,7 +221,7 @@
         </li>
     }
 
-    @if (Html.HasPermission("Reports.View") || Html.HasPermission("AuditLogs.View") || Html.HasPermission("SecurityLogs.View") || Html.HasPermission("Settings.Manage") || Html.HasPermission("Departments.View"))
+    @if (Html.HasPermission("Reports.View") || Html.HasPermission("Reports.LabelPrints") || Html.HasPermission("AuditLogs.View") || Html.HasPermission("SecurityLogs.View") || Html.HasPermission("Settings.Manage") || Html.HasPermission("Departments.View"))
     {
         <li class="am-nav-module" data-am-module="administration">
             <div class="am-nav-module-header">
