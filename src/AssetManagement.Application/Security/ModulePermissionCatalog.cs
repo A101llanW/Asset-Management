@@ -55,7 +55,7 @@ namespace AssetManagement.Application.Security
             new ModulePermissionDefinition(Documents, "Documents", "Asset attachments and document upload or download.",
                 new[] { "Documents.View", "Documents.Download", "Documents.Upload", "Documents.Delete" }),
             new ModulePermissionDefinition(Reports, "Reports", "Operational dashboards and exported reports.",
-                new[] { "Reports.View", "Reports.Export", "AuditLogs.View" }),
+                new[] { "Reports.View", "Reports.Export", "Reports.LabelPrints", "AuditLogs.View" }),
             new ModulePermissionDefinition(SecurityLogs, "Security Logs", "Login attempts and security events.",
                 new[] { "SecurityLogs.View", "AuditLogs.View" }),
             new ModulePermissionDefinition(Settings, "Settings", "Workflow defaults, approval matrix, and organization configuration.",
@@ -121,6 +121,7 @@ namespace AssetManagement.Application.Security
                 case "suppliers":
                     return Suppliers;
                 case "reports":
+                case "labelprints":
                 case "dashboard":
                     return Reports;
                 case "securitylogs":

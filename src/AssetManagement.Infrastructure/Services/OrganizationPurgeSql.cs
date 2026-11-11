@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -119,6 +119,8 @@ namespace AssetManagement.Infrastructure.Services
             Delete("LabelPrintBatchItem"),
             NullColumn("LabelPrintBatch", "ReprintOfBatchId"),
             Delete("LabelPrintBatch"),
+            // migration 115: approval reminder sent-log (no FK to Users; org-scoped)
+            Delete("ApprovalReminderSentLog"),
             NullColumn("SupplierCatalogItem", "TaggedAssetId"),
             Delete("SupplierCatalogItem"),
             Delete("Asset"),

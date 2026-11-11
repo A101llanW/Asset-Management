@@ -66,5 +66,11 @@ namespace AssetManagement.Web.ViewModels
         public string TestRecipient { get; set; }
 
         public string LastUpdatedLabel { get; set; }
+
+        [Range(1, 365)]
+        [Display(Name = "Approval reminder interval (days)")]
+        public int ApprovalReminderDays { get; set; }
+
+        public int OrganizationId { get; set; }
     }
 }

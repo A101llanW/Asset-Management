@@ -30,7 +30,8 @@
 
   <ItemGroup>
 
-    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Configuration" />
 
     <Reference Include="System.Web" />
 

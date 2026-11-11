@@ -1,0 +1,112 @@
+@model AssetManagement.Application.ViewModels.LabelPrintReportVm
+@{
+    ViewBag.Title = "Printed labels";
+    var fromValue = Model.FromLocalDate.HasValue ? Model.FromLocalDate.Value.ToString("yyyy-MM-dd") : "";
+    var toValue = Model.ToLocalDate.HasValue ? Model.ToLocalDate.Value.ToString("yyyy-MM-dd") : "";
+}
+
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Printed labels",
+    Subtitle = "Company-wide count of asset stickers and labels. First prints and reprints are counted separately. Page views are not included.",
+    BackUrl = Url.Action("Index", "Dashboard"),
+    BackLabel = "Back to Dashboard"
+})
+
+<div class="am-stagger">
+    <div class="card card-kpi mb-3">
+        <div class="card-header">Date range</div>
+        <div class="card-body">
+            @using (Html.BeginForm("Index", "LabelPrints", FormMethod.Get, new { id = "label-prints-filter" }))
+            {
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label" for="from">From</label>
+                        <input type="date" class="form-control" id="from" name="from" value="@fromValue" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="to">To</label>
+                        <input type="date" class="form-control" id="to" name="to" value="@toValue" />
+                    </div>
+                    <div class="col-md-6">
+                        <button type="submit" class="btn btn-primary">Apply range</button>
+                        <a class="btn btn-outline-secondary" href="@Url.Action("Index", "LabelPrints", new { allTime = true })">All time</a>
+                    </div>
+                </div>
+            }
+            <p class="small text-muted mb-0 mt-3">
+                @if (Model.IsAllTime)
+                {
+                    <span>Showing all recorded print events for this company.</span>
+                }
+                else
+                {
+                    <span>Showing prints from @fromValue to @toValue (Kenya time, UTC+3).</span>
+                }
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="card card-kpi h-100">
+                <div class="card-body">
+                    <div class="text-muted small">First prints</div>
+                    <div class="fs-3 fw-semibold" id="label-prints-first">@Model.FirstPrintCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-kpi h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Reprints</div>
+                    <div class="fs-3 fw-semibold" id="label-prints-reprints">@Model.ReprintCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-kpi h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total</div>
+                    <div class="fs-3 fw-semibold" id="label-prints-total">@Model.TotalCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-kpi mb-3">
+        <div class="card-header">Breakdown by asset type</div>
+        <div class="card-body p-0">
+            @if (Model.ByAssetType == null || Model.ByAssetType.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">No label print events in this range. Counts come from recorded first prints and reprints, not from opening the print page.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0" id="label-prints-by-type">
+                        <thead>
+                            <tr>
+                                <th scope="col">Asset type</th>
+                                <th scope="col" class="text-end">First prints</th>
+                                <th scope="col" class="text-end">Reprints</th>
+                                <th scope="col" class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in Model.ByAssetType)
+                        {
+                            <tr>
+                                <td>@row.Key</td>
+                                <td class="text-end">@row.FirstPrints</td>
+                                <td class="text-end">@row.Reprints</td>
+                                <td class="text-end">@row.Total</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

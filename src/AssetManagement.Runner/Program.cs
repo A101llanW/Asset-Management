@@ -38,7 +38,26 @@ namespace AssetManagement.Runner
                 return;
             }
 
+            if (args.Length > 0 && string.Equals(args[0], "reminder-worker", StringComparison.OrdinalIgnoreCase))
+            {
+                RunReminderWorker(args);
+                return;
+            }
+
             RunWebHost(args);
+        }
+
+        private static void RunReminderWorker(string[] args)
+        {
+            var service = BootstrapServiceFactory.CreateApprovalReminderService();
+            var result = service.RunOnce(null);
+            Console.WriteLine(
+                "reminder-worker finished. Organizations={0}; due={1}; sent={2}; skipped-duplicate={3}; failed={4}",
+                result.OrganizationsScanned,
+                result.CandidatesDue,
+                result.Sent,
+                result.SkippedDuplicate,
+                result.Failed);
         }
 
         private static void RunOutboxWorker(string[] args)

@@ -1,4 +1,4 @@
-﻿@model AssetManagement.Application.ViewModels.SettingsVm
+@model AssetManagement.Application.ViewModels.SettingsVm
 @using System.Linq
 @using System.Web.Mvc
 @{
@@ -44,6 +44,11 @@
                 <div class="col-md-4">
                     @Html.LabelFor(m => m.MaintenanceThresholdDays, new { @class = "form-label" })
                     @Html.TextBoxFor(m => m.MaintenanceThresholdDays, new { @class = "form-control", type = "number", min = "0" })
+                </div>
+                <div class="col-md-4">
+                    @Html.LabelFor(m => m.ApprovalReminderDays, new { @class = "form-label" })
+                    @Html.TextBoxFor(m => m.ApprovalReminderDays, new { @class = "form-control", type = "number", min = "1", max = "365" })
+                    <div class="form-text">Pending requisitions and asset requests: one reminder after this many days, then again every same interval until the item is done. Also editable under Email settings.</div>
                 </div>
             </div>
         </div>
@@ -152,6 +157,20 @@
             <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Index", "AssetSubTypeLinks")">Linked items</a>
         </div>
     </div>
+
+    @if (Html.HasPermission("Reports.LabelPrints"))
+    {
+        <div class="card card-kpi mb-3" id="settings-label-prints-card">
+            <div class="card-header">Printed labels</div>
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <div>How many asset stickers and labels have been printed (first prints and reprints counted separately).</div>
+                    <div class="small text-muted">Company-wide. Filter by date range or view all time. Broken down by asset type.</div>
+                </div>
+                <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Index", "LabelPrints")">Printed labels</a>
+            </div>
+        </div>
+    }
 
     <div class="card card-kpi mb-3">
         <div class="card-header">Approval Matrix</div>

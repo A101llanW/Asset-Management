@@ -129,5 +129,29 @@ namespace AssetManagement.Application.Email
                 return false;
             }
         }
+
+        /// <summary>
+        /// Test email is sent only to the address the admin types. It never falls back to the signed-in user's mailbox.
+        /// </summary>
+        public static bool TryResolveTestRecipient(string typed, out string recipient, out string error)
+        {
+            recipient = null;
+            error = null;
+            if (string.IsNullOrWhiteSpace(typed))
+            {
+                error = "Enter the address to send the test email to.";
+                return false;
+            }
+
+            var value = typed.Trim();
+            if (!IsValidEmailAddress(value))
+            {
+                error = "Enter a valid email address.";
+                return false;
+            }
+
+            recipient = value;
+            return true;
+        }
     }
 }
