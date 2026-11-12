@@ -26,6 +26,8 @@ namespace AssetManagement.Infrastructure.Persistence
             Register(typeof(AssetCategory)); // migration 110: CreatedById, CreatedVia
             Register(typeof(AssetType)); // migration 110: CreatedById, CreatedVia
             Register(typeof(AssetSubType)); // migration 110: CreatedById, CreatedVia
+            Register(typeof(AssetSubTypeLinkGroup)); // migration 114: linked items
+            Register(typeof(AssetSubTypeLinkMember)); // migration 114: linked items
             Register(typeof(Asset));
             Register(typeof(AssetRequest));
             Register(typeof(AssetDocument));

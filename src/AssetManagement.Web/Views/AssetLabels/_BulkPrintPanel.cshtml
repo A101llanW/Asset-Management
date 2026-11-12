@@ -16,12 +16,16 @@
          data-print-candidates-url="@Model.PrintCandidatesUrl"
          data-label-print-config-url-template="@Model.LabelPrintConfigUrl"
          data-label-zpl-url-template="@Model.LabelZplUrlTemplate"
-         data-am-scan-batch-autoload="@(Model.InitialPurchaseId.HasValue ? "true" : "false")"
-         data-am-scan-batch-classification="@(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ClassificationCatalog ?? new AssetManagement.Web.Helpers.ClassificationCatalog()))">
+         data-am-scan-batch-autoload="true"
+         data-classification-suggest-url="@Model.ClassificationSuggestUrl"
+         data-am-scan-batch-default-code-type="@(string.IsNullOrWhiteSpace(Model.DefaultCodeType) ? AssetManagement.Web.Helpers.LabelPrintSupport.BulkPrintDefaultCodeType : Model.DefaultCodeType)"
+         data-am-printer-enabled="@(Model.PrinterEnabled ? "true" : "false")"
+         data-am-printer-mode="@Model.PrinterMode"
+         data-am-printer-device-name="@Model.PrinterDeviceName">
         <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div>
                 <h5 class="mb-0">Bulk label print</h5>
-                <p class="text-muted small mb-0 mt-1">Filter by purchase order, department, status or search, sort by entry date, assignment date or recent activity, then select assets by registration day and queue or print their labels.</p>
+                <p class="text-muted small mb-0 mt-1">Assets reload as you change a filter or type a tag or name. Sort by entry date, assignment date or recent activity, then select assets by registration day and queue or print their labels.</p>
             </div>
             <span class="badge bg-primary am-scan-batch-queue-count" data-am-scan-batch-count>0 queued</span>
         </div>
@@ -31,7 +35,7 @@
             {
                 <div class="alert alert-info py-2 small mb-3" role="status" data-am-print-initial-batch-notice>
                     Batch <strong>#@Model.InitialPrintBatch.Id</strong> (@Model.InitialPrintBatch.GroupLabel) from the Asset register is in the print queue:
-                    @Model.InitialPrintBatch.Items.Count label(s). Check the code type and template, then select <strong>Print queue to Zebra</strong>.
+                    @Model.InitialPrintBatch.Items.Count label(s). Check the label template, then select <strong>Print queue to Zebra</strong>.
                 </div>
             }
             else if (Model.InitialPrintBatchMissing)
@@ -56,15 +60,18 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchDepartment">Department</label>
-                    <select class="form-select form-select-sm" id="amScanBatchDepartment" data-am-scan-batch-dept>
-                        @foreach (var option in Model.DepartmentOptions ?? new List<SelectListItem>())
-                        {
-                            <option value="@option.Value">@option.Text</option>
-                        }
-                    </select>
-                </div>
+                @* 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the dropdown that mixed rooms in.
+                   The chosen ids sit in the hidden inputs below; loadCandidates sends them as departmentId / roomId. *@
+                @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+                {
+                    IdPrefix = "amScanBatch",
+                    Options = Model.DepartmentRoomOptions,
+                    ColumnClass = "col-md-2",
+                    Small = true,
+                    ShowLabels = true
+                })
+                <input type="hidden" data-am-scan-batch-dept value="" />
+                <input type="hidden" data-am-scan-batch-room value="" />
                 <div class="col-md-2">
                     <label class="form-label small mb-1" for="amScanBatchStatus">Status</label>
                     <select class="form-select form-select-sm" id="amScanBatchStatus" data-am-scan-batch-status>
@@ -76,37 +83,46 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1" for="amScanBatchSearch">Search</label>
-                    <input type="text" class="form-control form-control-sm" id="amScanBatchSearch" data-am-scan-batch-search
-                           placeholder="Tag, name, serial..." autocomplete="off" />
-                </div>
-                <div class="col-md-2">
-                    <button type="button" class="btn btn-sm btn-outline-primary w-100" data-am-scan-batch-load>Load assets</button>
+                    <input type="search" class="form-control form-control-sm" id="amScanBatchSearch" data-am-scan-batch-search
+                           placeholder="Type an asset tag, name or serial..." autocomplete="off" />
                 </div>
             </div>
 
             <div class="row g-3 align-items-end mb-3" data-am-scan-batch-class-filters>
                 <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchCategory">Category</label>
-                    <select class="form-select form-select-sm" id="amScanBatchCategory" data-am-scan-batch-category>
-                        <option value="">All categories</option>
-                    </select>
+                    <label class="form-label small mb-1" for="amScanBatchCategoryText">Category</label>
+                    <div class="input-group input-group-sm am-typeahead position-relative">
+                        <input type="text" class="form-control form-control-sm" id="amScanBatchCategoryText" data-am-scan-batch-category-text
+                               placeholder="All categories (type to search)" autocomplete="off" />
+                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="category" aria-label="Clear category" title="Clear">&times;</button>
+                        <ul class="am-typeahead__menu" id="amScanBatchCategoryMenu" data-am-scan-batch-category-menu></ul>
+                    </div>
+                    <input type="hidden" data-am-scan-batch-category value="" />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchType">Type</label>
-                    <select class="form-select form-select-sm" id="amScanBatchType" data-am-scan-batch-type>
-                        <option value="">All types</option>
-                    </select>
+                    <label class="form-label small mb-1" for="amScanBatchTypeText">Type</label>
+                    <div class="input-group input-group-sm am-typeahead position-relative">
+                        <input type="text" class="form-control form-control-sm" id="amScanBatchTypeText" data-am-scan-batch-type-text
+                               placeholder="All types (type to search)" autocomplete="off" />
+                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="type" aria-label="Clear type" title="Clear">&times;</button>
+                        <ul class="am-typeahead__menu" id="amScanBatchTypeMenu" data-am-scan-batch-type-menu></ul>
+                    </div>
+                    <input type="hidden" data-am-scan-batch-type value="" />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchSubType">Sub-type</label>
-                    <select class="form-select form-select-sm" id="amScanBatchSubType" data-am-scan-batch-subtype>
-                        <option value="">All sub-types</option>
-                    </select>
+                    <label class="form-label small mb-1" for="amScanBatchSubTypeText">Sub-type</label>
+                    <div class="input-group input-group-sm am-typeahead position-relative">
+                        <input type="text" class="form-control form-control-sm" id="amScanBatchSubTypeText" data-am-scan-batch-subtype-text
+                               placeholder="All sub-types (type to search)" autocomplete="off" />
+                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="subType" aria-label="Clear sub-type" title="Clear">&times;</button>
+                        <ul class="am-typeahead__menu" id="amScanBatchSubTypeMenu" data-am-scan-batch-subtype-menu></ul>
+                    </div>
+                    <input type="hidden" data-am-scan-batch-subtype value="" />
                 </div>
                 <div class="col-md-3">
                     <div class="form-check mb-1">
                         <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
-                        <label class="form-check-label small" for="amScanBatchIncludeSub">Include sub-departments, classes and rooms under the chosen department</label>
+                        <label class="form-check-label small" for="amScanBatchIncludeSub">With no room picked, include sub-departments, classes and rooms under the chosen department</label>
                     </div>
                 </div>
             </div>
@@ -152,13 +168,7 @@
             </div>
 
             <div class="row g-3 align-items-end mb-3">
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchCodeType">Code type</label>
-                    <select class="form-select form-select-sm" id="amScanBatchCodeType" data-am-scan-batch-code-type>
-                        <option value="@LabelPrinterSettingsHelper.CodeTypeQr">QR code</option>
-                        <option value="@LabelPrinterSettingsHelper.CodeTypeBarcode">Barcode</option>
-                    </select>
-                </div>
+                @* 2026-11-12: no Code type picker. Labels use the default code type (QR), from data-am-scan-batch-default-code-type. *@
                 <div class="col-md-3">
                     <label class="form-label small mb-1" for="amScanBatchTemplate" title="Saved in Settings > Label designer">Label template</label>
                     <select class="form-select form-select-sm" id="amScanBatchTemplate" data-am-scan-batch-template>
@@ -175,7 +185,7 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-7 d-flex flex-wrap gap-2 align-items-center">
+                <div class="col-md-9 d-flex flex-wrap gap-2 align-items-center">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-select-all disabled>Select all loaded</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-all disabled>Add all loaded to queue</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-selected disabled>Queue selected</button>
@@ -186,6 +196,14 @@
             </div>
 
             @Html.Partial("~/Views/Assets/_AssetLabelPrinterStatus.cshtml")
+
+            @* 2026-11-12: Check printer. Asks Zebra Browser Print on this PC which printers it can see (status query only):
+               no label, no ZPL, no printer command and no print job is sent. See Scripts/app/label-printer-check.js. *@
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-am-printer-check-row>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-check-printer
+                        title="Asks Zebra Browser Print on this PC which printers it can see. Nothing is sent to the printer.">Check printer</button>
+                <span class="small text-muted" data-am-scan-batch-printer-check-result role="status" aria-live="polite">@(string.IsNullOrWhiteSpace(Model.PrinterDeviceName) ? "Printer: any Zebra printer" : "Printer: " + Model.PrinterDeviceName)</span>
+            </div>
 
             <div class="am-scan-batch-progress d-none mb-3" data-am-scan-batch-progress role="status" aria-live="polite">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small mb-1">
@@ -205,8 +223,9 @@
             <div class="row g-3">
                 <div class="col-lg-7">
                     <div class="am-scan-batch-candidates" data-am-scan-batch-candidates>
-                        <p class="text-muted small mb-0">Use the filters above and select Load assets.</p>
+                        <p class="text-muted small mb-0">Loading assets...</p>
                     </div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2 small" data-am-scan-batch-pager></div>
                 </div>
                 <div class="col-lg-5">
                     <div class="am-scan-batch-queue-panel border rounded p-3 bg-light">

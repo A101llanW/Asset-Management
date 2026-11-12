@@ -10,6 +10,20 @@
     var panelEventsBound = false;
     // rel1022a: where the current queue came from (a register batch to reuse, or an earlier batch being reprinted).
     var queueContext = null;
+    // 2026-11-12: auto-load (no Load button), 300 ms search debounce, paging, stale-response guard.
+    var SEARCH_DEBOUNCE_MS = 300;
+    var candidateSeq = 0;
+    var candidateController = null;
+    var candidatePage = 1;
+    var candidateTotal = 0;
+    var candidateHasMore = false;
+    var candidateTake = 50;
+    var searchTimer = null;
+    // 2026-11-12: Category > Type > Sub-type type-ahead pickers (AmTypeahead + AmClassificationCascade).
+    var classState = null;
+    var typeaheads = {};
+    // 2026-11-12 (Allan 12:58 EAT): linked Department + Room type-ahead boxes (AmDeptRoomPicker).
+    var deptRoom = null;
 
     function escapeHtml(text) {
         if (!text) {
@@ -38,7 +52,12 @@
             recordPrintUrl: panel.getAttribute("data-print-log-record-url"),
             createBatchUrl: panel.getAttribute("data-print-log-create-batch-url"),
             completeBatchUrl: panel.getAttribute("data-print-log-complete-batch-url"),
-            initialBatch: parseJsonAttribute(panel, "data-am-print-initial-batch")
+            initialBatch: parseJsonAttribute(panel, "data-am-print-initial-batch"),
+            classificationSuggestUrl: panel.getAttribute("data-classification-suggest-url"),
+            defaultCodeType: panel.getAttribute("data-am-scan-batch-default-code-type") || "Qr",
+            printerEnabled: panel.getAttribute("data-am-printer-enabled") === "true",
+            printerMode: panel.getAttribute("data-am-printer-mode") || "",
+            printerDeviceName: panel.getAttribute("data-am-printer-device-name") || ""
         };
     }
 
@@ -64,6 +83,10 @@
 
     function selectedText(selector) {
         var select = document.querySelector(selector);
+        if (select && (select.tagName || "").toLowerCase() === "input") {
+            // Type-ahead pickers keep the id in a hidden input and the picked name in data-am-name.
+            return select.value ? (select.getAttribute("data-am-name") || "").trim() : "";
+        }
         if (!select || !select.value || select.selectedIndex < 0) {
             return "";
         }
@@ -81,6 +104,7 @@
         var add = function (label, value) { if (value) { parts.push(label + ": " + value); } };
         add("Purchase order", selectedText("[data-am-scan-batch-po]"));
         add("Department", selectedText("[data-am-scan-batch-dept]"));
+        add("Room", selectedText("[data-am-scan-batch-room]"));
         add("Status", selectedText("[data-am-scan-batch-status]"));
         add("Category", selectedText("[data-am-scan-batch-category]"));
         add("Type", selectedText("[data-am-scan-batch-type]"));
@@ -99,6 +123,7 @@
             || selectedText("[data-am-scan-batch-type]")
             || selectedText("[data-am-scan-batch-category]")
             || selectedText("[data-am-scan-batch-po]")
+            || selectedText("[data-am-scan-batch-room]")
             || selectedText("[data-am-scan-batch-dept]")
             || "Bulk label print";
     }
@@ -215,9 +240,9 @@
         return true;
     }
 
+    // 2026-11-12: no Code type picker; the panel carries the default (Qr, LabelPrintSupport.BulkPrintDefaultCodeType).
     function getCodeType() {
-        var select = document.querySelector("[data-am-scan-batch-code-type]");
-        return select ? select.value : "Qr";
+        return (config && config.defaultCodeType) || "Qr";
     }
 
     // Saved Label designer template chosen on the panel ("" = active layout).
@@ -626,7 +651,13 @@
         return ids.length;
     }
 
-    function loadCandidates() {
+    function loadCandidates(options) {
+        options = options || {};
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+        candidatePage = options.page && options.page > 0 ? options.page : 1;
         if (!config.printCandidatesUrl) {
             var host = document.querySelector("[data-am-scan-batch-candidates]");
             if (host) {
@@ -644,6 +675,11 @@
             params.push("departmentId=" + encodeURIComponent(dept.value));
             var includeSub = document.querySelector("[data-am-scan-batch-include-sub]");
             params.push("includeSubDepartments=" + (includeSub && !includeSub.checked ? "false" : "true"));
+        }
+        // Room box: that room only (Room empty = the whole department, as above).
+        var room = document.querySelector("[data-am-scan-batch-room]");
+        if (room && room.value) {
+            params.push("roomId=" + encodeURIComponent(room.value));
         }
 
         // Category > type > sub-type (AND with every other filter, applied server-side).
@@ -696,21 +732,40 @@
         if (!take || take < 1) {
             take = 50;
         }
-        params.push("take=" + Math.min(take, 100));
+        candidateTake = Math.min(take, 100);
+        params.push("take=" + candidateTake);
+        params.push("page=" + candidatePage);
 
         var url = config.printCandidatesUrl + (params.length ? "?" + params.join("&") : "");
         var host = document.querySelector("[data-am-scan-batch-candidates]");
         if (host) {
-            host.innerHTML = '<p class="text-muted small mb-0">Loading assets...</p>';
+            host.setAttribute("aria-busy", "true");
+            if (!candidates.length) {
+                host.innerHTML = '<p class="text-muted small mb-0">Loading assets...</p>';
+            } else {
+                host.classList.add("am-live-filter-loading");
+            }
         }
 
-        fetch(url, {
+        // Only the newest request may update the list: abort the previous one and drop late answers.
+        var seq = ++candidateSeq;
+        if (candidateController && typeof candidateController.abort === "function") {
+            try { candidateController.abort(); } catch (e) { /* ignore */ }
+        }
+        candidateController = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var fetchOptions = {
             credentials: "same-origin",
+            cache: "no-store",
             headers: {
                 Accept: "application/json",
                 "X-Requested-With": "XMLHttpRequest"
             }
-        })
+        };
+        if (candidateController) {
+            fetchOptions.signal = candidateController.signal;
+        }
+
+        return fetch(url, fetchOptions)
             .then(function (response) {
                 var contentType = response.headers.get("content-type") || "";
                 if (!response.ok) {
@@ -727,18 +782,119 @@
                 return response.json();
             })
             .then(function (data) {
+                if (seq !== candidateSeq) {
+                    return; // stale: a newer filter/search request has been sent
+                }
                 var assets = data.Assets || data.assets || [];
                 candidates = assets.map(normalizeAsset);
+                candidateTotal = data.TotalCount || 0;
+                candidateHasMore = !!data.HasMore;
+                candidatePage = data.Page || candidatePage;
+                finishCandidateLoad(host);
                 renderCandidates();
+                renderPager();
             })
             .catch(function (error) {
+                if (error && error.name === "AbortError") {
+                    return;
+                }
+                if (seq !== candidateSeq) {
+                    return;
+                }
+                finishCandidateLoad(host);
                 candidates = [];
+                candidateTotal = 0;
+                candidateHasMore = false;
+                renderPager();
                 if (host) {
                     host.innerHTML = '<p class="text-danger small mb-0">' +
                         escapeHtml(error && error.message ? error.message : "Unable to load assets. Try again.") +
                         "</p>";
                 }
                 syncActionButtons();
+            });
+    }
+
+    function finishCandidateLoad(host) {
+        if (host) {
+            host.setAttribute("aria-busy", "false");
+            host.classList.remove("am-live-filter-loading");
+        }
+    }
+
+    // Paging: "Showing 51-100 of 230" with Previous / Next (server-side pages of `take` rows).
+    function renderPager() {
+        var pager = document.querySelector("[data-am-scan-batch-pager]");
+        if (!pager) {
+            return;
+        }
+        if (!candidateTotal || (!candidateHasMore && candidatePage <= 1)) {
+            pager.innerHTML = candidateTotal ? '<span class="text-muted">' + candidateTotal + (candidateTotal === 1 ? " asset" : " assets") + "</span>" : "";
+            return;
+        }
+        var first = (candidatePage - 1) * candidateTake + 1;
+        var last = first + candidates.length - 1;
+        pager.innerHTML =
+            '<span class="text-muted">Showing ' + first + "-" + last + " of " + candidateTotal + "</span>" +
+            '<span class="d-flex gap-1">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-page="' + (candidatePage - 1) + '"' + (candidatePage <= 1 ? " disabled" : "") + ">Previous</button>" +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-page="' + (candidatePage + 1) + '"' + (candidateHasMore ? "" : " disabled") + ">Next</button>" +
+            "</span>";
+    }
+
+    function scheduleSearchLoad() {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(function () {
+            searchTimer = null;
+            loadCandidates({ page: 1 });
+        }, SEARCH_DEBOUNCE_MS);
+    }
+
+    // ---- 2026-11-12: Check printer (status query only; see label-printer-check.js) ----
+
+    function setPrinterCheckResult(result, busy) {
+        var node = document.querySelector("[data-am-scan-batch-printer-check-result]");
+        if (!node) {
+            return;
+        }
+        node.classList.remove("text-muted", "text-success", "text-danger", "text-warning");
+        if (busy) {
+            node.classList.add("text-muted");
+            node.textContent = "Checking printer...";
+            return;
+        }
+        var css = result.state === "Connected" ? "text-success" : (result.state === "NotFound" ? "text-danger" : "text-warning");
+        node.classList.add(css);
+        node.textContent = result.message || result.label || result.state;
+        node.setAttribute("data-am-printer-check-state", result.state || "");
+    }
+
+    function checkPrinter() {
+        if (!window.AmLabelPrinterCheck) {
+            return Promise.resolve({ state: "Offline", message: "Printer check is unavailable on this page." });
+        }
+        if (!config.printerEnabled || config.printerMode !== "ZebraBrowserPrint") {
+            var off = { state: "NotConfigured", label: "Not set up", message: "Zebra Browser Print printing is not enabled under Settings > Label printer, so there is nothing to check." };
+            setPrinterCheckResult(off, false);
+            return Promise.resolve(off);
+        }
+        setPrinterCheckResult(null, true);
+        var ensure = window.AssetLabelZebra && typeof window.AssetLabelZebra.loadBrowserPrint === "function"
+            ? Promise.resolve()
+            : (window.AssetLabelZebraEnsure ? window.AssetLabelZebraEnsure() : Promise.resolve());
+        return ensure
+            .catch(function () { return null; })
+            .then(function () {
+                return window.AmLabelPrinterCheck.check({
+                    loadBrowserPrint: window.AssetLabelZebra && window.AssetLabelZebra.loadBrowserPrint,
+                    deviceName: config.printerDeviceName
+                });
+            })
+            .then(function (result) {
+                setPrinterCheckResult(result, false);
+                return result;
             });
     }
 
@@ -874,7 +1030,7 @@
     }
 
     function printQueue() {
-        if (!queue.length || isPrinting) {
+        if (!queue.length || isPrinting || printQueue._checking) {
             return;
         }
 
@@ -893,6 +1049,26 @@
                 return;
             }
             window.alert("Zebra print module is unavailable.");
+            return;
+        }
+
+        // 2026-11-12: run Check printer once before a print run (status query only). If the printer is not listed,
+        // ask before printing; the user can still go ahead (Browser Print may list it by the time the job starts).
+        if (!printQueue._prechecked && window.AmLabelPrinterCheck && config.printerEnabled && config.printerMode === "ZebraBrowserPrint") {
+            printQueue._checking = true;
+            checkPrinter().then(function (result) {
+                printQueue._checking = false;
+                if (result && result.state !== "Connected" && result.state !== "NotConfigured"
+                    && !window.confirm((result.message || "The printer was not found.") + "\n\nPrint anyway?")) {
+                    return;
+                }
+                printQueue._prechecked = true;
+                try {
+                    printQueue();
+                } finally {
+                    printQueue._prechecked = false;
+                }
+            });
             return;
         }
 
@@ -1002,13 +1178,27 @@
             return;
         }
 
-        var clickTarget = target.closest("[data-am-scan-batch-load], [data-am-scan-batch-select-all], [data-am-scan-batch-add-all], [data-am-scan-batch-add-selected], [data-am-scan-batch-print-selected-qr], [data-am-scan-batch-preset], [data-am-scan-batch-run-print], [data-am-scan-batch-pause], [data-am-scan-batch-resume], [data-am-scan-batch-stop], [data-am-scan-batch-clear], [data-am-scan-batch-add-one], [data-am-scan-batch-remove], [data-am-scan-batch-day-toggle]");
+        var clickTarget = target.closest("[data-am-scan-batch-check-printer], [data-am-scan-batch-class-clear], [data-am-scan-batch-page], [data-am-scan-batch-select-all], [data-am-scan-batch-add-all], [data-am-scan-batch-add-selected], [data-am-scan-batch-print-selected-qr], [data-am-scan-batch-preset], [data-am-scan-batch-run-print], [data-am-scan-batch-pause], [data-am-scan-batch-resume], [data-am-scan-batch-stop], [data-am-scan-batch-clear], [data-am-scan-batch-add-one], [data-am-scan-batch-remove], [data-am-scan-batch-day-toggle]");
         if (!clickTarget) {
             return;
         }
 
-        if (clickTarget.matches("[data-am-scan-batch-load]")) {
-            loadCandidates();
+        if (clickTarget.matches("[data-am-scan-batch-check-printer]")) {
+            if (!printQueue._checking) {
+                checkPrinter();
+            }
+            return;
+        }
+
+        var clearLevel = clickTarget.getAttribute("data-am-scan-batch-class-clear");
+        if (clearLevel) {
+            clearClassification(clearLevel);
+            return;
+        }
+
+        var pageTo = clickTarget.getAttribute("data-am-scan-batch-page");
+        if (pageTo) {
+            loadCandidates({ page: parseInt(pageTo, 10) || 1 });
             return;
         }
 
@@ -1044,11 +1234,7 @@
                 window.alert("Select at least one asset first.");
                 return;
             }
-            var codeType = panel.querySelector("[data-am-scan-batch-code-type]");
-            if (codeType && codeType.options.length) {
-                codeType.value = codeType.options[0].value; // first option is QR code
-            }
-            printQueue();
+            printQueue(); // labels are QR (the default code type)
             return;
         }
 
@@ -1061,7 +1247,7 @@
         var preset = clickTarget.getAttribute("data-am-scan-batch-preset");
         if (preset) {
             applyDatePreset(preset);
-            loadCandidates();
+            loadCandidates({ page: 1 });
             return;
         }
 
@@ -1110,84 +1296,129 @@
         }
     }
 
-    // Cascading Category > Type > Sub-type pickers from the org catalog embedded on the panel.
-    var classification = null;
+    // 2026-11-12: Category > Type > Sub-type type-ahead pickers. Suggestions come from AssetLabels/ClassificationSuggest
+    // (company-scoped); the cascade rules live in classification-cascade.js. The chosen ids sit in hidden inputs
+    // ([data-am-scan-batch-category] / -type / -subtype) that loadCandidates sends as categoryId / assetTypeId / assetSubTypeId.
+    var CLASS_LEVELS = [
+        { key: "category", attr: "category", level: "category" },
+        { key: "type", attr: "type", level: "type" },
+        { key: "subType", attr: "subtype", level: "subtype" }
+    ];
 
-    function readClassification(panel) {
-        if (classification) {
-            return classification;
+    function describeClassItem(key, item) {
+        var category = item.CategoryName || item.categoryName;
+        var type = item.TypeName || item.typeName;
+        if (key === "type") {
+            return category ? "in " + category : "";
         }
-
-        try {
-            classification = JSON.parse(panel.getAttribute("data-am-scan-batch-classification") || "{}") || {};
-        } catch (e) {
-            classification = {};
+        if (key === "subType") {
+            return [category, type].filter(function (x) { return !!x; }).join(" > ");
         }
-
-        classification.Categories = classification.Categories || [];
-        classification.Types = classification.Types || [];
-        classification.SubTypes = classification.SubTypes || [];
-        return classification;
+        return "";
     }
 
-    function fillOptions(select, items, allText, parentId) {
-        if (!select) {
+    function syncClassificationInputs(panel) {
+        panel = panel || getPanel();
+        if (!panel || !classState) {
             return;
         }
-
-        var previous = select.value;
-        var html = '<option value="">' + escapeHtml(allText) + "</option>";
-        var keep = false;
-        for (var i = 0; i < items.length; i++) {
-            var item = items[i];
-            if (parentId !== undefined && parentId !== null && String(item.ParentId) !== String(parentId)) {
-                continue;
-            }
-
-            if (String(item.Id) === previous) {
-                keep = true;
-            }
-
-            html += '<option value="' + escapeHtml(String(item.Id)) + '">' + escapeHtml(item.Name || "") + "</option>";
-        }
-
-        select.innerHTML = html;
-        select.value = keep ? previous : "";
-    }
-
-    // A chosen category limits types; a chosen type limits sub-types. With no parent chosen, all children of the org show.
-    function syncClassificationOptions(panel, changed) {
-        var data = readClassification(panel);
-        var category = panel.querySelector("[data-am-scan-batch-category]");
-        var assetType = panel.querySelector("[data-am-scan-batch-type]");
-        var subType = panel.querySelector("[data-am-scan-batch-subtype]");
-        if (!category || !assetType || !subType) {
-            return;
-        }
-
-        if (!changed) {
-            fillOptions(category, data.Categories, "All categories", null);
-        }
-
-        if (!changed || changed === "category") {
-            fillOptions(assetType, data.Types, "All types", category.value || null);
-        }
-
-        if (!changed || changed === "category" || changed === "type") {
-            var typeIds = null;
-            if (!assetType.value && category.value) {
-                typeIds = {};
-                for (var t = 0; t < data.Types.length; t++) {
-                    if (String(data.Types[t].ParentId) === category.value) {
-                        typeIds[String(data.Types[t].Id)] = true;
-                    }
+        CLASS_LEVELS.forEach(function (entry) {
+            var value = classState[entry.key];
+            var hidden = panel.querySelector("[data-am-scan-batch-" + entry.attr + "]");
+            if (hidden) {
+                hidden.value = value ? value.id : "";
+                if (value) {
+                    hidden.setAttribute("data-am-name", value.name || "");
+                } else {
+                    hidden.removeAttribute("data-am-name");
                 }
             }
+            var picker = typeaheads[entry.key];
+            if (picker) {
+                picker.setValue(value ? { Id: value.id, Name: value.name } : null);
+            }
+        });
+    }
 
-            var subs = typeIds
-                ? data.SubTypes.filter(function (s) { return typeIds[String(s.ParentId)]; })
-                : data.SubTypes;
-            fillOptions(subType, subs, "All sub-types", assetType.value || null);
+    function classificationKey() {
+        var f = classState && window.AmClassificationCascade ? window.AmClassificationCascade.filterParams(classState) : {};
+        return [f.categoryId || "", f.assetTypeId || "", f.assetSubTypeId || ""].join("|");
+    }
+
+    function applyClassification(mutator) {
+        var before = classificationKey();
+        mutator();
+        syncClassificationInputs();
+        if (classificationKey() !== before) {
+            loadCandidates({ page: 1 });
+        }
+    }
+
+    function clearClassification(level) {
+        if (!classState || !window.AmClassificationCascade) {
+            return;
+        }
+        applyClassification(function () {
+            window.AmClassificationCascade.clear(classState, level);
+        });
+    }
+
+    function initClassificationPickers(panel) {
+        if (!window.AmTypeahead || !window.AmClassificationCascade || !config.classificationSuggestUrl) {
+            return;
+        }
+        var cascade = window.AmClassificationCascade;
+        classState = cascade.createState();
+        var selectors = { category: cascade.selectCategory, type: cascade.selectType, subType: cascade.selectSubType };
+        CLASS_LEVELS.forEach(function (entry) {
+            typeaheads[entry.key] = window.AmTypeahead.attach({
+                input: panel.querySelector("[data-am-scan-batch-" + entry.attr + "-text]"),
+                menu: panel.querySelector("[data-am-scan-batch-" + entry.attr + "-menu]"),
+                url: config.classificationSuggestUrl,
+                level: entry.level,
+                params: function () { return cascade.suggestParams(classState, entry.key); },
+                describe: function (item) { return describeClassItem(entry.key, item); },
+                onSelect: function (item) {
+                    applyClassification(function () { selectors[entry.key](classState, item); });
+                },
+                onClear: function () {
+                    clearClassification(entry.key);
+                }
+            });
+        });
+    }
+
+    // 2026-11-12: Department + Room boxes. The picker keeps them linked (room list limited to the department, room first
+    // fills the department); the ids go to hidden inputs [data-am-scan-batch-dept] / [data-am-scan-batch-room].
+    function syncDeptRoomInputs(panel, state) {
+        [["[data-am-scan-batch-dept]", state ? state.department : null], ["[data-am-scan-batch-room]", state ? state.room : null]].forEach(function (entry) {
+            var hidden = panel.querySelector(entry[0]);
+            if (!hidden) {
+                return;
+            }
+            hidden.value = entry[1] ? entry[1].id : "";
+            if (entry[1]) {
+                hidden.setAttribute("data-am-name", entry[1].path || entry[1].name || "");
+            } else {
+                hidden.removeAttribute("data-am-name");
+            }
+        });
+    }
+
+    function initDeptRoomPicker(panel) {
+        var container = panel.querySelector("[data-am-deptroom]");
+        if (!container || !window.AmDeptRoomPicker) {
+            return;
+        }
+        deptRoom = window.AmDeptRoomPicker.bind({
+            container: container,
+            onChange: function (state) {
+                syncDeptRoomInputs(panel, state);
+                loadCandidates({ page: 1 });
+            }
+        });
+        if (deptRoom) {
+            syncDeptRoomInputs(panel, deptRoom.getState());
         }
     }
 
@@ -1202,13 +1433,16 @@
             return;
         }
 
-        if (target.matches("[data-am-scan-batch-category]")) {
-            syncClassificationOptions(panel, "category");
-            return;
-        }
-
-        if (target.matches("[data-am-scan-batch-type]")) {
-            syncClassificationOptions(panel, "type");
+        // 2026-11-12: any filter change reloads page 1 (there is no Load button).
+        if (target.matches("[data-am-scan-batch-po], [data-am-scan-batch-dept], [data-am-scan-batch-status], [data-am-scan-batch-include-sub], [data-am-scan-batch-sort], [data-am-scan-batch-date-field], [data-am-scan-batch-from], [data-am-scan-batch-to], [data-am-scan-batch-take]")) {
+            if (target.matches("[data-am-scan-batch-date-field]")) {
+                var from = panel.querySelector("[data-am-scan-batch-from]");
+                var to = panel.querySelector("[data-am-scan-batch-to]");
+                if ((!from || !from.value) && (!to || !to.value)) {
+                    return; // no dates chosen, so the date field changes nothing
+                }
+            }
+            loadCandidates({ page: 1 });
             return;
         }
 
@@ -1247,6 +1481,20 @@
         panelEventsBound = true;
         document.addEventListener("click", handlePanelClick);
         document.addEventListener("change", handlePanelChange);
+        // 2026-11-12: real-time tag / name search (server-side, 300 ms after the last key).
+        document.addEventListener("input", function (event) {
+            var target = event.target;
+            if (target && target.matches && target.matches("[data-am-scan-batch-search]")) {
+                scheduleSearchLoad();
+            }
+        });
+        document.addEventListener("keydown", function (event) {
+            var target = event.target;
+            if (event.key === "Enter" && target && target.matches && target.matches("[data-am-scan-batch-search]")) {
+                event.preventDefault();
+                loadCandidates({ page: 1 });
+            }
+        });
     }
 
     function bindSearchResultEvents() {
@@ -1297,6 +1545,11 @@
             config.createBatchUrl = config.createBatchUrl || panelConfig.createBatchUrl;
             config.completeBatchUrl = config.completeBatchUrl || panelConfig.completeBatchUrl;
             config.initialBatch = config.initialBatch || panelConfig.initialBatch;
+            config.classificationSuggestUrl = config.classificationSuggestUrl || panelConfig.classificationSuggestUrl;
+            config.defaultCodeType = config.defaultCodeType || panelConfig.defaultCodeType;
+            config.printerEnabled = config.printerEnabled || panelConfig.printerEnabled;
+            config.printerMode = config.printerMode || panelConfig.printerMode;
+            config.printerDeviceName = config.printerDeviceName || panelConfig.printerDeviceName;
         }
 
         if (!config.enabled || !panel) {
@@ -1304,7 +1557,8 @@
         }
 
         bindPanelEvents();
-        syncClassificationOptions(panel, null);
+        initClassificationPickers(panel);
+        initDeptRoomPicker(panel);
         renderQueue();
         syncActionButtons();
 
@@ -1313,9 +1567,9 @@
             loadBatch(config.initialBatch, { reprint: false });
         }
 
-        // rel1014a: "Send to Bulk Label Print" from a purchase receipt arrives with ?purchaseId= preselected.
-        if (panel.getAttribute("data-am-scan-batch-autoload") === "true") {
-            loadCandidates();
+        // 2026-11-12: assets load on page open (and on every filter change). A purchase receipt's ?purchaseId= is preselected.
+        if (panel.getAttribute("data-am-scan-batch-autoload") !== "false") {
+            loadCandidates({ page: 1 });
         }
 
         // Do not load Zebra helper or contact BrowserPrint on Lookup page load.
@@ -1333,8 +1587,10 @@
     }
 
     window.AmScanBatchPrint = {
-        syncClassificationOptions: syncClassificationOptions,
         init: init,
+        loadCandidates: loadCandidates,
+        checkPrinter: checkPrinter,
+        getCodeType: getCodeType,
         addToQueue: addToQueue,
         removeFromQueue: removeFromQueue,
         getQueue: function () { return queue.slice(); },

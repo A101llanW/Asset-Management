@@ -47,6 +47,25 @@ namespace AssetManagement.Tests.Assets
         // ---- per-label logging ----
 
         [Test]
+        public void RecordPrints_FromBulkPrintWithoutCodeTypePicker_DefaultsToQr_OnTheDryRunDispatcher()
+        {
+            // 2026-11-12: the page no longer sends a picked code type; the controller normalizes blank to the default (Qr).
+            var result = _service.RecordPrints(new LabelPrintRecordRequestVm
+            {
+                AssetIds = new List<int> { 101, 102 },
+                Source = LabelPrintLogService.SourceBulkPrint,
+                Mode = "Zebra",
+                CodeType = AssetManagement.Web.Helpers.LabelPrintSupport.NormalizeCodeType(null)
+            }, "user-a");
+
+            Assert.AreEqual(2, result.Items.Count);
+            Assert.AreEqual(2, _dispatcher.Jobs.Count);
+            Assert.IsTrue(_dispatcher.Jobs.All(j => j.CodeType == "Qr"));
+            StringAssert.Contains("Code=Qr", _audit.Rows[0].NewValues);
+            Assert.IsTrue(_audit.Rows.All(r => r.NewValues.Contains("Dispatch=DryRun")), "dry-run only: nothing reaches a printer");
+        }
+
+        [Test]
         public void RecordPrints_FirstPrint_WritesOneAssetAuditRowWithTagAndDispatchesToTheMock()
         {
             var result = _service.RecordPrints(new LabelPrintRecordRequestVm { AssetIds = new List<int> { 101 }, Source = "Single", Mode = "Zebra", CodeType = "QR", TemplateId = "t1" }, "user-a");

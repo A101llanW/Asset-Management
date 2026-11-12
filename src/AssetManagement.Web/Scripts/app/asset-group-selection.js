@@ -285,6 +285,14 @@
                 parts.push((label ? label.textContent.trim() : name) + ": " + String(text).trim());
             });
         }
+        // Department + Room boxes (2026-11-12): the ids live in hidden inputs, so describe them from the picked names.
+        [["Department", "[data-am-deptroom-dept-text]"], ["Room", "[data-am-deptroom-room-text]"]].forEach(function (entry) {
+            var box = form ? form.querySelector(entry[1]) : null;
+            var text = box ? String(box.value || "").trim() : "";
+            if (text) {
+                parts.push(entry[0] + ": " + text);
+            }
+        });
         var result = parts.join("; ");
         return result.length > 1900 ? result.substring(0, 1897) + "..." : result;
     }

@@ -167,6 +167,14 @@ namespace AssetManagement.Infrastructure.Services
                 return user.OrganizationId;
             }
 
+
+            // Platform SystemSetting rows (OrganizationId IS NULL), e.g. SuperAdmin GA4 / email settings.
+            if (string.Equals(entityType, nameof(SystemSetting), StringComparison.OrdinalIgnoreCase))
+            {
+                allowNullOrganization = true;
+                return null;
+            }
+
             int parsedId;
             if (!int.TryParse(entityId, out parsedId))
             {

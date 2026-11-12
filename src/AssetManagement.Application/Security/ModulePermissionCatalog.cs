@@ -41,7 +41,7 @@ namespace AssetManagement.Application.Security
         private static readonly IList<ModulePermissionDefinition> Modules = new List<ModulePermissionDefinition>
         {
             new ModulePermissionDefinition(Assets, "Assets", "Asset inventory, custody, transfers, requests, and disposals.",
-                new[] { "Assets.View", "Assets.ViewAll", "Assets.Create", "Assets.Edit", "Assets.Delete", "Assets.Assign", "Assets.Transfer", "Assets.Return", "Assets.Receive", "Assets.Dispose", "Assets.ApproveDisposal", "Assets.Request", "Assets.Request.Approve", "Assets.Movements.View" }),
+                new[] { "Assets.View", "Assets.ViewAll", "Assets.Create", "Assets.Edit", "Assets.Delete", "Assets.Assign", "Assets.Transfer", "Assets.Return", "Assets.Receive", "Assets.Dispose", "Assets.ApproveDisposal", "Assets.Request", "Assets.Request.Approve", "Assets.Movements.View", "Catalog.LinkItems" }),
             new ModulePermissionDefinition(Purchases, "Purchases", "Requisitions, purchase orders, and procurement approvals.",
                 new[] { "Purchases.View", "Purchases.Create", "Purchases.CreateForAnyDepartment", "Purchases.Edit", "Purchases.Approve" }),
             new ModulePermissionDefinition(Users, "User Management", "Tenant user accounts, department assignment, and role assignment from user details.",
@@ -55,7 +55,7 @@ namespace AssetManagement.Application.Security
             new ModulePermissionDefinition(Documents, "Documents", "Asset attachments and document upload or download.",
                 new[] { "Documents.View", "Documents.Download", "Documents.Upload", "Documents.Delete" }),
             new ModulePermissionDefinition(Reports, "Reports", "Operational dashboards and exported reports.",
-                new[] { "Reports.View", "Reports.Export", "AuditLogs.View" }),
+                new[] { "Reports.View", "Reports.Export", "Reports.LabelPrints", "AuditLogs.View" }),
             new ModulePermissionDefinition(SecurityLogs, "Security Logs", "Login attempts and security events.",
                 new[] { "SecurityLogs.View", "AuditLogs.View" }),
             new ModulePermissionDefinition(Settings, "Settings", "Workflow defaults, approval matrix, and organization configuration.",
@@ -121,6 +121,7 @@ namespace AssetManagement.Application.Security
                 case "suppliers":
                     return Suppliers;
                 case "reports":
+                case "labelprints":
                 case "dashboard":
                     return Reports;
                 case "securitylogs":

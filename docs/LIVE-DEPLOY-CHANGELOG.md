@@ -1,5 +1,152 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-12 13:45 EAT - Bulk Label Print + Asset register: linked Department and Room type-ahead boxes replace the Department dropdown/popup that mixed rooms in; live filter HTTP 500 fixed (9f9d9c4 + c8bc47a on feature/label-print-register-typeahead from 2cefadb) (Allan, 2026-11-12 12:58 EAT, relayed by the project manager) - LOCAL COMMITS ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish (localhost:8080 untouched), Desktop\Publish not rebuilt, no UAC, nanosoft.africa and the live DB not touched, no DB change (no migration), no Web.config change, nothing printed, the printer was never contacted (Print / Check printer never clicked; 127.0.0.1/localhost:9100 and 9101 blocked in the test browser).
+- Backup: CodexAsset-backups\CodexAsset_labeltype_2cefadb_pre_deptroom_20261112.bundle (verified, ref 2cefadb).
+- Both pages: one Department box and one Room box (shared partial Views/Shared/_DepartmentRoomPicker.cshtml + Scripts/app/dept-room-picker.js, data from DepartmentRoomPicker.Build over the user's visible departments, so company and department scoping is unchanged). Department box: departments only, in Departments-screen tree order, sub-departments indented (classes stay under their Year; "Grade N homerooms" shows as its Year); no rooms. Room box: only rooms (DepartmentKind.Room) under the chosen department at any depth (homerooms rooms under their Year); with no department it lists every visible room with its path. Single choice. Picking a room first fills its department; changing the department drops a room that is not under it; clearing the department clears both; clearing the room keeps the department.
+- Room empty = whole department, as before: Bulk Label Print uses the include-sub checkbox (default on; its label now says it applies when no room is picked); the register sends IncludeSubUnits=true. Room picked = that room only. A room outside the user's scope or not under the chosen department returns no assets; it is never widened.
+- Bulk Label Print: AssetScan/PrintCandidates takes roomId (PrintCandidateQuery.ResolveRoomIds); auto-load and live search unchanged (every change reloads page 1). The "Send to printing" and batch descriptions show Department and Room.
+- Asset register: the "Room filter" popup (_AssetUnitFilterModal.cshtml, asset-unit-filter.js) is removed; the boxes fill the same DepartmentId / FilterRoomId / IncludeSubUnits parameters, so old links still work (a ?DepartmentId=<room> link shows in the Room box). Changed: a room under a department is now found at any depth, and a Year now also covers its "Grade N homerooms" rooms. The old "this unit only" choice is no longer offered (IncludeSubUnits=false links still work).
+- Live filter fix (c8bc47a): _LiveFilterLayout.cshtml did not render the page's scripts section, so every X-Live-Filter request on the register (and on other list pages with a scripts section) failed with HTTP 500 and live-filter.js fell back to a full page load. This was already the case before this change (the register has always had a scripts section). The layout now consumes the scripts/modals sections without writing them; live requests return 200 (checked on :8095).
+- Tests (Release solution build 0 errors / 304 warnings; vstest): 1911 total, 1903 passed, 8 skipped, 0 failed (skips are the usual DB purge/scratch/MFA tests). New: DepartmentRoomPickerTests (department/room options, tree order and indent, scoping, inactive rows, room under department, ResolveRoomIds, PrintCandidates room / room empty / foreign room not queried, register filter cases, view/script/csproj guards, live layout guard) and node tests tests/js/dept-room-picker.test.js (15/15: filtering, suggestions, room-first fills department, department change drops room, clear); label-print-typeahead 12/12.
+- Screenshots (temporary local IIS Express site on :8095 pointing at a test copy, Test-WF test data, taken 13:34 EAT): CodexAsset-artifacts\labeltype\screens\BulkLabelPrint_depttree_8095.png, BulkLabelPrint_deptroom_8095.png, BulkLabelPrint_roomfirst_8095.png, AssetRegister_deptroom_8095.png, AssetRegister_roomfirst_8095.png. The :8095 site and the test copy were removed afterwards.
+- LIVE: nothing published, no live DB script run.
+
+## 2026-11-12 12:25 EAT - Bulk Label Print type-ahead Category/Type/Sub-type, auto-load + live search, Code type picker removed, Check printer; Asset register without Apply button (4450d84 on feature/label-print-register-typeahead from 305bea8) (Allan, 2026-11-12 11:56 EAT, relayed by the project manager) - LOCAL COMMIT ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish (localhost:8080 untouched), Desktop\Publish not rebuilt, no UAC, nanosoft.africa and the live DB not touched, no DB change (no migration), no Web.config change, nothing printed, the printer was never contacted (no print, no status query).
+- Branch: feature/label-print-register-typeahead from feature/ga4-superadmin-setting-v2 305bea8 (worktree CodexAsset-wt-labeltype). Backup: CodexAsset-backups\CodexAsset_ga4sa_v2_305bea8_pre_labeltype_20261112.bundle (verified) + ga4sa_v2_tip_20261112.txt.
+- Bulk Label Print: Category / Type / Sub-type are type-ahead pickers fed by AssetLabels/ClassificationSuggest (Assets.View; current tenant's active rows only; nothing when the tenant is unknown). Picking a category limits types and sub-types; picking a type fills its category and limits sub-types; picking a sub-type fills type and category; clearing a parent clears its children. The Load assets button is gone: assets load on page open and on every filter change; typing a tag/name/serial searches server-side 300 ms after the last key, paged (Previous/Next, AssetScan/PrintCandidates page=), and older responses are dropped (sequence check + abort).
+- Code type picker removed. Default code type is QR, hard-coded (not a setting): it was the picker's first option and the fallback in ZplLabelBuilder.ResolveCodeType and Assets/LabelPrintConfig defaultCodeType (LabelPrinterSettingsHelper.CodeTypeQr). Now LabelPrintSupport.BulkPrintDefaultCodeType = Qr on the panel; RecordPrint/CreateBatch normalize a blank code type to Qr.
+- Check printer: status query only. It calls Zebra Browser Print getLocalDevices("printer") = one HTTP GET http://127.0.0.1:9100/available to the Browser Print app on the user's PC, then reports Connected (configured printer listed), Not found (Browser Print answered, printer not listed) or Offline (Browser Print did not answer). No ZPL, no ~HS/~HQES or other command, no print job, no server call. Paper-out/head-open cannot be seen without a printer query, which is deliberately not done. The same check runs once before a print run and asks before printing if the printer is not listed.
+- Asset register: no Apply button (kept only inside <noscript>); results reload on every filter change and 300 ms after typing (live-filter.js, data-live-filter-debounce="300"), server-side, paged, stale responses dropped, URL kept by replaceState. Room filter popup, view, status, section and page size unchanged. The register has no Category/Type/Sub-type filters, so no type-ahead was added there.
+- Tests (Release solution build 0 errors / 304 warnings; vstest): 1890 total, 1882 passed, 8 skipped, 0 failed (skips are the usual DB purge/scratch/MFA tests). New: suggestion cascade, company scoping, inactive rows, search/ranking, take/level validation, endpoint access, PrintCandidates paging/search, default code type (incl. DryRunLabelPrintDispatcher), panel/JS guards, Asset register guard, and node tests (tests/js/label-print-typeahead.test.js, 12/12) that run Check printer against a fake Browser Print and against the real vendored SDK with a fake XMLHttpRequest: exactly one GET /available, zero send/read/fetch.
+- Screenshots: taken later, at about 12:33 EAT (file times), on a temporary local IIS Express site on :8095 pointing at a test copy (Test-WF test data, printer ports blocked, nothing printed): CodexAsset-artifacts\labeltype\screens\BulkLabelPrint_typeahead_8095.png and AssetRegister_livesearch_8095.png. (This entry first said "NOT taken" because C: had about 45 MB free when the test site was due; space was freed and the screenshots were then taken.) Found later (see the 13:45 entry): on the register every live request returned HTTP 500 and live-filter.js fell back to a full page load, so the results were right but did not come from the live request.
+- LIVE: nothing published, no live DB script run.
+## 2026-11-12 11:25 EAT - GA4 SuperAdmin setting (Platform > GA4 Analytics): 7f1d086 + live kit d4c9c70 on feature/ga4-superadmin-setting-v2 from f150b21, new Desktop\Publish + Publish.zip (Allan, 2026-11-12 11:01 EAT, relayed by the project manager) - LOCAL ONLY - STAGED FOR LIVE, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish (localhost:8080 still 066f0c6, Web.dll 46D72A2B...DD7F, untouched), no UAC, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed, no scheduled task installed.
+- GA4 ID source before this change (f150b21): only appSettings Ga4MeasurementId in the site's Web.config (Ga4AnalyticsHelper via ConfigurationManager), sent only on nanosoft.africa / www.nanosoft.africa. Local :8080 config has no Ga4 key (GA off locally); repo Web.config has none; Web.Release.config has a G- ID as InsertIfMissing but publish output does not include it, so live needs the key in its own Web.config or (after this change) the SuperAdmin value.
+- Branch: feature/ga4-superadmin-setting-v2 from f150b21 (worktree CodexAsset-wt-ga4sa), finishing the WIP from CodexAsset-wt-ga4setting (50ac447 + uncommitted changes + untracked 113; original worktree and branch left unchanged). WIP backup: CodexAsset-backups\ga4setting_wip_20261112 (tracked_changes.patch + untracked files).
+- Change: Platform > GA4 Analytics is SuperAdmin only ([PlatformAdminOnly] on GET and POST returns 403 for other signed-in users; anonymous goes to login; the nav link is hidden for non-SuperAdmins). The ID is trimmed and upper-cased, then must match ^G-[A-Z0-9]+$ (max 32); blank is allowed and clears the DB value. Runtime: Ga4Enabled=false in the DB is an explicit off switch; otherwise a valid DB ID wins; when the DB ID is empty the Web.config Ga4MeasurementId is used. Platform settings upsert now runs in a transaction with UPDLOCK/HOLDLOCK.
+- Migration 113 (idempotent): SystemSetting.OrganizationId made NULLable for platform rows (drops and re-creates IX_SystemSetting_OrganizationId and FK_SystemSetting_Organization around the ALTER). Local DB backup first (COPY_ONLY, CHECKSUM, VERIFYONLY OK): C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup\AssetManagementModuleDb_pre_113_20261112.bak (78,475,776 bytes). Applied on local .\SQLEXPRESS AssetManagementModuleDb 2026-11-12 11:17 EAT (history Id 1117), re-run is a no-op.
+- Live kit PREPARED, NOT RUN: database\scripts\ops\LiveDB_Update_20261112_113 (00 backup, 01 prechecks, 02 migration with backup guard, 09 verify, 99 rollback DO_NOT_RUN, README_RUN_ORDER.txt). Tested end to end on a scratch restore of the local DB (01 READY, 02 refuses without backup, 02 113_OK twice, 09 OK, 01 ALREADY_APPLIED, 99 rollback, 01 READY); scratch DB dropped. 113 is NOT required before the site files; it must run before the first Save on Platform > GA4 Analytics (or Platform > Email Settings). It can run after 115.
+- Tests (Release solution build 0 errors / 300 warnings; vstest on d4c9c70): 1871 total, 1863 passed, 8 skipped, 0 failed. New: validation, SuperAdmin-only (403 / hidden link), DB-vs-Web.config fallback.
+- Publish: old Desktop\Publish (f150b21 build, Web.dll 4046FDB0...5E4B) renamed Desktop\Publish_f150b21, old Publish.zip renamed Desktop\Publish_f150b21.zip. New Desktop\Publish from d4c9c70 (VS FileSystem WebPublish, Release; 317 files; root Web.config removed, Views\Web.config kept; config secret scan 0 hits, no Ga4 key in any shipped config; aspnet_compiler precompile OK; Microsoft.Web.Infrastructure.dll copied from Staged_1518bfc, FE18F425...169F). AssetManagement.Web.dll SHA256 873746996EBFE28CFF35B3F615FA939A1F468064C82255AB916718352C24E441. Desktop\Publish.zip SHA256 271F622CBAB830B00778356B97E73AE4889CF9F58F396F373AEC9C17BC76CEF1 (4,351,556 bytes).
+- Live DB scripts, in order, ALL NOT RUN (Allan only): (0) confirm 093/093b/094 and 096-103 on live; (1) Desktop\Archive\Database scripts and sheets\LiveDB_Update_20261030_NOT_RUN (104 if missing, 105-110, optional 10); (2) Desktop\Archive\Database scripts and sheets\LiveDB_Update_20261030_KG_NOT_RUN (111, required); (3) database\scripts\ops\LiveDB_Update_20261109_114; (4) database\scripts\ops\LiveDB_Update_20261111_115; (5) database\scripts\ops\LiveDB_Update_20261112_113 (new; not needed before site files, needed before first SuperAdmin Save). Optional data: database\scripts\ops\RoleData_20261102_req_access\live. Not needed: 112.
+- LIVE: nothing published, no live DB script run.
+## 2026-11-12 09:40 EAT - AssetSuite release folder: integ/print-counter-smtp-reminders 1518bfc (+ changelog cbe9dd4) as release/assetsuite-20261112, Desktop\Publish + Publish.zip (Allan, 2026-11-12 09:11 EAT, relayed by the project manager: "Prepare publish folder for assetsuite ... All changes implimented and tested locally should be included in the publish") - LOCAL ONLY - STAGED FOR LIVE, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish (localhost:8080 still 066f0c6, Web.dll 46D72A2B...DD7F, untouched), no UAC, nanosoft.africa and the live DB not touched, no SQL run anywhere, no Web.config change, nothing printed, no scheduled task installed.
+- Branch: release/assetsuite-20261112 from cbe9dd4 (worktree CodexAsset-wt-release-20261112). Code tree = 1518bfc; this changelog commit is the only addition.
+- Inventory (git merge-base --is-ancestor against cbe9dd4): ALREADY IN 1518bfc: print counter + company SMTP + reminder-worker c7be959; room filter f3fd5dc/b2429bf; GA4 anonymous analytics b85bccb; live search/sort 5ff465c; linked items 4718824/066f0c6; AssetMovements fix 579957f; several Department Heads per department with department-scoped stage approvers 80864d1 (rel1009e); section heads per section 0ed1ac9 (107) and KG 111 (already on main); requisition target room/person 65d06e1; no-department fixes 998ca7b/d9a2eb0; help videos c7893dd; qa6 692e28e; role access 1-3 (44a0fa7, 546eb5d, e515c79); grouped room list 6e8069f; Senior Dev requisition review head 287d0b3; main cbd1b2e; checkpoint 50ac447. Nothing code-level was missing, so no merge was needed.
+- Not merged: feature/section-heads 2d0d869 (112, sections redesign comes next); GA4 SuperAdmin setting (uncommitted WIP in CodexAsset-wt-ga4setting with untracked 113, no tests or changelog); feature/linked-subtypes efc0b0d/d187b3a (changelog-only, the same PUBLISHED entry is already here); hold/feat tag-random-code cf4a3fc (parked); feat/tag-level-toggle (shipped as 5e3101a, branch conflicts); older Sept/Oct branches already listed as stale/superseded/conflicting on 2026-10-28 (cursor/*, pr-5/12/13, fix/testwf-a461-*, fix/reports-preview-dbnull, fix/purchase-request-self-approve, hotfix/edit-save-on-3d1e248, master, wip/rc-batch2-classteacher); origin/cursor/* cloud branches (never tested locally).
+- Backup: git bundle (all refs) CodexAsset-backups\CodexAsset_allrefs_pre_release_assetsuite_20261112.bundle (verified). Old Desktop\publish (066f0c6 build) renamed Desktop\Publish_46D72A2B.
+- Tests (Release solution build 0 errors / 300 warnings; vstest): 1829 total, 1821 passed, 8 skipped, 0 failed (skips are the purge tests). Print tests use DryRunLabelPrintDispatcher; email tests use a fake sink.
+- Publish: Desktop\Publish (VS FileSystem WebPublish, Release; 316 files; root Web.config removed, Views\Web.config kept; no secrets: config scan 0 hits; aspnet_compiler precompile OK). Microsoft.Web.Infrastructure.dll copied from Staged_1518bfc (FE18F425...169F). Same file list as Staged_1518bfc and every non-AssetManagement file identical. AssetManagement.Web.dll SHA256 4046FDB0CA368A21A0E70E9DEBD22013517B27076124A2D09033D8CABCEE5E4B. Desktop\Publish.zip SHA256 8EA45C66594CE4002D8CBAF96F2477551A12CC28B89F0DC5CC810687504CD0DE (4,345,389 bytes).
+- Live DB scripts needed, in order, ALL NOT RUN (Allan only, SSMS/sqlcmd): (0) confirm 093/093b/094 and 096-103 are on live (expected since rel1019g; stop if not); (1) Desktop\Archive\Database scripts and sheets\LiveDB_Update_20261030_NOT_RUN: 104 if missing, 105, 106, 107, 108, 109, 110 (+ optional 10 help-video row); (2) Desktop\Archive\Database scripts and sheets\LiveDB_Update_20261030_KG_NOT_RUN: 111 (required: this build's Department map reads KgHeadUserId); (3) database\scripts\ops\LiveDB_Update_20261109_114; (4) database\scripts\ops\LiveDB_Update_20261111_115. Optional data: database\scripts\ops\RoleData_20261102_req_access\live (Allan's decision). Not needed: 112 (held), 113 (not in this build). Schema before site files.
+- Reminders: code ships as-is but stays INACTIVE on live until Allan picks the trigger (hourly scheduled task for AssetManagement.Runner reminder-worker, or an in-site background check). The Runner is not part of the site folder.
+- LIVE: nothing published, no live DB script run.
+
+## 2026-11-11 17:31 EAT - Printed-label counters, company SMTP on the Platform company page, and Runner reminder-worker (c7be959) merged onto the :8080 line as integ/print-counter-smtp-reminders 1518bfc (Allan GO for Phase 2, 2026-11-11 16:46 EAT, via Grok Bot / project manager) - LOCAL COMMITS ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, localhost:8080 and Desktop\publish not touched, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed, no scheduled task installed.
+- Branch: feature/print-counter-smtp-reminders (c7be959) from local main cbd1b2e, worktree CodexAsset-wt-print-reminders. Merge build: integ/print-counter-smtp-reminders from feature/register-room-filter b2429bf (f3fd5dc room filter on integ/linked-items-on-checkpoint 4718824) merged with c7be959 (conflicts resolved in Settings/Index and _SidebarNav, both Linked items and Printed labels kept). Worktree CodexAsset-wt-print-integ. feature/print-counter-smtp-reminders itself is unchanged by the merge.
+- Backup: git bundle CodexAsset-backups\CodexAsset_main_pre_print_reminders_20261111.bundle (main cbd1b2e, verified). Local DB COPY_ONLY + RESTORE VERIFYONLY: C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup\AssetManagementModuleDb_pre_115_20261111.bak (78,475,776 bytes, 2026-11-11 16:48 EAT).
+- Change: Printed labels admin page (Reports.LabelPrints, permission id 73, assignable on Roles, granted to system Company Admin only by default) shows first prints vs reprints, all time or a date range, breakdown by asset type. Counts come from AuditLog Assets.LabelPrint / Assets.LabelReprint; HTTP.* page hits are not counted or backfilled. Settings > Email and the Platform company page both edit per-company SMTP and the approval-reminder interval (default 5 days, clamp 1-365). Test email is sent only to the address the admin types (never the signed-in mailbox). Runner reminder-worker runs once and exits; it reminds on pending requisitions and asset requests only (not transfers, disposals, acceptance, or approved-awaiting-PO), clocked from the current stage start or the submitted date, one send per N-day period with ApprovalReminderSentLog. No Windows scheduled task was installed (awaiting Allan). EncryptionHelper v2 moved to Infrastructure so the worker can decrypt company SMTP; the Web facade remains.
+- Migration 115 (idempotent) applied locally 2026-11-11 about 17:14 EAT (Reports.LabelPrints = 73, sent-log table, history row). Live kit PREPARED, NOT RUN: database/scripts/ops/LiveDB_Update_20261111_115 (00 backup, 01 prechecks, 02 migration, 09 verify, 99 rollback DO_NOT_RUN, README_RUN_ORDER.txt).
+- Tests (Release, vstest, 8 skipped / 0 failed; skipped are purge tests unless GROKFIX_PURGE_DB is set): feature c7be959 1670 total / 1662 passed / 8 skipped / 0 failed; integ 1518bfc 1829 total / 1821 passed / 8 skipped / 0 failed. Release build 0 errors on both. Print tests use DryRunLabelPrintDispatcher (existing) and never print; email tests use a fake sink and an SmtpPickupDirectory, never a real mailbox.
+- STAGED, NOT PUBLISHED: Desktop\Staged_1518bfc (316 files, FileSystem WebPublish, root Web.config removed, Microsoft.Web.Infrastructure.dll copied from Staged_f3fd5dc bin, SHA256 FE18F425...169F), AssetManagement.Web.dll 3A6727B0517E6A7C3423F20A17E9BEBF5AFD325DDA5C50336BE0771136292FCB. localhost:8080 is still 066f0c6 (Web.dll 46D72A2B...DD7F); f3fd5dc remains staged and unpublished.
+- LIVE: nothing published, no live DB script run. Live still needs earlier pending kits (including 094/105 if not already applied) plus 115 before these features are useful there. Reminders will not fire until Allan approves a scheduled task for reminder-worker.
+
+## 2026-11-09 16:17 EAT - Asset Register department popup: Department > Sub-department > Room filter (f3fd5dc) on feature/register-room-filter (Allan via Grok Bot / project manager, 2026-11-09 15:51 EAT) - LOCAL COMMIT ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, localhost:8080 and Desktop\publish not touched, no DB change (no migration), nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Branch: feature/register-room-filter from integ/linked-items-on-checkpoint 4718824 (GA4, live search, linked items 066f0c6, AssetMovements fix 579957f), worktree CodexAsset-wt-room-filter. Integ worktree unchanged. Backup: CodexAsset-backups\integ_linked_4718824_pre_roomfilter_20261109.bundle (verified).
+- Cause: Assets/Index 'All departments' listed departments, sub-departments and rooms in one list and matched only assets registered on the chosen unit itself (NIS org 21: the three core departments Academics / Administration / Support hold 0 / 70 / 0 assets directly; the other 3659 of 3729 active assets sit in their sub-departments and rooms).
+- Change (f3fd5dc): the dropdown opens a popup with cascading Department, Sub-department and Room pickers (rooms directly under a department, e.g. Academics > Examinations, are listed too), an 'Include the sub-departments and rooms below' toggle and 'Show all departments'. URL parameters DepartmentId, SubDepartmentId, FilterRoomId, IncludeSubUnits; a plain legacy ?DepartmentId=X keeps its exact match. AssetUnitFilter.Apply checks each id against the user's scoped departments (DepartmentService.GetAll) and the parent chain; mismatched or other-tenant ids are dropped with a notice. The resolved unit ids become a parameterised IN list in AssetQueryService.BuildWhereClause (flat, grouped, group by room, GroupMembers, RoomCategories, RoomCategoryAssets); tenant and department-scope clauses unchanged. Kept on paging, sorting, live search, the move forms' redirects and the print-batch description.
+- Tests on f3fd5dc: 38 new (Assets/AssetUnitFilterTests); 1817 total / 1809 passed / 8 skipped / 0 failed (baseline 1779 / 1771 / 8 / 0). Release build 0 errors. aspnet_compiler on the staged package exit 0 (every view).
+- Local DB check (SELECT only): Examinations (1517, room directly under Academics 1492) holds 31 active assets, none from another tenant.
+- STAGED, NOT PUBLISHED: Desktop\Staged_f3fd5dc (314 files, clean WebPublish, no root Web.config, Microsoft.Web.Infrastructure.dll copied from the integ bin, SHA256 FE18F425...169F), Web.dll 3EB82BFE03C9FD96726F5BB0AD9C3B793B91474737E9CA8A32B3558D3FD4DF58. localhost:8080 still runs 066f0c6 (Web.dll 46D72A2B...DD7F); 579957f is staged but not published, and f3fd5dc includes it.
+- LIVE: nothing published, no live DB script run.
+## 2026-11-09 14:48 EAT - AssetMovements/Index view parse fix (579957f) on integ/linked-items-on-checkpoint (project manager, 2026-11-09 14:41 EAT) - LOCAL COMMIT ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, localhost:8080 and Desktop\publish not touched, no DB change, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Cause: 5ff465c (live search) opened <div id="amAssetMovementsLiveResults" data-live-results> inside the Razor else block (filter form), so Razor read the block's closing } as markup ("The else block is missing a closing }", line 38) and the page failed to compile. Fix: the opening tag moves to just after the else block's closing brace (the blank line goes too); the </div> already at the end of the view closes it. 3 lines changed, markup otherwise unchanged. Regression test Assets/AssetMovementsViewTests (1).
+- Other branches: main and feature/linked-subtypes have the pre-live-search file (blob a2742f4, no wrapper): no bug, and the fix does not apply there (nothing to fix). The bug is also on checkpoint/pre-sections-20261105, feature/live-search-sort and feature/ga4-superadmin-setting (not changed), and on localhost:8080 (published 066f0c6) until a publish.
+- Tests on 579957f: aspnet_compiler in place exit 0 (every view, no errors); 1779 total / 1771 passed / 8 skipped / 0 failed; Release build 0 errors.
+- STAGED, NOT PUBLISHED: Desktop\Staged_579957f (326 files, no root Web.config), Web.dll 9A6FAC5F823F77C1BB2517E598B03AC96D8C2357CDC4C2683E3AEA2811257C37. localhost:8080 still runs 066f0c6 (Web.dll 46D72A2B...DD7F).
+- Housekeeping: removed the untracked artifacts/li114-iis-bakpath.txt and li114-iis-publish-exit.txt (the backup path is recorded in the 14:38 entry).
+- LIVE: nothing published.
+## 2026-11-09 14:38 EAT - Linked items PUBLISHED to localhost:8080 (Allan GO relayed by the project manager 2026-11-09 14:17 EAT): integ/linked-items-on-checkpoint 066f0c6 = checkpoint/pre-sections-20261105 (50ac447, GA4 + live search, already on :8080) + feature/linked-subtypes (2ad060c, a0de7e8); local seed fix - LOCAL COMMITS ONLY - PUBLISHED TO LOCAL IIS, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Why an integration branch: localhost:8080 ran 50ac447 (Web.dll 3AE03B69...2CC0), which has 8 commits (GA4 analytics, live search) that feature/linked-subtypes (based on main cbd1b2e) does not. Publishing the branch alone would have removed them from :8080, so feature/linked-subtypes was merged into 50ac447 (merge 066f0c6, only the changelog conflicted). feature/linked-subtypes itself is unchanged by the merge.
+- a0de7e8 (feature/linked-subtypes): the read-only linked stock hint ("N available as linked item X in Section") is shown on the requisition CREATE form too, per line: server-rendered for posted lines, and a GET JSON PurchaseRequests/LinkedStockHints (Purchases.Create) when a sub-type is picked (Scripts/app/purchase-request-linked-stock.js, text only). Shared LinkedStockHintRules with Details. No transfer action. 9 new tests (Catalog/LinkedStockHintCreateFormTests).
+- Tests: feature/linked-subtypes a0de7e8 1706 total / 1698 passed / 8 skipped / 0 failed; integ 066f0c6 1778 total / 1770 passed / 8 skipped / 0 failed. Release build 0 errors. aspnet_compiler: every view compiles except Views/AssetMovements/Index.cshtml (ASPPARSE "else block is missing a closing }" at line 38). That file is unchanged from 50ac447 and is byte-identical to what :8080 already served (SHA256 8A064877...060F), so the error was already there; the other views were precompiled in a temp copy (exit 0, removed).
+- LOCAL DB seed fix (14:20 EAT), after backup AssetManagementModuleDb_pre_seedfix_20261109_141919.bak (COPY_ONLY, CHECKSUM, VERIFYONLY OK): groups 1-4 and members 1-8 deleted; new NIS (org 21) sub-type 2800 'Teacher table' (type 803 Tables, Brand '', Model 'Teacher table', as 2279; audit 59333 AssetSubTypes.Create); group 5 'Teachers table' = members 13 (2279 Teachers table) + 14 (2800 Teacher table) (audit 59334 AssetSubTypeLinks.Create). No chair link, nothing on Test-WF. Record and removal (also deletes 2800 when it has no assets, else deactivates it): database/scripts/ops/114_LOCAL_SEED_RECORD_and_REMOVE_LinkedItems_20261109.sql.
+- Staged: Desktop\Staged_a0de7e8 (branch only, not published, Web.dll BC890ECF646D87B39BA827353676CBD27E6A5D85E8C3593C897C535FBB43E2A6) and Desktop\Staged_066f0c6 (published, 326 files, no root Web.config, Web.dll 46D72A2B512DFA90C4DEB27512023AA903BFC38DC7A185E6B42B3406E5A2DD7F).
+- IIS publish (artifacts/li114-launch-elevated.ps1 -> li114-iis-publish.ps1, one UAC prompt, accepted 14:37 EAT): site backup C:\inetpub\_backups\AssetManagement_root_pre_li114_20261109_143759 (808 files, Web.config and Web.dll hashes verified); pool stopped, add/overwrite copy (no deletes, App_Data and every *.config secret file excluded), 320 files hash-checked 0 mismatches, pool started, PUBLISHED_AT 14:38:15 EAT. IIS Web.dll before 3AE03B69C802EADBA7D91DF1844104BCDD1B89243D69F084481463E0E8232CC0, after 46D72A2B512DFA90C4DEB27512023AA903BFC38DC7A185E6B42B3406E5A2DD7F (= staged). Application 3D04C4DA...31F6, Infrastructure 236CFC75...C85B, Domain 1D8AB993...7CFD. Root Web.config 27426D6E91024DEC055C07EE1D54ACB35A97317BE49F7A281B4D2DA39CF7D4D3 before and after (unchanged); Views/Areas web.config and smtp.secrets.config unchanged.
+- Smoke (GET only, anonymous): /Account/Login, /nis/Account/Login, /A46138179/Account/Login 200 no error page; /nis and /A46138179 AssetSubTypeLinks, /nis/AssetSubTypeLinks/Create, /nis/PurchaseRequests/Create, /nis/PurchaseRequests/LinkedStockHints, Assets, Reports, AssetSubTypes, Settings 302 to Login; purchase-request-linked-stock.js, reports.js, live-filter.js, ga4-consent.js, purchase-request-create.js 200 and match the package; 0 Application event warnings/errors, 0 IIS 5xx since start. Signed-in screens not exercised.
+- Desktop\publish refreshed from Staged_066f0c6 (326 files, no root Web.config); previous copy kept as Desktop\publish_old_20261109_143843.
+- LIVE: nothing published, no live DB script run. Live still needs migration 114 (kit LiveDB_Update_20261109_114) before or with a live publish.
+## 2026-11-09 14:10 EAT - Linked items: link sub-types of one asset type (Allan's design decisions, approved 2026-11-09 13:27 EAT), migration 114 applied LOCALLY, local seed of Allan's two examples, live kit LiveDB_Update_20261109_114 PREPARED, NOT RUN; IIS package STAGED, NOT RUN - LOCAL COMMIT ONLY (feature/linked-subtypes, 2ad060c) - NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Changed (2ad060c): new AssetSubTypeLinkGroup / AssetSubTypeLinkMember (same type only, enforced in UI, AssetSubTypeLinkService and DB composite FKs; one group per sub-type); new permission Catalog.LinkItems (granted to Company Admin; view needs Assets.View); Linked items screen (Settings card, Asset Categories action, sidebar under Administration); new report 'Item Counts by Section' plus grouped asset list combine linked sub-types by default with a per-report / per-list opt-out; search returns linked members labelled 'Linked item'; requisition details show a read-only 'Linked stock' hint (no transfer); sub-type type change blocked while linked, deactivation removes the membership; purge order, purge FK snapshot and IntegrityCheck_CrossOrgReferences updated. Every SQL use is gated on the tables existing (safe before 114 runs).
+- Tests on 2ad060c: 39 new (Catalog/AssetSubTypeLinkTests); Release build 0 errors (pre-existing CS0618 warnings only), aspnet_compiler precompile exit 0, 1697 total / 1689 passed / 8 skipped / 0 failed (baseline 1658 / 1650 / 8).
+- DB: 114_AssetSubTypeLink.sql (additive, idempotent). LOCAL (.\SQLEXPRESS AssetManagementModuleDb): COPY_ONLY backup with CHECKSUM + RESTORE VERIFYONLY AssetManagementModuleDb_pre114_20261109_140526.bak (SQLEXPRESS Backup folder); 114 run twice 14:05 EAT (second run no-op), 09 verify RESULT OK (5 FKs, 6 indexes, Catalog.LinkItems = permission 72 on 10 of 10 Company Admin roles). Cross-type and duplicate member inserts rejected by the DB (tested in a rolled-back transaction).
+- Local seed (14:06 EAT, marker CreatedById 'local-seed-20261109'): NIS org 21 group 1 'Student chair' = 2267 Student chair + 2271 Assistant teacher chair (type 800); group 2 'Student table' = 2282 Student table + 2279 Teachers table (type 803); Test-WF org 13 group 3 = 2000 + 2017 (type 593), group 4 = 2012 + 2016 (type 597). No type mismatch, nothing retyped. NIS has no sub-type named 'Student chair (Plastic)'; 2267 'Student chair' stands in. Record and removal SQL: database/scripts/ops/114_LOCAL_SEED_RECORD_and_REMOVE_LinkedItems_20261109.sql.
+- Live kit PREPARED, NOT RUN: database/scripts/ops/LiveDB_Update_20261109_114 (00 backup, 01 prechecks, 02 migration, 09 verify, 99 rollback, README_RUN_ORDER.txt); ops/114_Rollback_AssetSubTypeLink_PREPARE_DO_NOT_RUN.sql.
+- IIS publish STAGED, NOT RUN: Desktop\Staged_2ad060c (321 files, no root Web.config), package Web.dll CB0BFBF0225D1A87D86F13ED48B3CB45219A5485651DC3E65B9A0A65D6E9066E. Microsoft.Web.Infrastructure.dll was missing from this worktree's bin (not in the NuGet cache); the identical 1.0.0.0 copy (SHA256 FE18F425...169F) was copied from CodexAsset-wt-main\bin.
+- LIVE: nothing published, no live DB script run. Live needs 114 on the live DB before or with the publish.
+## 2026-11-05 20:23 EAT - Checkpoint pre-sections (GA4 + live search) PUBLISHED to localhost:8080 - LIVE NOT TOUCHED
+
+- Scope: local IIS only (http://localhost:8080). nanosoft.africa / NanoAssetSuite not touched. No live DB script. No Web.config edit. Nothing printed.
+- Source: Desktop\Staged_checkpoint_20261105_2006 from worktree CodexAsset-wt-checkpoint branch checkpoint/pre-sections-20261105 (pre-publish tip 847bf079b9b0c09c6863a49f324a3bc5dd5f27a3). Includes GA4 (through b85bccb) + live search/sort (5ff465c); excludes feature/section-heads / migration 112.
+- Publish: one elevated robocopy at ~20:20 EAT (Allan approved UAC). Log: C:\Users\allan\Documents\Examples\CodexAsset-backups\publish_checkpoint_20261105_2018.log. Pre-publish site backup: C:\inetpub\_backups\AssetManagement_root_pre_checkpoint_20261105_2018 (959 files). Root Web.config excluded from copy (XF Web.config); pool recycled after.
+- AssetManagement.Web.dll (IIS bin) SHA256 3AE03B69C802EADBA7D91DF1844104BCDD1B89243D69F084481463E0E8232CC0 (matches staged kit). Root Web.config SHA256 27426D6E91024DEC055C07EE1D54ACB35A97317BE49F7A281B4D2DA39CF7D4D3 unchanged vs backup.
+- Config hash check (post-publish): all 8 `*.config` files under C:\inetpub\AssetManagement match the pre-publish backup SHA256; zero differ; root Web.config unchanged.
+- Desktop\publish refreshed from IIS after publish (root Web.config removed from kit); previous kit renamed Desktop\publish_old_20261105_202239. Live kit still has no root Web.config.
+- Anonymous smoke (no login): GET / -> 302 to login; /Account/Login -> 200; /Scripts/app/live-filter.js -> 200; /Scripts/app/ga4-consent.js -> 200; no 500. Login HTML has no gtag/googletagmanager (expected: local Web.config has no Ga4MeasurementId; fake G-TEST000000 was never written).
+- LIVE: nothing published.
+
+## 2026-11-05 20:06 EAT - Checkpoint pre-sections kit (checkpoint/pre-sections-20261105) - STAGED NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local checkpoint before company-managed sections work. Nothing live. No IIS publish from this step (Allan will fire a single elevated robocopy after Demo Videos pause). No DB migration. feature/section-heads (2d0d869 / migration 112) intentionally excluded.
+- Branch: checkpoint/pre-sections-20261105 from main cbd1b2e (includes b55f670 loan-return label). No-ff merges: feature/ga4-anon-analytics (through b85bccb) + feature/live-search-sort (5ff465c). Tip after merges + this note: see git rev-parse. Local main left at cbd1b2e.
+- Worktree: C:\Users\allan\Documents\Examples\CodexAsset-wt-checkpoint (sibling; CodexAsset-wt-main and Allan WIP wip/tag-work-20261021 untouched).
+- Backups (ts 20261105_1958):
+  - DB COPY_ONLY: C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup\AssetManagementModuleDb_pre_sections_20261105_1958.bak (also copied to CodexAsset-backups\). RESTORE VERIFYONLY OK. SHA256 BB4F6BA4925F0D780806FDD433644126E8B1E63443E340DFFE2FCBE8136B2D88.
+  - IIS site copy (inetpub\_backups needed admin — used fallback): C:\Users\allan\Documents\Examples\CodexAsset-backups\AssetManagement_root_pre_sections_20261105_1958 (includes Web.config; AssetManagement.Web.dll F8919AC3...26A3).
+  - Git bundle --all: CodexAsset-backups\CodexAsset_all_refs_pre_sections_20261105_1958.bundle SHA256 E49D53FAFBBFF0958BBA9822EF0BC4AA27EAEED92A49B55CD44FE8799C26783B.
+  - WIP patches (read-only from wip/tag-work-20261021): CodexAsset-backups\wip_tag-work-20261021_pre_sections_20261105_1958\ (working-tree.patch + untracked_sourceish.zip; full untracked list kept, artifacts/_publish not zipped).
+- Desktop\publish refreshed from current IIS (was DCAC8144..., now matches F8919AC3...26A3); old copy Desktop\publish_old_20261105_1958. Root Web.config excluded from publish kit.
+- Tests on checkpoint tip: Release rebuild 0 errors; vstest 1730 total / 1722 passed / 8 skipped / 0 failed.
+- IIS publish STAGED, NOT RUN: Desktop\Staged_checkpoint_20261105_2006 (305 files, no root Web.config). Package AssetManagement.Web.dll SHA256 3AE03B69C802EADBA7D91DF1844104BCDD1B89243D69F084481463E0E8232CC0.
+- LIVE: nothing published. Local IIS still on prior build F8919AC3...26A3 until Allan's elevated robocopy.
+
+## 2026-11-05 EAT - Live as-you-type search/sort/filter on list pages (feature/live-search-sort) - LOCAL COMMIT ONLY - NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no DB writes, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
+- Assets/Index first: typing in Search (tag/name/serial/custodian), changing sort, filters, page size, view or checkboxes refreshes results without pressing Apply (Apply kept as no-JS fallback; hidden when JS is on). Debounced ~350ms; in-flight requests aborted; URL updated with history.replaceState; page resets to 1 on filter change; focus/caret kept in the search box.
+- Implementation: reusable Scripts/app/live-filter.js (data-live-filter-form / data-live-results / data-live-filter-apply). Server detects X-Live-Filter: 1 and renders chrome-free _LiveFilterLayout so the client swaps only the results container. Existing server-side filtering, paging and department/tenant scope unchanged (no client-side full-list load). Asset search still uses the existing prefix LIKE / indexes.
+- Also opted in: Purchases, Suppliers, Users, Asset Requests, Departments, Claims, Incidents, Roles, Asset Types, Asset Categories, Asset SubTypes, Asset Movements, Audit Logs, Security Logs, Pending Approvals.
+- Skipped: PurchaseRequests (no GET filter form in the view), Search (dedicated search page), Notifications/HelpVideos/Dashboard/Settings/Labels (not list filter forms), Assignments Index (asset-scoped), Maintenance (no Index list), POST-only forms.
+- Tests: LiveFilterHelperTests (10) for request detection, layout resolve and page-reset query helpers. Release build 0 errors. Full suite 1668 total / 1660 passed / 8 skipped / 0 failed.
+- Schema / live DB script: none.
+- LIVE: nothing published. Local IIS publish not staged (another branch is staged).
+
+## 2026-11-05 18:55 EAT - GA4 anonymous usage analytics (78cade7 + config/docs follow-up) on feature/ga4-anon-analytics - LOCAL COMMIT ONLY - NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. Nothing pushed, no PR, no IIS publish, no UAC, no DB change, nanosoft.africa and the live DB not touched, repo Web.config unchanged, nothing printed.
+- Config keys: `Ga4MeasurementId` (missing/empty/invalid = GA OFF, nothing rendered) and `Ga4AllowNonProductionHost` (local verification only, default false). Production ID `G-B7FDYNVT7G` is recorded in Web.Release.config (InsertIfMissing). Live kits strip Web.config, so the live step is a one-line appSettings addition after a Web.config backup (docs/ANALYTICS-GA4.md). Local and dev have no key, so they stay off.
+- Renders only on nanosoft.africa / www.nanosoft.africa (server + client check). Consent Mode v2 sets everything denied by default; gtag.js loads only after Accept, which grants analytics_storage only. Sanitized route-based page_location/page_path ({org}/{id}/{guid}/{tag}, no query), generic page_title, sanitized referrer, Google signals and ad personalization off, no user_id. Name-only events: asset_create, requisition_create, report_export_csv, report_export_pdf.
+- Files: Application Helpers/Ga4AnalyticsRules.cs; Web Helpers/Ga4AnalyticsHelper.cs, Views/Shared/_Ga4Analytics.cshtml, Scripts/app/ga4-consent.js, _Layout + _PublicLayout (partial in head; _PrintLayout untouched), Assets/Create, PurchaseRequests/Create, Reports/Index (data-ga-event), csproj; tests Helpers/Ga4AnalyticsRulesTests (62 cases).
+- Tests on 78cade7: Release build 0 errors (232 warnings), aspnet_compiler precompile exit 0, 1720 total / 1712 passed / 8 skipped / 0 failed.
+- IIS publish STAGED, NOT RUN: Desktop\Staged_ga4_78cade7 (306 files, no root Web.config), package Web.dll 513023FBEB9C3C23B4976CEDE08088D08C08BF73E81B1CA20B5620910C45B579; current local IIS Web.dll F8919AC3...26A3 (d347996). The follow-up commit changes only Web.Release.config and docs, and neither ships in the stage.
+- LIVE: nothing published.
 ## 2026-11-03 12:13 EAT - Settings label fix: 'Maintenance Alert Threshold (Days)' renamed 'Loan Return Alert Threshold (Days)' (b55f670) - LOCAL COMMIT ONLY (fix/loan-return-label, main fast-forwarded) - NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. Nothing pushed, no PR, no IIS publish, no DB writes, nanosoft.africa and the live DB not touched, no Web.config change, nothing printed.
@@ -369,7 +516,7 @@ Every change must be recorded here so it can be applied to live later. **One ent
 
 **Order in this file:** newest first (newest at top).
 
-**Required fields per entry:** Date/time EAT Â· What and why Â· Commit hash Â· Files changed Â· DB migration/script Â· Config/Web.config keys Â· IIS/server steps (local) Â· Live-deploy steps Â· Verify Â· Rollback
+**Required fields per entry:** Date/time EAT Ã‚Â· What and why Ã‚Â· Commit hash Ã‚Â· Files changed Ã‚Â· DB migration/script Ã‚Â· Config/Web.config keys Ã‚Â· IIS/server steps (local) Ã‚Â· Live-deploy steps Ã‚Â· Verify Ã‚Â· Rollback
 
 ## 2026-10-22 10:05 - Label print log + print-batch log, Asset Details print history, grouped register bulk Move + Send to printing (rel1022a, `f926e31`, branch `feat/print-log-bulk`) - NOT PUBLISHED (built + tested locally only; staged, not deployed)
 
@@ -427,7 +574,7 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - Assets/Create and Edit, asset classification picker: when the needed asset TYPE is missing in the chosen category, the user can create it inline ("Create type and select"), together with its first sub-type (required). This is one server call in one transaction, so a type is never left without a sub-type. The new type and sub-type are then auto-selected, CategoryId/AssetTypeId/AssetSubTypeId are filled and the modal closes. Categories can NOT be created here.
   - New endpoint `POST /{tenant}/AssetTypes/CreateFromAsset` (categoryId, typeName, subTypeName + anti-forgery token). Requires Assets.Create (plus the controller's Assets.Edit, same as the sub-type endpoint). Org-scoped. Duplicate checks are trimmed and case-insensitive: type name within its category (including inactive types) and sub-type name within its type. Two audit rows (AssetTypes.CreateFromAsset, AssetSubTypes.CreateFromAsset) are written inside the transaction, and the category/type cache is invalidated.
   - QA rel1019f re-check: the CustomText default Y moved from margin + 28 to margin + 29 mm (C# `GetDefaultCustomTextY` and label-designer.js), so it no longer touches SerialNumber's box (it overlapped by 0.02 mm).
-  - Encoding: Purchases/Receive showed `Â·` and Departments/Index showed a garbled em dash (UTF-8 without BOM). They now use `&middot;` (markup) and `"\u00B7"` / `"\u2014"` (C# strings).
+  - Encoding: Purchases/Receive showed `Ã‚Â·` and Departments/Index showed a garbled em dash (UTF-8 without BOM). They now use `&middot;` (markup) and `"\u00B7"` / `"\u2014"` (C# strings).
 - **Commit hash:** `ad0a240` = `870ecbf` + merge of `7de0d23` (feat/inline-type-create); the tree is identical to `7de0d23`. Contains `9dd70d0`. Local only, not pushed.
 - **Files changed:** new `Application/Services/AssetClassificationCreateService.cs`, `Application/Contracts/IAssetClassificationCreateService.cs`, `Application/ViewModels/Assets/AssetTypeInlineCreateViewModels.cs`; `Web/App_Start/AutofacConfig.cs`, `Web/Controllers/AssetTypesController.cs`, `Web/Controllers/AssetsController.cs`, `Web/Views/Shared/_AssetClassificationPickerModal.cshtml`, `Web/Scripts/app/asset-classification-picker.js`, `Application/Helpers/LabelLayoutDesign.cs`, `Web/Scripts/app/label-designer.js`, `Web/Views/Purchases/Receive.cshtml`, `Web/Views/Departments/Index.cshtml`. Tests: new `Assets/AssetClassificationCreateServiceTests.cs`, updated `Helpers/LabelPrintFeatureTests.cs`.
 - **DB migration/script:** none (no schema change; 099-103 present). COPY_ONLY backup `AssetManagementModuleDb_pre_rel1019g_publish_20261019_175143.bak`.
@@ -1425,10 +1572,10 @@ Every change must be recorded here so it can be applied to live later. **One ent
 ## 2026-10-05 - TEMP /NanoAssetSuit prove QA fixes (IUSR ACL + E2E schema migrations)
 
 - **Date/time EAT:** 2026-10-05 14:45:43 EAT (local commit only; not pushed; no live publish; no SQLEXPRESS writes).
-- **What and why:** QA against TEMP IIS sub-app `/NanoAssetSuit` â†’ `Publish\NanoAssetSuitProve` (LocalDB E2E) found three issues. Fixed setup + E2E schema only; root site `C:\inetpub\AssetManagement` untouched.
+- **What and why:** QA against TEMP IIS sub-app `/NanoAssetSuit` Ã¢â€ â€™ `Publish\NanoAssetSuitProve` (LocalDB E2E) found three issues. Fixed setup + E2E schema only; root site `C:\inetpub\AssetManagement` untouched.
 - **Issue 1 (Content/Scripts HTTP 401 under sub-app):** Publish folder lacked `NT AUTHORITY\IUSR:(OI)(CI)(RX)` which the root site folder has. Anonymous static files under the sub-app therefore 401'd while root `/Content` and `/Scripts` returned 200. **Fix (TEMP only):** `icacls Publish\NanoAssetSuitProve /grant "NT AUTHORITY\IUSR:(OI)(CI)(RX)"`. Not a SoT/code/Web.config change; no live ACL step unless live prove folder was copied without IUSR.
 - **Issue 2 (Index 500 / Invalid column UseCustomRequisitionApproval):** E2E DB `AssetManagementModuleDb_E2E` on shared LocalDB (`MSSQLLocalDB` / shared name `MSSQLLocalDBShared`) was missing department/requisition schema from pending SoT migrations. Applied **schema-only** (idempotent IF COL_LENGTH / IF OBJECT_ID; no data deletes; **083 seed RequirePasswordChange UPDATE skipped** so QA creds keep working):
-  - `065_DepartmentRequisitionApproval.sql` (**adds `UseCustomRequisitionApproval`** + stage CSV columns) â€” **this was the Index 500**
+  - `065_DepartmentRequisitionApproval.sql` (**adds `UseCustomRequisitionApproval`** + stage CSV columns) Ã¢â‚¬â€ **this was the Index 500**
   - `069_UserInvitations.sql`
   - `070_PurchaseRequestLineItems.sql`
   - `079_DepartmentRowVersion.sql`
@@ -1436,21 +1583,21 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - `081_DepartmentAcademicAndRoomInherit.sql`
   - `082_DepartmentClassTeacherRoomCustodian.sql`
   - Evidence log: `%LOCALAPPDATA%\Temp\nis-nanoassetsuit-vd-2026-10-05\e2e-migrate-*.log`
-- **Issue 3 (rootpath login â†’ Profile vs tenant login â†’ Dashboard):** Compared SoT `7b3b171` diffs: `PostLoginRedirectHelper` / `LocalReturnUrlHelper` / `TenantUrlHelper` only gained app-base strip/prefix for vdir hosting; **destination selection (Dashboard vs Profile fallback) unchanged**. Smoke: `/NanoAssetSuit/nanosoft/Account/Login` â†’ Dashboard; `/NanoAssetSuit/Account/Login` â†’ Profile (same as QA). After Profile landing, `/Account/Landing` and `/Dashboard/Index` still resolve to tenant Dashboard. Root site `/Account/Login` smoke hits `ChangePassword` (SQLEXPRESS Phase B `RequirePasswordChange`) so Profile-vs-Dashboard is not comparable there with these creds. **Treated as pre-existing design for non-tenant login path â€” no code change.**
+- **Issue 3 (rootpath login Ã¢â€ â€™ Profile vs tenant login Ã¢â€ â€™ Dashboard):** Compared SoT `7b3b171` diffs: `PostLoginRedirectHelper` / `LocalReturnUrlHelper` / `TenantUrlHelper` only gained app-base strip/prefix for vdir hosting; **destination selection (Dashboard vs Profile fallback) unchanged**. Smoke: `/NanoAssetSuit/nanosoft/Account/Login` Ã¢â€ â€™ Dashboard; `/NanoAssetSuit/Account/Login` Ã¢â€ â€™ Profile (same as QA). After Profile landing, `/Account/Landing` and `/Dashboard/Index` still resolve to tenant Dashboard. Root site `/Account/Login` smoke hits `ChangePassword` (SQLEXPRESS Phase B `RequirePasswordChange`) so Profile-vs-Dashboard is not comparable there with these creds. **Treated as pre-existing design for non-tenant login path Ã¢â‚¬â€ no code change.**
 - **Commit hash:** `5e399a711ca8802ce6473da284e7554386743dda` (short `5e399a7`)
 - **Files changed (SoT):** `docs/LIVE-DEPLOY-CHANGELOG.md` only.
-- **DB migration/script:** E2E LocalDB only (above). **Live may need the same migrations** if live DB lacks `Department.UseCustomRequisitionApproval` (and related 069/070/079â€“082 objects). Deploy-order: run `065_DepartmentRequisitionApproval.sql` before publishing bits that SELECT that column; then 069, 070, 079â€“082 as needed. Do **not** blindly run `083` on live without an explicit password-change plan.
+- **DB migration/script:** E2E LocalDB only (above). **Live may need the same migrations** if live DB lacks `Department.UseCustomRequisitionApproval` (and related 069/070/079Ã¢â‚¬â€œ082 objects). Deploy-order: run `065_DepartmentRequisitionApproval.sql` before publishing bits that SELECT that column; then 069, 070, 079Ã¢â‚¬â€œ082 as needed. Do **not** blindly run `083` on live without an explicit password-change plan.
 - **Config/Web.config keys:** None.
 - **IIS/server steps (local):** TEMP prove folder ACL only (IUSR RX). Sub-app URL unchanged: `http://localhost:8080/NanoAssetSuit`.
-- **Live-deploy steps:** (1) Confirm live `Department.UseCustomRequisitionApproval` exists; if missing, apply `065_DepartmentRequisitionApproval.sql` (then 069/070/079â€“082 as gap analysis requires). (2) If a fresh copy of site files is used for `/NanoAssetSuit`, grant IUSR RX on that folder (or ensure app-pool/IUSR can read `Content`/`Scripts`). (3) No code publish required for these three QA items beyond whatever already carries `7b3b171`.
+- **Live-deploy steps:** (1) Confirm live `Department.UseCustomRequisitionApproval` exists; if missing, apply `065_DepartmentRequisitionApproval.sql` (then 069/070/079Ã¢â‚¬â€œ082 as gap analysis requires). (2) If a fresh copy of site files is used for `/NanoAssetSuit`, grant IUSR RX on that folder (or ensure app-pool/IUSR can read `Content`/`Scripts`). (3) No code publish required for these three QA items beyond whatever already carries `7b3b171`.
 - **Verify (TEMP prove):**
-  - `GET http://localhost:8080/NanoAssetSuit/Content/bootstrap.min.css` â†’ 200
-  - `GET http://localhost:8080/NanoAssetSuit/Scripts/jquery-3.7.1.min.js` â†’ 200
-  - Authenticated `/NanoAssetSuit/nanosoft/Assets/Index` â†’ 200 title Assets (not UseCustomRequisitionApproval)
+  - `GET http://localhost:8080/NanoAssetSuit/Content/bootstrap.min.css` Ã¢â€ â€™ 200
+  - `GET http://localhost:8080/NanoAssetSuit/Scripts/jquery-3.7.1.min.js` Ã¢â€ â€™ 200
+  - Authenticated `/NanoAssetSuit/nanosoft/Assets/Index` Ã¢â€ â€™ 200 title Assets (not UseCustomRequisitionApproval)
 - **Rollback:** Revert IUSR ACE on prove folder if undesired; E2E columns are additive (safe to leave). Changelog revert only for docs.
 
 ---
-## 2026-10-05 â€” IIS sub-application support (/NanoAssetSuit) for all app URLs
+## 2026-10-05 Ã¢â‚¬â€ IIS sub-application support (/NanoAssetSuit) for all app URLs
 
 - **Date/time EAT:** Commit **2026-10-05 13:45:09 EAT** (local commit only; not pushed; not published).
 - **What and why:** Live hosts CodexAsset as the IIS sub-app `/NanoAssetSuit`. Hardcoded root-relative URLs (`"/Account/Login"`, `"/" + slug + "/..."`, `/Platform/...`) sent users outside the app (login form POST, post-login/MFA redirects, forced password change, sidebar/platform links, notification links, logos, QR codes, reset/invite emails). Fixed by mirroring HireHub's working `/HireHub` pattern (`HR.Web\Helpers\TenantAuthRedirectHelper.cs`, `HR.Web\Helpers\ExternalUrlHelper.cs`): prefix app-absolute paths with `HttpRuntime.AppDomainAppVirtualPath`, and strip it before route-segment parsing. At site root the base path is empty, so `localhost:8080` behaviour is unchanged. Full scan: `docs/VIRTUAL-DIR-ROOT-RELATIVE-SCAN-2026-10-05.md`.
@@ -1480,16 +1627,16 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - `docs/VIRTUAL-DIR-ROOT-RELATIVE-SCAN-2026-10-05.md` **(new)**
 - **DB migration/script:** **NONE.** Stored notification `LinkUrl` values (`/Assets/Details/{id}` etc.) are left as they are and resolved at render time.
 - **Config/Web.config keys:** **None changed** (local `Web.config` and IIS untouched). **Live check:** `ExternalBaseUrl` (Platform > Email Settings, or Web.config fallback) should be `https://nanosoft.africa/NanoAssetSuit`, including the sub-app path, same as HireHub's `https://nanosoft.africa/Hirehub`. `forms loginUrl="~/Account/Login"` is already vdir-safe. **[SUPERSEDED 2026-10-06: live virtual directory is now `/NanoAssetSuite`; use `ExternalBaseUrl` = `https://nanosoft.africa/NanoAssetSuite`. See the 2026-10-06 local main merge + root IIS publish entry.]**
-- **IIS/server steps (local):** TEMP prove sub-app `/NanoAssetSuit` and `Publish\NanoAssetSuitProve` were removed after QA OVERALL PASS (2026-10-05). Root `C:\inetpub\AssetManagement` untouched. GET `http://localhost:8080/Account/Login` â†’ 200.
+- **IIS/server steps (local):** TEMP prove sub-app `/NanoAssetSuit` and `Publish\NanoAssetSuitProve` were removed after QA OVERALL PASS (2026-10-05). Root `C:\inetpub\AssetManagement` untouched. GET `http://localhost:8080/Account/Login` Ã¢â€ â€™ 200.
 - **Live-deploy steps (in order):**
-  1. **Migrations first (if live lacks them):** run `065_DepartmentRequisitionApproval.sql` (adds `UseCustomRequisitionApproval`), then `069`, `070`, `079`â€“`082` as gap analysis requires. Do **not** run `083` on live without an explicit password-change plan.
+  1. **Migrations first (if live lacks them):** run `065_DepartmentRequisitionApproval.sql` (adds `UseCustomRequisitionApproval`), then `069`, `070`, `079`Ã¢â‚¬â€œ`082` as gap analysis requires. Do **not** run `083` on live without an explicit password-change plan.
   2. Push/tag `7b3b171` when Allan approves (not pushed), or deploy from local SoT.
   3. Back up the live site folder.
   4. Publish Web/Application/Infrastructure/Domain DLLs plus the changed views/scripts (`Login.cshtml`, `Notifications/Index.cshtml`, `Settings/LabelDesigner.cshtml`, `Areas/Platform/Views/Shared/_PlatformLayout.cshtml`, `Scripts/app/label-designer.js`). Preserve live `Web.config` and secrets. Ensure IUSR (or app-pool identity) can read `Content`/`Scripts` on the live folder.
   5. Set `ExternalBaseUrl` = `https://nanosoft.africa/NanoAssetSuit`. **[SUPERSEDED 2026-10-06: live virtual directory is now `/NanoAssetSuite`; use `ExternalBaseUrl` = `https://nanosoft.africa/NanoAssetSuite`. See the 2026-10-06 local main merge + root IIS publish entry.]**
   6. Recycle the `/NanoAssetSuit` app pool.
 - **Verify (on live under /NanoAssetSuit):**
-  - `/NanoAssetSuit/{slug}/Account/Login` â†’ 200, and the form `action` starts with `/NanoAssetSuit/`.
+  - `/NanoAssetSuit/{slug}/Account/Login` Ã¢â€ â€™ 200, and the form `action` starts with `/NanoAssetSuit/`.
   - Login (+MFA) lands on `/NanoAssetSuit/<code>/Dashboard/Index` (or first permitted page under that tenant prefix). Platform admin lands on `/NanoAssetSuit/Platform/Organizations/Index`.
   - Forced password change redirects to `/NanoAssetSuit/{slug}/Account/ChangePassword`.
   - Sidebar, log-off form, global search, notification "Open", org logo, and QR label URL all include `/NanoAssetSuit` exactly once.
@@ -1500,7 +1647,7 @@ Every change must be recorded here so it can be applied to live later. **One ent
 
 ---
 
-## 2026-10-05 â€” Phase B production security (#2 / #3 / #8 / #9)
+## 2026-10-05 Ã¢â‚¬â€ Phase B production security (#2 / #3 / #8 / #9)
 
 - **Date/time EAT:** Commit **2026-10-05 12:47:14 EAT** (local commit only; not pushed). IIS publish of Phase B still ON HOLD.
 - **What and why:** Harden local SoT toward production security: force password change on seeded accounts; remove demo credentials banner (keep MFA any-code banner); richer `/Sys/Database` audit + IP allowlist setting; remove Company Admin name-only auth bypass / require `IsSystemRole`; lockout alerting (`AUTH_LOCKOUT` + soft-fail email to platform admins).
@@ -1529,11 +1676,11 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - Docs: `docs/PROD-SECURITY-PHASE-B-2026-10-05.md`, `docs/PROD-SECURITY-AUDIT-2026-10-05.md`
 - **DB migration/script:**
   - Path: `database/scripts/004_Migrations/083_SeededAccountsRequirePasswordChange.sql`
-  - **Ran locally:** YES on `.\SQLEXPRESS` / `AssetManagementModuleDb` â€” **36 rows** `RequirePasswordChange=1`
+  - **Ran locally:** YES on `.\SQLEXPRESS` / `AssetManagementModuleDb` Ã¢â‚¬â€ **36 rows** `RequirePasswordChange=1`
   - **KEEP AS-IS locally** (Allan did not ask to clear)
   - Prepared revert (**DO NOT RUN** unless Allan asks): `database/scripts/ops/083_Revert_RequirePasswordChange_PREPARE_DO_NOT_RUN.sql`
 - **Config/Web.config keys:** `DatabaseConsoleAllowedIps` = `127.0.0.1,::1` (SoT Web.config only)
-- **IIS/server steps (local):** **NONE â€” IIS publish of Phase B DLLs is ON HOLD until Allan is ready.** `C:\inetpub\AssetManagement` was not modified by Phase B.
+- **IIS/server steps (local):** **NONE Ã¢â‚¬â€ IIS publish of Phase B DLLs is ON HOLD until Allan is ready.** `C:\inetpub\AssetManagement` was not modified by Phase B.
 - **Live-deploy steps (in order):**
   1. Phase B committed locally as `5ba25c0` (not pushed); push/tag when Allan approves.
   2. Backup live DB and site.
@@ -1555,10 +1702,10 @@ Every change must be recorded here so it can be applied to live later. **One ent
 
 ---
 
-## 2026-10-05 â€” #6 / #7 prepare-only (least-privilege DB + aspnet_regiis DPAPI)
+## 2026-10-05 Ã¢â‚¬â€ #6 / #7 prepare-only (least-privilege DB + aspnet_regiis DPAPI)
 
 - **Date/time EAT:** Commit **2026-10-05 12:47:21 EAT** (prepare-only; scripts not executed; local commit only, not pushed)
-- **What and why:** Stage operator scripts/docs for least-privilege app-pool DB login + backup/restore, and aspnet_regiis DPAPI encryption of connection strings / secrets â€” **without running them** until Allan approves.
+- **What and why:** Stage operator scripts/docs for least-privilege app-pool DB login + backup/restore, and aspnet_regiis DPAPI encryption of connection strings / secrets Ã¢â‚¬â€ **without running them** until Allan approves.
 - **Commit hash:** `56f3f29daa63fb143348303ea350c817c36da670` (short `56f3f29`)
 - **Files changed:**
   - `database/scripts/ops/006_AppPool_LeastPrivilege.sql`
@@ -1568,16 +1715,16 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - `database/scripts/ops/007_aspnet_regiis_DPAPI_steps.txt`
   - `docs/PROD-SECURITY-ASPNET-REGIIS-DPAPI-2026-10-05.txt`
   - (also referenced from `docs/PROD-SECURITY-PHASE-B-2026-10-05.md`)
-- **DB migration/script:** prepare-only paths above â€” **NOT run locally; NOT run on live**
+- **DB migration/script:** prepare-only paths above Ã¢â‚¬â€ **NOT run locally; NOT run on live**
 - **Config/Web.config keys:** none applied (DPAPI steps document encrypting live `connectionStrings` / appSettings later)
 - **IIS/server steps (local):** none (docs only)
-- **Live-deploy steps (in order):** **HOLD â€” do not run until Allan approves.** When approved: (1) backup DB + site, (2) run `#6` least-privilege + backup scripts per Phase B doc, (3) maintenance window for `#7` aspnet_regiis on live site path, (4) rotate Gmail app password after encrypt/ACL, (5) verify app pool still connects and SMTP still sends.
-- **Verify:** After future approval only â€” app pool login is not `db_owner`; backup file exists; restore-test scratch DB works; site still starts with encrypted config.
+- **Live-deploy steps (in order):** **HOLD Ã¢â‚¬â€ do not run until Allan approves.** When approved: (1) backup DB + site, (2) run `#6` least-privilege + backup scripts per Phase B doc, (3) maintenance window for `#7` aspnet_regiis on live site path, (4) rotate Gmail app password after encrypt/ACL, (5) verify app pool still connects and SMTP still sends.
+- **Verify:** After future approval only Ã¢â‚¬â€ app pool login is not `db_owner`; backup file exists; restore-test scratch DB works; site still starts with encrypted config.
 - **Rollback:** N/A until scripts are run. If run later: restore pre-change SQL logins/roles from backup; restore unencrypted Web.config from pre-encrypt bak; recycle pool.
 
 ---
 
-## 2026-10-04 â€” SecurityLogs parser fix (missing closing brace)
+## 2026-10-04 Ã¢â‚¬â€ SecurityLogs parser fix (missing closing brace)
 
 - **Date/time EAT:** Published view-only to local IIS **2026-10-04 ~00:06 EAT** (IIS file LastWriteTime `2026-10-04 00:06:35`)
 - **What and why:** `Areas/Platform/Views/SecurityLogs/Index.cshtml` was missing a closing `}` after the Razor variable block, which broke the Security Logs page parser/render. Added the missing brace.
@@ -1591,15 +1738,15 @@ Every change must be recorded here so it can be applied to live later. **One ent
   1. Checkout commit `fd5ab58` (or later that contains it), or copy the exact view.
   2. Copy `Index.cshtml` to live `Areas/Platform/Views/SecurityLogs/` (or full publish that includes the view).
   3. Recycle app pool if views are precompiled/cached; otherwise soft recycle / touch as needed.
-- **Verify:** Open Platform â†’ Security Logs; page renders (no Razor parse/YSOD); login + security event tabs load.
+- **Verify:** Open Platform Ã¢â€ â€™ Security Logs; page renders (no Razor parse/YSOD); login + security event tabs load.
 - **Rollback:** Restore previous `Index.cshtml` from IIS bak or prior git revision of the view.
 
 ---
 
-## 2026-10-03 â€” DatabaseConsoleController include in csproj
+## 2026-10-03 Ã¢â‚¬â€ DatabaseConsoleController include in csproj
 
 - **Date/time EAT:** Commit **2026-10-03 23:11:42 EAT**; local IIS bak stamp `sysdb_controller_20261003_231106` (~23:11 EAT)
-- **What and why:** Controller source and routes/views existed, but the type was missing from `AssetManagement.Web.dll` because it was not a `<Compile Include>` in the csproj â€” `/Sys/Database` could not resolve the controller type.
+- **What and why:** Controller source and routes/views existed, but the type was missing from `AssetManagement.Web.dll` because it was not a `<Compile Include>` in the csproj Ã¢â‚¬â€ `/Sys/Database` could not resolve the controller type.
 - **Commit hash:** `88548c88b3eff1f09b6646dae57b7f371fef76e1` (short `88548c8`)
 - **Files changed:**
   - `src/AssetManagement.Web/AssetManagement.Web.csproj` (+1 Compile Include)
@@ -1615,7 +1762,7 @@ Every change must be recorded here so it can be applied to live later. **One ent
 
 ---
 
-## 2026-10-03 â€” 7 FAILs UI fixes (Assignments null id + leftover dash mojibake)
+## 2026-10-03 Ã¢â‚¬â€ 7 FAILs UI fixes (Assignments null id + leftover dash mojibake)
 
 - **Date/time EAT:** Commit **2026-10-03 18:02:14 EAT**; local IIS bak stamp `a461_7fails_20261003_221558` (~22:15:58 EAT publish)
 - **What and why:** Stop Assignments/Index throwing when `assetId` is missing (redirect instead). Replace leftover em/en dashes, curly quotes, and baked-in mojibake on login demo banner, requisition workflow help, purchase date hint, and receive warning with ASCII. Show one price and one currency on supplier catalog line when min equals max.
@@ -1636,16 +1783,16 @@ Every change must be recorded here so it can be applied to live later. **One ent
   2. Publish Web DLL + the seven view/VM files above.
   3. Preserve live Web.config; recycle app pool.
 - **Verify:**
-  - `/â€¦/Assignments` (no assetId) redirects instead of 500.
+  - `/Ã¢â‚¬Â¦/Assignments` (no assetId) redirects instead of 500.
   - Login / requisition guide / purchase create / receive / supplier details show ASCII text (no mojibake dashes/quotes).
   - Supplier catalog line with equal min/max shows single price + currency.
 - **Rollback:** Restore site from `a461_7fails_*` bak (local) or prior live bak; recycle pool.
 
 ---
 
-## 2026-10-02 â€” Blank em-dash fix (empty cells instead of U+2014)
+## 2026-10-02 Ã¢â‚¬â€ Blank em-dash fix (empty cells instead of U+2014)
 
-- **Date/time EAT:** Commit **2026-10-02 16:40:19 EAT**; IIS publish ~**16:41:35â€“16:41:47 EAT** (docs stamp); IIS stamps filled in commit `37bf03b` at 16:42:12 EAT
+- **Date/time EAT:** Commit **2026-10-02 16:40:19 EAT**; IIS publish ~**16:41:35Ã¢â‚¬â€œ16:41:47 EAT** (docs stamp); IIS stamps filled in commit `37bf03b` at 16:42:12 EAT
 - **What and why:** Empty-cell U+2014 em-dash placeholders were mojibaking under UTF-8/cp1252 misdecode. Replace with empty string across helpers, views, JS, and JSON blanks; keep intentional separators/prose.
 - **Commit hash:** `c7d26515bc1b41afb96062582d2c2ad2678d4851` (short `c7d2651`)
 - **Files changed:**
@@ -1670,12 +1817,12 @@ Every change must be recorded here so it can be applied to live later. **One ent
   - `src/AssetManagement.Web/Views/UserInvitations/Index.cshtml`
 - **DB migration/script:** none / not run
 - **Config/Web.config keys:** none (Web.config preserved on publish; SHA256 unchanged per fix doc)
-- **IIS/server steps (local):** Pool AssetManagement stopped â†’ copy â†’ Started; bak `C:\inetpub\AssetManagement\_bak\blank_emdash_20261002_164135`; SoTâ†”IIS DLL SHA256 match for Web/Application/Domain/Infrastructure.
+- **IIS/server steps (local):** Pool AssetManagement stopped Ã¢â€ â€™ copy Ã¢â€ â€™ Started; bak `C:\inetpub\AssetManagement\_bak\blank_emdash_20261002_164135`; SoTÃ¢â€ â€IIS DLL SHA256 match for Web/Application/Domain/Infrastructure.
 - **Live-deploy steps (in order):**
   1. Build/publish commit `c7d2651` (or later containing it).
   2. Deploy listed DLLs, views, and JS; **do not overwrite** live secrets in Web.config.
   3. Recycle app pool.
-- **Verify:** Spot-check Departments, AssetSubTypes, Suppliers, Assignments/BatchCreate, UserInvitations â€” empty cells blank (no `Ã¢â‚¬"` / mojibake); intentional separators still present where designed.
+- **Verify:** Spot-check Departments, AssetSubTypes, Suppliers, Assignments/BatchCreate, UserInvitations Ã¢â‚¬â€ empty cells blank (no `ÃƒÂ¢Ã¢â€šÂ¬"` / mojibake); intentional separators still present where designed.
 - **Rollback:** Restore from `blank_emdash_20261002_164135` bak (local) or prior live bak; recycle pool.
 
 ---
@@ -1687,7 +1834,7 @@ Every change must be recorded here so it can be applied to live later. **One ent
 - Local DB: `.\SQLEXPRESS` / `AssetManagementModuleDb`
 - Phase B / SecurityLogs / #6 / #7 are committed locally (`fd5ab58`, `5ba25c0`, `56f3f29`) but **not pushed** - confirm `git status` / `git log` before any live cutover.
 - **Do not** clear `RequirePasswordChange` locally unless Allan explicitly asks.
-- **Do not** run `083` revert, `#6`, or `#7` scripts without Allanâ€™s approval.
+- **Do not** run `083` revert, `#6`, or `#7` scripts without AllanÃ¢â‚¬â„¢s approval.
 
 
 

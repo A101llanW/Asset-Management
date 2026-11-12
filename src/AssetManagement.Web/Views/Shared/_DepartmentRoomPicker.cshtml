@@ -1,0 +1,37 @@
+@model AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+@* 2026-11-12 (Allan 12:58 EAT): linked Department + Room type-ahead boxes (dept-room-picker.js). The Department box lists
+   departments, sub-departments, Years and classes indented like the Departments screen (no rooms); the Room box lists only
+   rooms of the chosen department (single choice; empty = the whole department). Picking a room first fills its department.
+   The text boxes have no name, so only the page's hidden inputs post. Options are this user's company and scope only. *@
+@{
+    var prefix = string.IsNullOrWhiteSpace(Model.IdPrefix) ? "amDeptRoom" : Model.IdPrefix;
+    var size = Model.Small ? " form-control-sm" : string.Empty;
+    var group = Model.Small ? " input-group-sm" : string.Empty;
+    var column = string.IsNullOrWhiteSpace(Model.ColumnClass) ? "col-md-3" : Model.ColumnClass;
+    var options = Model.Options ?? new AssetManagement.Application.Helpers.DepartmentRoomOptionsVm();
+}
+<div class="@column" data-am-deptroom="@prefix" data-am-deptroom-selected-department="@(Model.SelectedDepartmentId.HasValue ? Model.SelectedDepartmentId.Value.ToString() : "")" data-am-deptroom-selected-room="@(Model.SelectedRoomId.HasValue ? Model.SelectedRoomId.Value.ToString() : "")">
+    @if (Model.ShowLabels)
+    {
+        <label class="form-label small mb-1" for="@(prefix)DepartmentText">Department</label>
+    }
+    <div class="input-group@(group) am-typeahead position-relative">
+        <input type="text" class="form-control@(size)" id="@(prefix)DepartmentText" data-am-deptroom-dept-text
+               placeholder="All departments (type to search)" autocomplete="off" aria-label="Department" value="@Model.SelectedDepartmentName" />
+        <button type="button" class="btn btn-outline-secondary" data-am-deptroom-clear="department" aria-label="Clear department" title="Clear">&times;</button>
+        <ul class="am-typeahead__menu" id="@(prefix)DepartmentMenu" data-am-deptroom-dept-menu></ul>
+    </div>
+</div>
+<div class="@column" data-am-deptroom-room-col="@prefix">
+    @if (Model.ShowLabels)
+    {
+        <label class="form-label small mb-1" for="@(prefix)RoomText">Room</label>
+    }
+    <div class="input-group@(group) am-typeahead position-relative">
+        <input type="text" class="form-control@(size)" id="@(prefix)RoomText" data-am-deptroom-room-text
+               placeholder="All rooms (type to search)" autocomplete="off" aria-label="Room" value="@Model.SelectedRoomName" />
+        <button type="button" class="btn btn-outline-secondary" data-am-deptroom-clear="room" aria-label="Clear room" title="Clear">&times;</button>
+        <ul class="am-typeahead__menu" id="@(prefix)RoomMenu" data-am-deptroom-room-menu></ul>
+    </div>
+    <script type="application/json" data-am-deptroom-data="@prefix">@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(options, new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml }))</script>
+</div>

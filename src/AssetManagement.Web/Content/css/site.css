@@ -4209,3 +4209,75 @@ body.am-login-page .am-shell-header .am-brand-title {
         max-height: 12rem;
     }
 }
+
+/* Live list filter: subtle busy state while results refresh */
+[data-live-results].am-live-filter-loading {
+    opacity: 0.55;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+form.am-live-filter-busy [data-live-filter-apply] {
+    cursor: wait;
+}
+/* 2026-11-12: type-ahead pickers (Bulk Label Print Category / Type / Sub-type). */
+.am-typeahead__menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1060;
+    max-height: 16rem;
+    overflow-y: auto;
+    margin: 2px 0 0;
+    padding: 0.25rem 0;
+    list-style: none;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 0.375rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+}
+
+.am-typeahead__menu.show {
+    display: block;
+}
+
+.am-typeahead__item {
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+}
+
+.am-typeahead__item:hover,
+.am-typeahead__item.active {
+    background: #e9f2ff;
+}
+
+.am-typeahead__context {
+    margin-left: 0.25rem;
+}
+
+/* 2026-11-12: Department box indents sub-departments like the Departments screen. */
+[data-am-deptroom-dept-menu],
+[data-am-deptroom-room-menu] { min-width: 18rem; right: auto; }
+.am-typeahead__item--l1 { padding-left: 1.75rem; }
+.am-typeahead__item--l2 { padding-left: 2.75rem; }
+.am-typeahead__item--l3 { padding-left: 3.75rem; }
+.am-typeahead__item--l4 { padding-left: 4.75rem; }
+.am-typeahead__item--l5,
+.am-typeahead__item--l6,
+.am-typeahead__item--l7,
+.am-typeahead__item--l8 { padding-left: 5.75rem; }
+.am-typeahead__item--l1 .am-typeahead__name::before,
+.am-typeahead__item--l2 .am-typeahead__name::before,
+.am-typeahead__item--l3 .am-typeahead__name::before,
+.am-typeahead__item--l4 .am-typeahead__name::before,
+.am-typeahead__item--l5 .am-typeahead__name::before,
+.am-typeahead__item--l6 .am-typeahead__name::before,
+.am-typeahead__item--l7 .am-typeahead__name::before,
+.am-typeahead__item--l8 .am-typeahead__name::before { content: "\2514\00a0"; color: #adb5bd; }
+
+.am-scan-batch-candidates.am-live-filter-loading {
+    opacity: 0.6;
+    transition: opacity 0.15s ease-in-out;
+}

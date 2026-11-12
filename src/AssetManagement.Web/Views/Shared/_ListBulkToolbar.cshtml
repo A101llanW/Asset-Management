@@ -32,6 +32,15 @@
                                 <option value="@option.Value" @(string.Equals(groupBy, option.Value, System.StringComparison.OrdinalIgnoreCase) ? "selected" : null)>@option.Label</option>
                             }
                         </select>
+                        @if (string.Equals(groupBy, AssetListGroupBy.SubType, System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Linked items (migration 114): combined by default; tick to list each sub-type separately.
+                            var separateLinked = string.Equals(Request.QueryString["CombineLinked"], "false", System.StringComparison.OrdinalIgnoreCase);
+                            <div class="form-check mt-1 small">
+                                <input class="form-check-input" type="checkbox" id="amAssetCombineLinked" name="CombineLinked" value="false" form="amAssetListFilterForm" @(separateLinked ? "checked" : null) onchange="if (this.form) { this.form.submit(); }" />
+                                <label class="form-check-label" for="amAssetCombineLinked">Show linked items separately</label>
+                            </div>
+                        }
                     </div>
                 }
                 @if (canBulkEdit)

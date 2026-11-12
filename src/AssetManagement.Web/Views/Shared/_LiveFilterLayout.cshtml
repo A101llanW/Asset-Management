@@ -1,0 +1,15 @@
+@* Chrome-free layout for live list-filter AJAX (X-Live-Filter: 1). *@
+@* 2026-11-12: a page's scripts/modals sections are consumed here and their output thrown away (written to TextWriter.Null;
+   WebPages 1.0 only marks a section rendered when its HelperResult is written). The live filter only swaps the results container and the page keeps the scripts and
+   modals from its first load. Without this, every live request on a page with such a section failed with HTTP 500
+   ("sections have been defined but have not been rendered") and live-filter.js fell back to a full page load. *@
+@{
+    foreach (var section in new[] { "scripts", "modals" })
+    {
+        if (IsSectionDefined(section))
+        {
+            RenderSection(section, false).WriteTo(System.IO.TextWriter.Null);
+        }
+    }
+}
+@RenderBody()

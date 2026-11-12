@@ -63,6 +63,12 @@ namespace AssetManagement.Web.Controllers
                 filter = new AssetFilterVm();
             }
 
+            // Department popup (2026-11-09): Department -> Sub-department -> Room, checked against the user's scoped units.
+            var visibleUnits = BuildDepartmentService().GetAll().ToList();
+            filter = AssetUnitFilter.Apply(filter, visibleUnits);
+            // 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the popup (same scoped units).
+            ViewBag.DepartmentRoomOptions = DepartmentRoomPicker.Build(visibleUnits);
+
             var isRoomView = AssetRoomGroupView.IsRoomView(view);
             filter.ListViewMode = isRoomView
                 ? AssetRoomGroupView.ViewMode
@@ -154,13 +160,18 @@ namespace AssetManagement.Web.Controllers
                 filter = new AssetFilterVm();
             }
 
+            filter = ApplyUnitFilter(filter);
+
             AssetListGroupKeyParts parsedGroupKey;
             if (AssetListGroupKey.TryParse(groupKey, out parsedGroupKey))
             {
                 filter.GroupBy = parsedGroupKey.GroupBy;
                 groupCategoryId = parsedGroupKey.CategoryId;
                 groupAssetTypeId = parsedGroupKey.AssetTypeId;
-                assetSubTypeId = parsedGroupKey.AssetSubTypeId;
+                // Linked item row (migration 114): the query service reads a negative sub-type id as -GroupId.
+                assetSubTypeId = parsedGroupKey.LinkGroupId.HasValue
+                    ? -parsedGroupKey.LinkGroupId.Value
+                    : parsedGroupKey.AssetSubTypeId;
                 groupDepartmentId = parsedGroupKey.DepartmentId;
                 groupStatus = parsedGroupKey.Status;
             }
@@ -320,7 +331,31 @@ namespace AssetManagement.Web.Controllers
                 GetCurrentUserProfile(),
                 CanManageDepartmentAssets(),
                 IsCurrentUserSuperAdmin());
-            return filter ?? new AssetFilterVm();
+            return ApplyUnitFilter(filter ?? new AssetFilterVm());
+        }
+
+        /// <summary>
+        /// The department popup selection for the lazy grouped / by-room requests, checked the same way as Index
+        /// (scoped departments only). Requests without the popup's parameters skip the department lookup.
+        /// </summary>
+        private AssetFilterVm ApplyUnitFilter(AssetFilterVm filter)
+        {
+            filter = filter ?? new AssetFilterVm();
+            return AssetUnitFilter.HasUnitSelection(filter)
+                ? AssetUnitFilter.Apply(filter, BuildDepartmentService().GetAll().ToList())
+                : AssetUnitFilter.Apply(filter, null);
+        }
+
+        /// <summary>Redirect route values plus the department popup parameters (SubDepartmentId, FilterRoomId, IncludeSubUnits).</summary>
+        private static System.Web.Routing.RouteValueDictionary WithUnitFilter(AssetFilterVm filter, object values)
+        {
+            var routeValues = new System.Web.Routing.RouteValueDictionary(values);
+            foreach (var pair in AssetUnitFilter.ToRouteValues(filter))
+            {
+                routeValues[pair.Key] = pair.Value;
+            }
+
+            return routeValues;
         }
 
         [HttpPost]
@@ -396,7 +431,7 @@ namespace AssetManagement.Web.Controllers
 
             // Flat list (2026-10-27) posts view=flat; return to the same view.
             filter = filter ?? new AssetFilterVm();
-            return RedirectToAction("Index", new
+            return RedirectToAction("Index", WithUnitFilter(filter, new
             {
                 Search = filter.Search,
                 DepartmentId = filter.DepartmentId,
@@ -408,7 +443,7 @@ namespace AssetManagement.Web.Controllers
                 pageSize,
                 view,
                 groupBy
-            });
+            }));
         }
 
         [HttpPost]
@@ -448,7 +483,7 @@ namespace AssetManagement.Web.Controllers
             }
 
             filter = filter ?? new AssetFilterVm();
-            return RedirectToAction("Index", new
+            return RedirectToAction("Index", WithUnitFilter(filter, new
             {
                 Search = filter.Search,
                 DepartmentId = filter.DepartmentId,
@@ -459,7 +494,7 @@ namespace AssetManagement.Web.Controllers
                 page,
                 pageSize,
                 view
-            });
+            }));
         }
 
         [HttpPost]
@@ -532,7 +567,7 @@ namespace AssetManagement.Web.Controllers
         private ActionResult RedirectToRelocateList(AssetFilterVm filter, string sort, string direction, int page, int pageSize, string view, string groupBy)
         {
             filter = filter ?? new AssetFilterVm();
-            return RedirectToAction("Index", new
+            return RedirectToAction("Index", WithUnitFilter(filter, new
             {
                 Search = filter.Search,
                 DepartmentId = filter.DepartmentId,
@@ -544,7 +579,7 @@ namespace AssetManagement.Web.Controllers
                 pageSize,
                 view,
                 groupBy
-            });
+            }));
         }
 
         [PermissionAuthorize("Assets.View")]

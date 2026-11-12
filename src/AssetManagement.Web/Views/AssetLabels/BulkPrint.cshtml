@@ -9,7 +9,7 @@
 @Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
 {
     Title = "Bulk Label Print",
-    Subtitle = "Filter assets by purchase order, department, status or search, queue them, and print QR or barcode labels to the Zebra printer. Label printing lives here only."
+    Subtitle = "Filter assets by purchase order, department, room, category, type, status or search (results update as you type), queue them, and print QR code labels to the Zebra printer. Label printing lives here only."
 })
 
 @Html.Partial("_BulkPrintPanel", Model)
@@ -21,6 +21,10 @@
     </script>
     <script src="@Url.Content("~/Scripts/app/asset-label-zebra-loader.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-label-zebra-loader.js")).Ticks" data-am-zebra-loader="true" data-zebra-src="@Url.Content("~/Scripts/app/asset-label-zebra.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-label-zebra.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/label-print-log.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/label-print-log.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/am-typeahead.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/am-typeahead.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/classification-cascade.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/classification-cascade.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/dept-room-picker.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/dept-room-picker.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/label-printer-check.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/label-printer-check.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/asset-scan-batch-print.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-scan-batch-print.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/label-print-batch-log.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/label-print-batch-log.js")).Ticks"></script>
 }

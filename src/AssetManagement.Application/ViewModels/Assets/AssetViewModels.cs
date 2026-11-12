@@ -10,7 +10,37 @@ namespace AssetManagement.Application.ViewModels
     {
         public string Search { get; set; }
 
+        /// <summary>
+        /// Linked items (migration 114), "By sub-type" grouped list: null/true = combine linked sub-types into one row
+        /// (default); false = show each sub-type separately.
+        /// </summary>
+        public bool? CombineLinked { get; set; }
+
         public int? DepartmentId { get; set; }
+
+        /// <summary>
+        /// Asset Register department popup (2026-11-09): sub-department (or class) under <see cref="DepartmentId"/>.
+        /// Checked by <see cref="Helpers.AssetUnitFilter.Apply"/>; a sub-department outside the chosen department is dropped.
+        /// </summary>
+        public int? SubDepartmentId { get; set; }
+
+        /// <summary>Asset Register department popup: room under the sub-department (or directly under the department).</summary>
+        public int? FilterRoomId { get; set; }
+
+        /// <summary>
+        /// Asset Register department popup: true (default once the popup is used) = the chosen department / sub-department
+        /// and every unit below it; false = assets registered on that unit itself. Null with only DepartmentId = legacy filter.
+        /// </summary>
+        public bool? IncludeSubUnits { get; set; }
+
+        /// <summary>
+        /// Resolved by <see cref="Helpers.AssetUnitFilter.Apply"/> from the popup selection (never bound from the request):
+        /// the asset's own department must be one of these. When set, it replaces the exact DepartmentId match.
+        /// </summary>
+        public IList<int> UnitDepartmentIds { get; internal set; }
+
+        /// <summary>Set by <see cref="Helpers.AssetUnitFilter.Apply"/> when part of the popup selection was not allowed and was dropped.</summary>
+        public bool UnitFilterRejected { get; internal set; }
 
         /// <summary>School section filter (Prep / Senior school): assets whose own department is in that section. Null = all sections.</summary>
         public DepartmentSection? Section { get; set; }

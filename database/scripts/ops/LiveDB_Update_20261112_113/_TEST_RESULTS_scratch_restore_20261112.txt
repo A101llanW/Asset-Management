@@ -1,0 +1,28 @@
+Scratch test 2026-11-12 (alLAN, LOCAL scratch DB AssetManagementModuleDb_LiveScriptTest113 restored from AssetManagementModuleDb_pre_113_20261112.bak, dropped afterwards). Never run against live.
+
+== 01 before (expect READY)
+------
+READY
+
+== 02 without backup (expect NOT RUN)
+Msg 50000, Level 16, State 1, Server ALLAN\SQLEXPRESS, Line 19
+NOT RUN: no COPY_ONLY full backup of AssetManagementModuleDb_LiveScriptTest113 finished in the last 2 hours (msdb.dbo.backupset). Run 00 first.
+scratch copy_only backup exit=0
+== 02 with backup (expect 113_OK)
+113_OK: SystemSetting.OrganizationId is nullable for platform settings; index and FK present.
+== 02 again (idempotent)
+113_OK: SystemSetting.OrganizationId is nullable for platform settings; index and FK present.
+== 09 (expect OK)
+------
+OK
+
+== 01 after (expect ALREADY_APPLIED)
+------
+ALREADY_APPLIED
+
+== 99 rollback on scratch (confirm YES in temp copy)
+113 rollback done: SystemSetting.OrganizationId is NOT NULL again.
+== 01 after rollback (expect READY)
+------
+READY
+

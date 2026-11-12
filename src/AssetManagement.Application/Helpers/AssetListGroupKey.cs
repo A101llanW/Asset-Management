@@ -16,10 +16,16 @@ namespace AssetManagement.Application.Helpers
         public int? DepartmentId { get; set; }
 
         public AssetStatus? Status { get; set; }
+
+        /// <summary>Linked item row in "By sub-type" (migration 114): key "linked|{groupId}".</summary>
+        public int? LinkGroupId { get; set; }
     }
 
     public static class AssetListGroupKey
     {
+        /// <summary>Group-key prefix of a combined linked item in the "By sub-type" grouped list.</summary>
+        public const string LinkedPrefix = "linked";
+
         public static bool TryParse(string groupKey, out AssetListGroupKeyParts parts)
         {
             parts = null;
@@ -56,6 +62,10 @@ namespace AssetManagement.Application.Helpers
                     parts.GroupBy = AssetListGroupBy.Status;
                     parts.Status = ParseStatus(token);
                     return parts.Status.HasValue;
+                case LinkedPrefix:
+                    parts.GroupBy = AssetListGroupBy.SubType;
+                    parts.LinkGroupId = ParseRequiredId(token);
+                    return parts.LinkGroupId.HasValue;
                 case "dept":
                     parts.GroupBy = AssetListGroupBy.Department;
                     parts.DepartmentId = ParseNullableId(token);

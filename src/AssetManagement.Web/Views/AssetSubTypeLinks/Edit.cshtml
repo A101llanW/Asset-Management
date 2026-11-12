@@ -1,0 +1,124 @@
+@model AssetManagement.Application.ViewModels.AssetSubTypeLinkEditVm
+@using System.Collections.Generic
+@using System.Linq
+@using AssetManagement.Application.Helpers
+@using AssetManagement.Application.ViewModels
+@{
+    var isEdit = Model.Id > 0;
+    ViewBag.Title = isEdit ? "Edit linked item" : "Link sub-types";
+    var types = ViewBag.AssetTypes as IList<SelectListItem> ?? new List<SelectListItem>();
+    var candidates = ViewBag.Candidates as IList<AssetSubTypeLinkCandidateVm> ?? new List<AssetSubTypeLinkCandidateVm>();
+    var selected = new HashSet<int>(Model.MemberSubTypeIds ?? new List<int>());
+    var useCustom = string.Equals(Model.ReportNameSource, AssetSubTypeLinkRules.ReportNameCustom, System.StringComparison.OrdinalIgnoreCase);
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = isEdit ? "Edit linked item" : "Link sub-types",
+    Subtitle = "Every linked sub-type must be under the same asset type (and so the same category).",
+    BackUrl = Url.Action("Index"),
+    BackLabel = "Back to linked items"
+})
+@Html.ValidationSummary(true, null, new { @class = "alert alert-danger" })
+@if (!isEdit)
+{
+    <form method="get" action="@Url.Action("Create")" class="card card-kpi mb-3">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-md-8">
+                <label class="form-label" for="amLinkType">1. Asset type</label>
+                <select class="form-select" id="amLinkType" name="assetTypeId" onchange="this.form.submit()">
+                    <option value="">-- Pick the asset type --</option>
+                    @foreach (var type in types)
+                    {
+                        <option value="@type.Value" @(type.Selected ? "selected" : null)>@type.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-grid">
+                <button type="submit" class="btn btn-outline-primary">Show its sub-types</button>
+            </div>
+        </div>
+    </form>
+}
+@if (Model.AssetTypeId > 0)
+{
+    <form method="post" action="@(isEdit ? Url.Action("Edit", new { id = Model.Id }) : Url.Action("Create"))" class="card card-kpi" data-am-link-form>
+        @Html.AntiForgeryToken()
+        @Html.HiddenFor(m => m.AssetTypeId)
+        <div class="card-body">
+            <p class="mb-2"><span class="text-muted">Asset type:</span> <strong>@ViewBag.AssetTypeName</strong></p>
+            <label class="form-label">@(isEdit ? "Sub-types" : "2. Sub-types to link") <span class="text-muted small">(at least two; only this type's sub-types are listed)</span></label>
+            @if (!candidates.Any())
+            {
+                <div class="alert alert-info">This asset type has no active sub-types.</div>
+            }
+            else
+            {
+                <div class="border rounded p-2 mb-3" style="max-height: 320px; overflow-y: auto;">
+                    @foreach (var candidate in candidates)
+                    {
+                        var inOther = candidate.LinkedGroupId.HasValue && candidate.LinkedGroupId.Value != Model.Id;
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="MemberSubTypeIds" value="@candidate.Id" id="amLinkSub@(candidate.Id)"
+                                   data-am-link-member data-name="@candidate.Name" @(selected.Contains(candidate.Id) ? "checked" : null) @(inOther ? "disabled" : null) />
+                            <label class="form-check-label" for="amLinkSub@(candidate.Id)">
+                                @candidate.Name
+                                @if (inOther)
+                                {
+                                    <span class="text-muted small">(already in "@candidate.LinkedGroupName")</span>
+                                }
+                            </label>
+                        </div>
+                    }
+                </div>
+            }
+
+            <label class="form-label">@(isEdit ? "Report name" : "3. Report name") <span class="text-muted small">(what reports show for the combined item; unique in your company)</span></label>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="ReportNameSource" id="amLinkNameMember" value="@AssetSubTypeLinkRules.ReportNameFromMember" @(useCustom ? null : "checked") />
+                <label class="form-check-label" for="amLinkNameMember">Use one sub-type's name</label>
+            </div>
+            <div class="ms-4 mb-2">
+                <select class="form-select form-select-sm" name="ReportNameSubTypeId" data-am-link-name-member style="max-width: 420px;">
+                    @foreach (var candidate in candidates.Where(c => !(c.LinkedGroupId.HasValue && c.LinkedGroupId.Value != Model.Id)))
+                    {
+                        <option value="@candidate.Id" @(Model.ReportNameSubTypeId == candidate.Id ? "selected" : null)>@candidate.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="ReportNameSource" id="amLinkNameCustom" value="@AssetSubTypeLinkRules.ReportNameCustom" @(useCustom ? "checked" : null) />
+                <label class="form-check-label" for="amLinkNameCustom">Custom name</label>
+            </div>
+            <div class="ms-4 mb-3">
+                <input type="text" class="form-control form-control-sm" name="CustomReportName" value="@Model.CustomReportName" maxlength="@AssetSubTypeLinkRules.MaxReportNameLength" style="max-width: 420px;" placeholder="e.g. Student chair" />
+            </div>
+            <button type="submit" class="btn btn-primary">@(isEdit ? "Save linked item" : "Create linked item")</button>
+            <a class="btn btn-outline-secondary" href="@Url.Action("Index")">Cancel</a>
+        </div>
+    </form>
+    <script>
+        (function () {
+            // The report-name list only offers the ticked sub-types.
+            var form = document.querySelector('[data-am-link-form]');
+            if (!form) { return; }
+            var select = form.querySelector('[data-am-link-name-member]');
+            function sync() {
+                if (!select) { return; }
+                var ticked = {};
+                form.querySelectorAll('[data-am-link-member]').forEach(function (cb) { if (cb.checked) { ticked[cb.value] = true; } });
+                var firstVisible = null;
+                Array.prototype.forEach.call(select.options, function (opt) {
+                    var show = !!ticked[opt.value];
+                    opt.hidden = !show;
+                    opt.disabled = !show;
+                    if (show && !firstVisible) { firstVisible = opt; }
+                });
+                if (select.selectedOptions.length === 0 || select.selectedOptions[0].disabled) {
+                    if (firstVisible) { firstVisible.selected = true; }
+                }
+            }
+            form.querySelectorAll('[data-am-link-member]').forEach(function (cb) { cb.addEventListener('change', sync); });
+            sync();
+        })();
+    </script>
+}

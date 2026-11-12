@@ -17,6 +17,44 @@ namespace AssetManagement.Web.Helpers
     {
         public const string ActiveLayoutText = "Active layout (Label designer)";
 
+        /// <summary>
+        /// 2026-11-12: Bulk Label Print no longer shows a Code type picker. Labels use this code type, which is the same
+        /// hard-coded default as before (the picker's first option, <see cref="ZplLabelBuilder.ResolveCodeType"/> and
+        /// Assets/LabelPrintConfig defaultCodeType): QR. It is not a setting.
+        /// </summary>
+        public const string BulkPrintDefaultCodeType = LabelPrinterSettingsHelper.CodeTypeQr;
+
+        /// <summary>Qr or Barcode; anything else (including blank) is the default, Qr. Same rule as the ZPL builder.</summary>
+        public static string NormalizeCodeType(string codeType)
+        {
+            return string.IsNullOrWhiteSpace(codeType) ? BulkPrintDefaultCodeType : ZplLabelBuilder.ResolveCodeType(codeType.Trim());
+        }
+
+        /// <summary>The tenant's label printer settings (enabled, mode, device name). Used by Check printer; reads only, sends nothing.</summary>
+        public static LabelPrinterSettingsVm ReadPrinterSettings(IUnitOfWork unitOfWork)
+        {
+            if (unitOfWork == null)
+            {
+                return new LabelPrinterSettingsVm();
+            }
+
+            return LabelPrinterSettingsHelper.FromDictionary(ApprovalWorkflowSettingsHelper.ToDictionary(unitOfWork.Repository<SystemSetting>().GetAll()));
+        }
+
+        /// <summary>Current tenant id from IOrganizationScopeService, or null when unknown.</summary>
+        public static int? GetCurrentOrganizationId()
+        {
+            try
+            {
+                var scope = DependencyResolver.Current.GetService<IOrganizationScopeService>();
+                return scope == null ? null : scope.GetCurrentOrganizationId();
+            }
+            catch (System.InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
         /// <summary>Template picker options: "" = active layout, then every saved template (id + name + size).</summary>
         public static IList<SelectListItem> BuildTemplateOptions(IUnitOfWork unitOfWork)
         {

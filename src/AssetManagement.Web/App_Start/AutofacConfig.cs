@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Web.Mvc;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Platform;
@@ -66,6 +66,16 @@ namespace AssetManagement.Web.App_Start
             builder.RegisterType<HelpVideoStore>().As<IHelpVideoStore>().InstancePerHttpRequest();
             builder.RegisterType<AssetManagement.Application.Services.LabelPrint.ClientBrowserPrintDispatcher>().As<ILabelPrintDispatcher>().SingleInstance();
             builder.RegisterType<LabelPrintLogService>().As<ILabelPrintLogService>().InstancePerHttpRequest();
+            builder.RegisterType<LabelPrintReportStore>().As<ILabelPrintReportStore>().InstancePerHttpRequest();
+            builder.RegisterType<AssetManagement.Application.Services.LabelPrintReportService>().As<ILabelPrintReportService>().InstancePerHttpRequest();
+            builder.RegisterType<ApprovalReminderSentLogStore>().As<IApprovalReminderSentLogStore>().InstancePerHttpRequest();
+            builder.RegisterType<ApprovalReminderSource>().As<IApprovalReminderSource>().InstancePerHttpRequest();
+            builder.Register(c => new AssetManagement.Application.Services.Approvals.ApprovalReminderService(
+                c.Resolve<IApprovalReminderSource>(),
+                c.Resolve<IApprovalReminderSentLogStore>(),
+                c.Resolve<IEmailService>(),
+                null,
+                AssetManagement.Web.Helpers.ExternalUrlHelper.GetConfiguredBaseUrl())).As<IApprovalReminderService>().InstancePerHttpRequest();
             builder.RegisterType<CatalogQueryRepository>().As<ICatalogQueryRepository>().InstancePerHttpRequest();
             builder.RegisterType<AuditLogQueryRepository>().As<IAuditLogQueryRepository>().InstancePerHttpRequest();
             builder.RegisterType<AssetMovementQueryRepository>().As<IAssetMovementQueryRepository>().InstancePerHttpRequest();
@@ -89,6 +99,9 @@ namespace AssetManagement.Web.App_Start
 
             builder.RegisterType<AssetStockService>().As<IAssetStockService>().InstancePerHttpRequest();
             builder.RegisterType<AssetSubTypeService>().As<IAssetSubTypeService>().InstancePerHttpRequest();
+            // Migration 114: linked items (sub-types of one type counted together). Availability probes the tables.
+            builder.RegisterType<AssetSubTypeLinkAvailability>().As<IAssetSubTypeLinkAvailability>().InstancePerHttpRequest();
+            builder.RegisterType<AssetSubTypeLinkService>().As<IAssetSubTypeLinkService>().InstancePerHttpRequest();
             builder.RegisterType<AssetClassificationCreateService>().As<IAssetClassificationCreateService>().InstancePerHttpRequest();
             builder.RegisterType<AssetSubTypeResolver>().InstancePerHttpRequest();
             builder.RegisterType<AssetService>().As<IAssetService>().InstancePerHttpRequest();

@@ -36,5 +36,24 @@ namespace AssetManagement.Tests.Helpers
 
             Assert.AreEqual(7, NotificationSettingsHelper.GetMaintenanceThresholdDays(settings));
         }
+    
+        [Test]
+        public void GetApprovalReminderDays_UsesConfiguredSetting_AndClamps()
+        {
+            var settings = new List<SystemSetting>
+            {
+                new SystemSetting { SettingKey = NotificationSettingsHelper.ApprovalReminderDaysKey, SettingValue = "12" }
+            };
+            Assert.AreEqual(12, NotificationSettingsHelper.GetApprovalReminderDays(settings));
+            Assert.AreEqual(NotificationSettingsHelper.ApprovalReminderDaysDefault, NotificationSettingsHelper.GetApprovalReminderDays(new List<SystemSetting>()));
+            Assert.AreEqual(NotificationSettingsHelper.ApprovalReminderDaysDefault, NotificationSettingsHelper.GetApprovalReminderDays(new List<SystemSetting>
+            {
+                new SystemSetting { SettingKey = NotificationSettingsHelper.ApprovalReminderDaysKey, SettingValue = "0" }
+            }));
+            Assert.AreEqual(365, NotificationSettingsHelper.GetApprovalReminderDays(new List<SystemSetting>
+            {
+                new SystemSetting { SettingKey = NotificationSettingsHelper.ApprovalReminderDaysKey, SettingValue = "900" }
+            }));
+        }
     }
 }

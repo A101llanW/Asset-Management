@@ -3,6 +3,7 @@ using System.Web.Mvc;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Email;
 using AssetManagement.Application.Helpers;
+using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Web.Helpers;
 using AssetManagement.Web.Security;
@@ -99,6 +100,7 @@ namespace AssetManagement.Web.Controllers
             }
 
             store.Save(after, User.GetUserId());
+            SaveApprovalReminderDays(model.ApprovalReminderDays);
             if (AuditWriter != null)
             {
                 AuditWriter.Write(
@@ -117,7 +119,7 @@ namespace AssetManagement.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult SendTestEmail()
+        public ActionResult SendTestEmail(string testRecipient)
         {
             var organizationId = ResolveCurrentOrganizationId();
             if (!organizationId.HasValue)
@@ -126,10 +128,11 @@ namespace AssetManagement.Web.Controllers
                 return RedirectToAction("Index");
             }
 
-            var recipient = ResolveCurrentUserEmail();
-            if (string.IsNullOrWhiteSpace(recipient))
+            string recipient;
+            string recipientError;
+            if (!SmtpSettingsResolution.TryResolveTestRecipient(testRecipient, out recipient, out recipientError))
             {
-                TempData["Error"] = "Your account has no email address to send the test to.";
+                TempData["Error"] = recipientError;
                 return RedirectToAction("Email");
             }
 
@@ -188,6 +191,22 @@ namespace AssetManagement.Web.Controllers
             model.ClearPassword = false;
             ModelState.Remove("NewPassword");
             ModelState.Remove("ClearPassword");
+            // Test email is typed by the admin; never pre-fill the signed-in user's mailbox.
+            if (posted == null)
+            {
+                model.TestRecipient = null;
+            }
+
+            model.OrganizationId = organizationId;
+            if (posted == null)
+            {
+                var settingRows = UnitOfWork.Repository<SystemSetting>().GetAll();
+                model.ApprovalReminderDays = NotificationSettingsHelper.GetApprovalReminderDays(settingRows);
+            }
+            else if (model.ApprovalReminderDays < 1)
+            {
+                model.ApprovalReminderDays = NotificationSettingsHelper.ApprovalReminderDaysDefault;
+            }
 
             var organization = UnitOfWork.Repository<Organization>().GetById(organizationId);
             model.OrganizationName = organization == null ? null : organization.Name;
@@ -267,6 +286,15 @@ namespace AssetManagement.Web.Controllers
         private static string TrimOrNull(string value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private void SaveApprovalReminderDays(int days)
+        {
+            var repository = UnitOfWork.Repository<SystemSetting>();
+            var settings = ApprovalWorkflowSettingsHelper.ToDictionary(repository.GetAll());
+            var value = AssetManagement.Application.Services.Approvals.ApprovalReminderService.ClampReminderDays(days).ToString();
+            UpsertSetting(repository, settings, NotificationSettingsHelper.ApprovalReminderDaysKey, value, "Days a pending requisition or asset request waits before (and between) approval reminder emails.");
+            UnitOfWork.SaveChanges();
         }
     }
 }

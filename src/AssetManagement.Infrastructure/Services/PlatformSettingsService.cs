@@ -16,6 +16,8 @@ namespace AssetManagement.Infrastructure.Services
         private readonly ISqlConnectionFactory _connectionFactory;
         private readonly Dictionary<string, KeyValuePair<DateTime, string>> _memo =
             new Dictionary<string, KeyValuePair<DateTime, string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, KeyValuePair<DateTime, KeyValuePair<bool, string>>> _tryMemo =
+            new Dictionary<string, KeyValuePair<DateTime, KeyValuePair<bool, string>>>(StringComparer.OrdinalIgnoreCase);
         private readonly object _memoLock = new object();
 
         public PlatformSettingsService(ISqlConnectionFactory connectionFactory)
@@ -52,6 +54,46 @@ namespace AssetManagement.Infrastructure.Services
             return stored.Value ?? FallbackSetting(trimmedKey, defaultValue);
         }
 
+        public bool TryGetSetting(string key, out string value)
+        {
+            value = null;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return false;
+            }
+
+            var trimmedKey = key.Trim();
+            KeyValuePair<DateTime, KeyValuePair<bool, string>> cached;
+            lock (_memoLock)
+            {
+                if (_tryMemo.TryGetValue(trimmedKey, out cached) && cached.Key > DateTime.UtcNow)
+                {
+                    value = cached.Value.Value;
+                    return cached.Value.Key;
+                }
+            }
+
+            var lookup = ReadStoredRow(trimmedKey);
+            if (lookup.Succeeded)
+            {
+                lock (_memoLock)
+                {
+                    _tryMemo[trimmedKey] = new KeyValuePair<DateTime, KeyValuePair<bool, string>>(
+                        DateTime.UtcNow.Add(MemoLifetime),
+                        new KeyValuePair<bool, string>(lookup.Exists, lookup.Value));
+                }
+            }
+
+            if (!lookup.Succeeded || !lookup.Exists)
+            {
+                value = null;
+                return false;
+            }
+
+            value = lookup.Value;
+            return true;
+        }
+
         private static string FallbackSetting(string key, string defaultValue)
         {
             var webConfigValue = ConfigurationManager.AppSettings[key];
@@ -60,6 +102,29 @@ namespace AssetManagement.Infrastructure.Services
 
         /// <summary>Key = lookup succeeded (cacheable); Value = non-blank stored value or null.</summary>
         private KeyValuePair<bool, string> ReadStoredSetting(string key)
+        {
+            var row = ReadStoredRow(key);
+            if (!row.Succeeded)
+            {
+                return new KeyValuePair<bool, string>(false, null);
+            }
+
+            if (!row.Exists || string.IsNullOrWhiteSpace(row.Value))
+            {
+                return new KeyValuePair<bool, string>(true, null);
+            }
+
+            return new KeyValuePair<bool, string>(true, row.Value);
+        }
+
+        private sealed class StoredRow
+        {
+            public bool Succeeded;
+            public bool Exists;
+            public string Value;
+        }
+
+        private StoredRow ReadStoredRow(string key)
         {
             try
             {
@@ -73,24 +138,23 @@ SELECT TOP 1 [SettingValue]
 FROM [SystemSetting]
 WHERE [SettingKey] = @SettingKey AND [OrganizationId] IS NULL";
                         AddParameter(command, "@SettingKey", key);
-                        var value = command.ExecuteScalar();
-                        if (value != null && value != DBNull.Value)
+                        using (var reader = command.ExecuteReader())
                         {
-                            var text = Convert.ToString(value);
-                            if (!string.IsNullOrWhiteSpace(text))
+                            if (!reader.Read())
                             {
-                                return new KeyValuePair<bool, string>(true, text);
+                                return new StoredRow { Succeeded = true, Exists = false, Value = null };
                             }
+
+                            var raw = reader.IsDBNull(0) ? null : Convert.ToString(reader.GetValue(0));
+                            return new StoredRow { Succeeded = true, Exists = true, Value = raw };
                         }
                     }
                 }
-
-                return new KeyValuePair<bool, string>(true, null);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine("Platform setting lookup failed for " + key + ": " + ex.Message);
-                return new KeyValuePair<bool, string>(false, null);
+                return new StoredRow { Succeeded = false, Exists = false, Value = null };
             }
         }
 
@@ -107,7 +171,8 @@ WHERE [SettingKey] = @SettingKey AND [OrganizationId] IS NULL";
                 using (var command = connection.CreateCommand())
                 {
                     command.CommandText = @"
-IF EXISTS (SELECT 1 FROM [SystemSetting] WHERE [SettingKey]=@SettingKey AND [OrganizationId] IS NULL)
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM [SystemSetting] WITH (UPDLOCK, HOLDLOCK) WHERE [SettingKey]=@SettingKey AND [OrganizationId] IS NULL)
 BEGIN
     UPDATE [SystemSetting]
     SET [SettingValue]=@SettingValue, [Description]=@Description, [UpdatedAt]=GETUTCDATE()
@@ -117,7 +182,8 @@ ELSE
 BEGIN
     INSERT INTO [SystemSetting] ([SettingKey],[SettingValue],[Description],[OrganizationId],[CreatedAt],[UpdatedAt])
     VALUES (@SettingKey,@SettingValue,@Description,NULL,GETUTCDATE(),GETUTCDATE())
-END";
+END
+COMMIT TRANSACTION;";
                     AddParameter(command, "@SettingKey", key.Trim());
                     AddParameter(command, "@SettingValue", value ?? string.Empty);
                     AddParameter(command, "@Description", description ?? string.Empty);
@@ -128,6 +194,7 @@ END";
             lock (_memoLock)
             {
                 _memo.Clear();
+                _tryMemo.Clear();
             }
         }
 

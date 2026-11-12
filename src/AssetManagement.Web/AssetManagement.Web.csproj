@@ -163,6 +163,7 @@
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\AssetCategoriesController.cs" />
     <Compile Include="Controllers\AssetSubTypesController.cs" />
+    <Compile Include="Controllers\AssetSubTypeLinksController.cs" />
     <Compile Include="Controllers\AssetTypesController.cs" />
     <Compile Include="Controllers\AssetRequestsController.cs" />
     <Compile Include="Controllers\AssetLabelsController.cs" />
@@ -190,6 +191,7 @@
     <Compile Include="Controllers\PermissionsController.cs" />
     <Compile Include="Controllers\PurchasesController.cs" />
     <Compile Include="Controllers\PurchaseRequestsController.cs" />
+    <Compile Include="Controllers\LabelPrintsController.cs" />
     <Compile Include="Controllers\ReportsController.cs" />
     <Compile Include="Controllers\ReturnsController.cs" />
     <Compile Include="Controllers\RolesController.cs" />
@@ -206,6 +208,7 @@
     <Compile Include="Controllers\UsersController.cs" />
     <Compile Include="Areas\Platform\PlatformAreaRegistration.cs" />
     <Compile Include="Areas\Platform\Controllers\OrganizationsController.cs" />
+    <Compile Include="Areas\Platform\Controllers\OrganizationsController.Email.cs" />
     <Compile Include="Areas\Platform\Controllers\LicensesController.cs" />
     <Compile Include="Areas\Platform\Controllers\PlatformSettingsController.cs" />
     <Compile Include="Areas\Platform\Controllers\SecurityLogsController.cs" />
@@ -218,6 +221,7 @@
     <Compile Include="Filters\TenantFilterAttribute.cs" />
     <Compile Include="Filters\TenantLoginRedirect.cs" />
     <Compile Include="Filters\PermissionAuthorizeAttribute.cs" />
+    <Compile Include="Filters\PlatformAdminOnlyAttribute.cs" />
     <Compile Include="Filters\ForbiddenResults.cs" />
     <Compile Include="Filters\AnyPermissionAuthorizeAttribute.cs" />
     <Compile Include="Filters\DashboardAccessAttribute.cs" />
@@ -240,6 +244,7 @@
     <Compile Include="Helpers\AuthenticationErrorMessages.cs" />
     <Compile Include="Helpers\AuthFlowClientAddressHelper.cs" />
     <Compile Include="Helpers\CaptchaSettings.cs" />
+    <Compile Include="Helpers\Ga4AnalyticsHelper.cs" />
     <Compile Include="Helpers\ImpersonationDurationOptions.cs" />
     <Compile Include="Helpers\ImpersonationSessionHelper.cs" />
     <Compile Include="Helpers\LegalConsentSession.cs" />
@@ -258,6 +263,8 @@
     <Compile Include="Helpers\HelpVideoStreamResult.cs" />
     <Compile Include="Helpers\Mvc3HtmlHelpers.cs" />
     <Compile Include="Helpers\ListHtmlHelpers.cs" />
+    <Compile Include="Helpers\LiveFilterRequest.cs" />
+    <Compile Include="Helpers\LiveFilterQuery.cs" />
     <Compile Include="Helpers\ListRoleDefaultsHelper.cs" />
     <Compile Include="Helpers\PermissionHtmlHelpers.cs" />
     <Compile Include="Helpers\CurrencyHtmlHelpers.cs" />
@@ -272,6 +279,7 @@
     <Compile Include="Helpers\AssetQrUrlHelper.cs" />
     <Compile Include="Helpers\AssetLabelPrintHelper.cs" />
     <Compile Include="Helpers\LabelPrintSupport.cs" />
+    <Compile Include="Helpers\ClassificationSuggestions.cs" />
     <Compile Include="Validation\LoginIdentityAttribute.cs" />
     <Compile Include="Models\AccountViewModels.cs" />
     <Compile Include="Models\LoginPortalCandidate.cs" />
@@ -289,11 +297,13 @@
     <Compile Include="ViewModels\UserInvitationViewModels.cs" />
     <Compile Include="ViewModels\PlatformUserCreateViewModel.cs" />
     <Compile Include="ViewModels\PlatformEmailSettingsViewModel.cs" />
+    <Compile Include="ViewModels\PlatformGa4SettingsViewModel.cs" />
     <Compile Include="ViewModels\CompanySmtpSettingsViewModel.cs" />
     <Compile Include="ViewModels\AssetLabelPrintVm.cs" />
     <Compile Include="ViewModels\AssetTagSettingsVm.cs" />
     <Compile Include="ViewModels\AssetTagRenameVm.cs" />
     <Compile Include="ViewModels\AssetScanViewModels.cs" />
+    <Compile Include="ViewModels\DepartmentRoomPickerVm.cs" />
     <Compile Include="ViewModels\HelpCenterViewModels.cs" />
     <Content Include="Web.config" />
     <Content Include="Web.Debug.config">
@@ -342,9 +352,11 @@
     <Content Include="Scripts\app\password-policy-indicator.js" />
     <Content Include="Scripts\app\am-animations.js" />
     <Content Include="Scripts\app\site-interactive.js" />
+    <Content Include="Scripts\app\live-filter.js" />
     <Content Include="Scripts\app\sidebar-nav.js" />
     <Content Include="Scripts\app\document-pdf.js" />
     <Content Include="Scripts\app\reports.js" />
+    <Content Include="Scripts\app\ga4-consent.js" />
     <Content Include="Scripts\app\asset-scan-camera.js" />
     <Content Include="Scripts\app\asset-label.js" />
     <Content Include="Scripts\app\asset-label-zebra.js" />
@@ -355,6 +367,7 @@
     <Content Include="Scripts\app\supplier-create.js" />
     <Content Include="Scripts\app\purchase-request-details.js" />
     <Content Include="Scripts\app\purchase-request-create.js" />
+    <Content Include="Scripts\app\purchase-request-linked-stock.js" />
     <Content Include="Scripts\app\purchase-request-classification.js" />
     <Content Include="Scripts\app\classification-inline-create.js" />
     <Content Include="Scripts\app\purchase-create.js" />
@@ -382,6 +395,11 @@
     <Content Include="Scripts\app\asset-price-apply.js" />
     <Content Include="Scripts\app\asset-label-zebra-loader.js" />
     <Content Include="Scripts\app\asset-scan-batch-print.js" />
+    <Content Include="Scripts\app\am-typeahead.js" />
+    <Content Include="Scripts\app\classification-cascade.js" />
+    <Content Include="Scripts\app\dept-room-picker.js" />
+    <Content Include="Scripts\app\asset-dept-room-filter.js" />
+    <Content Include="Scripts\app\label-printer-check.js" />
     <Content Include="Scripts\app\label-print-log.js" />
     <Content Include="Scripts\app\label-print-batch-log.js" />
     <Content Include="Scripts\app\asset-group-selection.js" />
@@ -412,6 +430,8 @@
     <Content Include="Views\AssetSubTypes\CreateSelectType.cshtml" />
     <Content Include="Views\AssetSubTypes\Edit.cshtml" />
     <Content Include="Views\AssetSubTypes\Details.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Index.cshtml" />
+    <Content Include="Views\AssetSubTypeLinks\Edit.cshtml" />
     <Content Include="Views\AssetTypes\Create.cshtml" />
     <Content Include="Views\AssetTypes\Details.cshtml" />
     <Content Include="Views\AssetTypes\Edit.cshtml" />
@@ -429,6 +449,7 @@
     <Content Include="Views\Assets\CustodyList.cshtml" />
     <Content Include="Views\Assets\Index.cshtml" />
     <Content Include="Views\Assets\_AssetRoomGroups.cshtml" />
+    <Content Include="Views\Assets\_AssetUnitFilterHidden.cshtml" />
     <Content Include="Views\Assets\_AssetLabelCodeTypeSelector.cshtml" />
     <Content Include="Views\AssetLabels\BulkPrint.cshtml" />
     <Content Include="Views\AssetLabels\_BulkPrintPanel.cshtml" />
@@ -487,6 +508,7 @@
     <Content Include="Views\PurchaseRequests\_TargetAssetPickerModal.cshtml" />
     <Content Include="Views\PurchaseRequests\Details.cshtml" />
     <Content Include="Views\PurchaseRequests\Index.cshtml" />
+    <Content Include="Views\LabelPrints\Index.cshtml" />
     <Content Include="Views\Reports\Index.cshtml" />
     <Content Include="Views\Reports\_ReportFilters.cshtml" />
     <Content Include="Views\Returns\Create.cshtml" />
@@ -540,6 +562,7 @@
     <Content Include="Areas\Platform\Views\Organizations\Create.cshtml" />
     <Content Include="Areas\Platform\Views\Organizations\Index.cshtml" />
     <Content Include="Areas\Platform\Views\Organizations\OrganizationDetails.cshtml" />
+    <Content Include="Areas\Platform\Views\Organizations\Email.cshtml" />
     <Content Include="Areas\Platform\Views\Licenses\Index.cshtml" />
     <Content Include="Areas\Platform\Views\Licenses\Details.cshtml" />
     <Content Include="Areas\Platform\Views\Users\Index.cshtml" />
@@ -549,19 +572,23 @@
     <Content Include="Areas\Platform\Views\Shared\_PlatformNav.cshtml" />
     <Content Include="Areas\Platform\Views\SecurityLogs\Index.cshtml" />
     <Content Include="Areas\Platform\Views\PlatformSettings\Email.cshtml" />
+    <Content Include="Areas\Platform\Views\PlatformSettings\Analytics.cshtml" />
     <Content Include="Areas\Platform\Views\Usage\Index.cshtml" />
     <Content Include="Views\Account\LicenseSuspended.cshtml" />
     <Content Include="Views\Account\LicenseExpired.cshtml" />
     <Content Include="Views\Account\VerifyEmail.cshtml" />
     <Content Include="Views\Shared\_Layout.cshtml" />
+    <Content Include="Views\Shared\_LiveFilterLayout.cshtml" />
     <Content Include="Views\Shared\_PrintLayout.cshtml" />
     <Content Include="Views\Shared\_PublicLayout.cshtml" />
+    <Content Include="Views\Shared\_Ga4Analytics.cshtml" />
     <Content Include="Views\Shared\_SidebarNav.cshtml" />
     <Content Include="Views\Shared\_ApprovalActions.cshtml" />
     <Content Include="Views\Shared\_ApprovalHistory.cshtml" />
     <Content Include="Views\Shared\_ApprovalProcessMatrix.cshtml" />
     <Content Include="Views\Shared\_PasswordPolicyRequirements.cshtml" />
     <Content Include="Views\Shared\_Pagination.cshtml" />
+    <Content Include="Views\Shared\_DepartmentRoomPicker.cshtml" />
     <Content Include="Views\Shared\_PageHeader.cshtml" />
     <Content Include="Views\Shared\FreshPortalRestriction.cshtml" />
     <Content Include="Views\Shared\_AcquisitionCostApplyModal.cshtml" />

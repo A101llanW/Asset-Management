@@ -28,6 +28,15 @@ namespace AssetManagement.Tests.Organizations
         public static readonly ForeignKeyEdge[] Edges =
         {
             new ForeignKeyEdge("FK_Asset_AssetSubType", "Asset", "AssetSubTypeId", "AssetSubType", "NO_ACTION"),
+            // Migration 114 (linked items). Composite FKs list one edge per column, like sys.foreign_key_columns.
+            new ForeignKeyEdge("FK_AssetSubTypeLinkGroup_Organization", "AssetSubTypeLinkGroup", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkGroup_AssetType", "AssetSubTypeLinkGroup", "AssetTypeId", "AssetType", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_Organization", "AssetSubTypeLinkMember", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_Group", "AssetSubTypeLinkMember", "GroupId", "AssetSubTypeLinkGroup", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_Group", "AssetSubTypeLinkMember", "AssetTypeId", "AssetSubTypeLinkGroup", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_Group", "AssetSubTypeLinkMember", "OrganizationId", "AssetSubTypeLinkGroup", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_AssetSubType", "AssetSubTypeLinkMember", "AssetSubTypeId", "AssetSubType", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssetSubTypeLinkMember_AssetSubType", "AssetSubTypeLinkMember", "AssetTypeId", "AssetSubType", "NO_ACTION"),
             new ForeignKeyEdge("FK_Asset_AssetType", "Asset", "AssetTypeId", "AssetType", "NO_ACTION"),
             new ForeignKeyEdge("FK_Asset_Category", "Asset", "CategoryId", "AssetCategory", "NO_ACTION"),
             new ForeignKeyEdge("FK_Asset_Department", "Asset", "DepartmentId", "Department", "NO_ACTION"),
@@ -137,6 +146,9 @@ namespace AssetManagement.Tests.Organizations
             new ForeignKeyEdge("FK_LabelPrintBatch_ReprintOf", "LabelPrintBatch", "ReprintOfBatchId", "LabelPrintBatch", "NO_ACTION"),
             new ForeignKeyEdge("FK_LabelPrintBatchItem_Batch", "LabelPrintBatchItem", "BatchId", "LabelPrintBatch", "NO_ACTION"),
             new ForeignKeyEdge("FK_LabelPrintBatchItem_Asset", "LabelPrintBatchItem", "AssetId", "Asset", "NO_ACTION"),
+
+            // migration 115: approval reminder sent-log
+            new ForeignKeyEdge("FK_ApprovalReminderSentLog_Organization", "ApprovalReminderSentLog", "OrganizationId", "Organization", "NO_ACTION"),
 
             // Migration 107_DepartmentSectionHeads.sql (section heads per Prep / Senior).
             new ForeignKeyEdge("FK_Department_PrepHeadUser", "Department", "PrepHeadUserId", "Users", "NO_ACTION"),

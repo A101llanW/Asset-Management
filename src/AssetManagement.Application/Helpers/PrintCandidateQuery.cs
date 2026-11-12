@@ -15,6 +15,15 @@ namespace AssetManagement.Application.Helpers
     {
         public const int MaxTake = 100;
         public const int DefaultTake = 50;
+
+        /// <summary>2026-11-12: highest page number accepted for print candidates (keeps OFFSET bounded).</summary>
+        public const int MaxPage = 10000;
+
+        /// <summary>Page number for print candidates: below 1 becomes 1, above <see cref="MaxPage"/> becomes MaxPage.</summary>
+        public static int NormalizePage(int? page)
+        {
+            return Math.Min(Math.Max(page ?? 1, 1), MaxPage);
+        }
         public const string DateFormat = "yyyy-MM-dd";
 
         /// <summary>rel1014a: default sort is date of entry, newest first.</summary>
@@ -177,6 +186,35 @@ namespace AssetManagement.Application.Helpers
             }
 
             return ids.OrderBy(x => x).ToList();
+        }
+
+        /// <summary>
+        /// 2026-11-12 (Allan 12:58 EAT): Room box on Bulk Label Print. A picked room filters to that room only.
+        /// Null when no room was picked (the department filter applies). <paramref name="noMatch"/> is true when the room is
+        /// not one of the caller's rooms (another company, out of scope, not a Room) or is not under the picked department:
+        /// the caller then returns no assets (never widened to the department or the whole company).
+        /// </summary>
+        public static IList<int> ResolveRoomIds(int? departmentId, int? roomId, IEnumerable<DepartmentVm> departments, out bool noMatch)
+        {
+            noMatch = false;
+            var room = NormalizeId(roomId);
+            if (!room.HasValue)
+            {
+                return null;
+            }
+
+            var list = (departments ?? Enumerable.Empty<DepartmentVm>()).Where(x => x != null).ToList();
+            var department = NormalizeId(departmentId);
+            var fits = department.HasValue
+                ? DepartmentRoomPicker.IsRoomUnder(room.Value, department.Value, list)
+                : DepartmentRoomPicker.IsVisibleRoom(room.Value, list);
+            if (!fits)
+            {
+                noMatch = true;
+                return new List<int>();
+            }
+
+            return new List<int> { room.Value };
         }
 
         /// <summary>Positive ids only; anything else means "no filter".</summary>

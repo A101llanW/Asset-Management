@@ -96,6 +96,12 @@
                             @Html.LabelFor(m => m.FromDisplayName, new { @class = "form-label" })
                             @Html.TextBoxFor(m => m.FromDisplayName, new { @class = "form-control", placeholder = "Your company name", maxlength = "200" })
                         </div>
+                        <div class="col-md-6">
+                            @Html.LabelFor(m => m.ApprovalReminderDays, new { @class = "form-label" })
+                            @Html.TextBoxFor(m => m.ApprovalReminderDays, new { @class = "form-control", type = "number", min = "1", max = "365" })
+                            @Html.ValidationMessageFor(m => m.ApprovalReminderDays, "", new { @class = "text-danger small" })
+                            <div class="form-text">Pending requisitions and asset requests only. One reminder after this many days, then again every same interval until the item is done. Default 5.</div>
+                        </div>
                     </div>
                 </div>
                 <div class="card-footer d-flex justify-content-end">
@@ -108,18 +114,25 @@
             <div class="card-header">Send test email</div>
             <div class="card-body">
                 <p class="mb-2">
-                    Sends one message through the <strong>saved</strong> company SMTP settings (even before you turn them on) to
-                    <strong>@(string.IsNullOrWhiteSpace(Model.TestRecipient) ? "your account email" : Model.TestRecipient)</strong>.
-                    Save any changes first.
+                    Sends one message through the <strong>saved</strong> company SMTP settings (even before you turn them on).
+                    Type the address to send it to &mdash; it is never sent to your account email automatically. Save any SMTP changes first.
                 </p>
                 @using (Html.BeginForm("SendTestEmail", "Settings", FormMethod.Post, new { id = "smtp-test-form" }))
                 {
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-outline-primary" id="smtp-send-test" @(Model.CanSendTest ? "" : "disabled")>Send test email</button>
-                    if (!Model.CanSendTest)
-                    {
-                        <span class="ms-2 small text-muted">Save a host, port and From address first.</span>
-                    }
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            @Html.LabelFor(m => m.TestRecipient, "Send test to", new { @class = "form-label" })
+                            @Html.TextBoxFor(m => m.TestRecipient, new { @class = "form-control", type = "email", placeholder = "name@example.com", maxlength = "256", autocomplete = "off" })
+                        </div>
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-outline-primary" id="smtp-send-test" @(Model.CanSendTest ? "" : "disabled")>Send test email</button>
+                            if (!Model.CanSendTest)
+                            {
+                                <span class="ms-2 small text-muted">Save a host, port and From address first.</span>
+                            }
+                        </div>
+                    </div>
                 }
             </div>
         </div>

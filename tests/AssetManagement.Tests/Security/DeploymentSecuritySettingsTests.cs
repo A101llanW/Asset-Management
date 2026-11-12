@@ -146,6 +146,12 @@ namespace AssetManagement.Tests.Security
                 return false;
             }
 
+            public bool TrySendMessage(string to, string subject, string htmlBody, out string errorMessage)
+            {
+                errorMessage = null;
+                return true;
+            }
+
         }
 
         [Test]

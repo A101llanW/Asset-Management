@@ -1,0 +1,14 @@
+@model AssetManagement.Application.ViewModels.AssetFilterVm
+@* Department popup (2026-11-09): keeps SubDepartmentId / FilterRoomId / IncludeSubUnits on the move forms so the redirect returns to the same filter. DepartmentId is posted by each form itself. *@
+@if (Model != null && Model.SubDepartmentId.HasValue)
+{
+    <input type="hidden" name="SubDepartmentId" value="@Model.SubDepartmentId.Value" />
+}
+@if (Model != null && Model.FilterRoomId.HasValue)
+{
+    <input type="hidden" name="FilterRoomId" value="@Model.FilterRoomId.Value" />
+}
+@if (Model != null && Model.IncludeSubUnits.HasValue)
+{
+    <input type="hidden" name="IncludeSubUnits" value="@(Model.IncludeSubUnits.Value ? "true" : "false")" />
+}

@@ -64,6 +64,19 @@ namespace AssetManagement.Web.ViewModels
         /// <summary>Category / type / sub-type options for the Bulk Label Print cascading filters.</summary>
         public AssetManagement.Web.Helpers.ClassificationCatalog ClassificationCatalog { get; set; }
 
+        /// <summary>2026-11-12: AssetLabels/ClassificationSuggest (type-ahead Category / Type / Sub-type, company-scoped).</summary>
+        public string ClassificationSuggestUrl { get; set; }
+
+        /// <summary>2026-11-12: code type used for every Bulk Label Print label now that the picker is gone (Qr).</summary>
+        public string DefaultCodeType { get; set; }
+
+        /// <summary>2026-11-12: label printer settings for Check printer (read-only; the check never sends anything to the printer).</summary>
+        public bool PrinterEnabled { get; set; }
+
+        public string PrinterMode { get; set; }
+
+        public string PrinterDeviceName { get; set; }
+
         /// <summary>rel1022a: print log endpoints (null on pages without bulk printing).</summary>
         public LabelPrintLogUrlsVm PrintLog { get; set; }
 
@@ -77,7 +90,8 @@ namespace AssetManagement.Web.ViewModels
 
         public GlobalSearchResultVm SearchResults { get; set; }
 
-        public IEnumerable<SelectListItem> DepartmentOptions { get; set; }
+        /// <summary>2026-11-12: linked Department + Room type-ahead boxes (this user's company and scope only).</summary>
+        public AssetManagement.Application.Helpers.DepartmentRoomOptionsVm DepartmentRoomOptions { get; set; }
 
         public IEnumerable<SelectListItem> StatusOptions { get; set; }
     }

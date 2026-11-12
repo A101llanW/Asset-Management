@@ -259,6 +259,34 @@ namespace AssetManagement.Infrastructure.Services
             }
         }
 
+        public bool TrySendMessage(string to, string subject, string htmlBody, out string errorMessage)
+        {
+            errorMessage = null;
+            if (string.IsNullOrWhiteSpace(to))
+            {
+                errorMessage = "Enter a recipient email address.";
+                return false;
+            }
+
+            if (!IsConfigured)
+            {
+                errorMessage = GetConfigurationStatus().GetSummary();
+                return false;
+            }
+
+            try
+            {
+                SendCore(to.Trim(), subject ?? string.Empty, htmlBody ?? string.Empty, critical: false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = DescribeSendError(ex);
+                Trace.TraceWarning("Email message failed for {0}: {1}", to, errorMessage);
+                return false;
+            }
+        }
+
         /// <summary>Short user-facing SMTP error: the outer message plus the innermost cause, no stack trace.</summary>
         public static string DescribeSendError(Exception ex)
         {
@@ -404,15 +432,26 @@ namespace AssetManagement.Infrastructure.Services
 
         private static void SendOnce(SmtpSettings settings, string password, string to, string subject, string body)
         {
-            using (var client = new SmtpClient(settings.Host, settings.Port))
+            var pickup = ConfigurationManager.AppSettings["SmtpPickupDirectory"];
+            using (var client = string.IsNullOrWhiteSpace(pickup)
+                ? new SmtpClient(settings.Host, settings.Port)
+                : new SmtpClient())
             {
-                client.EnableSsl = settings.EnableSsl;
-                client.UseDefaultCredentials = false;
                 client.Timeout = 10000;
-
-                if (!string.IsNullOrEmpty(settings.UserName) || !string.IsNullOrEmpty(password))
+                if (!string.IsNullOrWhiteSpace(pickup))
                 {
-                    client.Credentials = new NetworkCredential(settings.UserName, password);
+                    Directory.CreateDirectory(pickup);
+                    client.DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory;
+                    client.PickupDirectoryLocation = pickup;
+                }
+                else
+                {
+                    client.EnableSsl = settings.EnableSsl;
+                    client.UseDefaultCredentials = false;
+                    if (!string.IsNullOrEmpty(settings.UserName) || !string.IsNullOrEmpty(password))
+                    {
+                        client.Credentials = new NetworkCredential(settings.UserName, password);
+                    }
                 }
 
                 using (var message = new MailMessage())

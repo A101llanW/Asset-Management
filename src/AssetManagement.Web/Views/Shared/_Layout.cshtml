@@ -1,4 +1,4 @@
-﻿@using AssetManagement.Web.App_Start
+@using AssetManagement.Web.App_Start
 @using AssetManagement.Web.Helpers
 <!DOCTYPE html>
 <html>
@@ -34,6 +34,7 @@
         .am-brand--org .am-brand-org-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
         .am-brand--org .am-brand-suite-soft { opacity: .65; font-weight: 400; text-transform: none; letter-spacing: .02em; }
     </style>
+    @Html.Partial("_Ga4Analytics")
 </head>
 <body class="@(ViewBag.ShowLoginBackground == true ? "am-login-page am-auth-theme-light" : null)">
     @if (ViewBag.ShowLoginBackground == true)
@@ -298,6 +299,7 @@
     }
     *@
     <script src="@Url.Content("~/Scripts/app/site-interactive.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/site-interactive.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/live-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/live-filter.js")).Ticks"></script>
     @if (Request.IsAuthenticated)
     {
         <script src="@Url.Content("~/Scripts/app/am-animations.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/am-animations.js")).Ticks"></script>

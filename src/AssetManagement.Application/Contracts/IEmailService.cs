@@ -32,6 +32,9 @@ namespace AssetManagement.Application.Contracts
 
         bool SendTestEmail(string to, out string errorMessage);
 
+        /// <summary>Best-effort HTML email (approval reminders). Returns false if SMTP is missing or send fails; never throws.</summary>
+        bool TrySendMessage(string to, string subject, string htmlBody, out string errorMessage);
+
         /// <summary>
         /// Best-effort security alert. Returns false if SMTP is missing or send fails; never throws for soft-fail path.
         /// </summary>

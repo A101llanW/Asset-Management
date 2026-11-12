@@ -1,13 +1,16 @@
+using System.Configuration;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Organizations;
 using AssetManagement.Application.Contracts.Queries;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Services;
+using AssetManagement.Application.Services.Approvals;
 using AssetManagement.Application.Services.Organizations;
 using AssetManagement.Infrastructure.Identity;
 using AssetManagement.Infrastructure.Persistence;
 using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Infrastructure.Repositories;
+using AssetManagement.Infrastructure.Security;
 using AssetManagement.Infrastructure.Services;
 
 namespace AssetManagement.Runner
@@ -28,6 +31,40 @@ namespace AssetManagement.Runner
         public static IAssetImportService CreateAssetImportService(string connectionStringName = "AssetManagementConnection")
         {
             return CreateAssetImportService(connectionStringName, CreateOrganizationScope(connectionStringName));
+        }
+
+        public static IApprovalReminderService CreateApprovalReminderService(string connectionStringName = "AssetManagementConnection")
+        {
+            var organizationScope = CreateOrganizationScope(connectionStringName);
+            var unitOfWork = CreateUnitOfWork(connectionStringName, organizationScope);
+            var connectionFactory = new SqlConnectionFactory(connectionStringName);
+            var currentUser = new BootstrapCurrentUserContext();
+            var outboxWriter = new OutboxWriter(unitOfWork, organizationScope);
+            var auditWriter = new AuditWriter(outboxWriter, unitOfWork, currentUser, organizationScope, connectionFactory);
+            var authorizationService = new AuthorizationService(unitOfWork, organizationScope, connectionFactory);
+            var userAccountQuery = new UserAccountQueryRepository(connectionFactory);
+            var userService = new UserService(
+                unitOfWork,
+                authorizationService,
+                organizationScope,
+                currentUser,
+                auditWriter,
+                userAccountQuery,
+                CreateReferenceDataCache(connectionStringName));
+            var source = new ApprovalReminderSource(connectionFactory, userService, authorizationService, unitOfWork, organizationScope);
+            var sentLog = new ApprovalReminderSentLogStore(connectionFactory);
+            var platformSettings = new PlatformSettingsService(connectionFactory);
+            var emailService = new EmailService(
+                platformSettings,
+                new OrganizationSmtpSettingsResolver(
+                    new OrganizationSmtpSettingsRepository(connectionFactory),
+                    new EncryptionHelperSecretProtector()));
+            return new ApprovalReminderService(
+                source,
+                sentLog,
+                emailService,
+                null,
+                ConfigurationManager.AppSettings["ExternalBaseUrl"]);
         }
 
         public static IOutboxDispatcher CreateOutboxDispatcher(string connectionStringName = "AssetManagementConnection")

@@ -19,7 +19,7 @@ using Newtonsoft.Json;
 namespace AssetManagement.Web.Areas.Platform.Controllers
 {
     [PermissionAuthorize("Platform.Organizations.View")]
-    public class OrganizationsController : Controller
+    public partial class OrganizationsController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IOrganizationScopeService _organizationScope;
