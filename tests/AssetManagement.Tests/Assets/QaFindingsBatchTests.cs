@@ -81,6 +81,24 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
+        public void ScanController_OnlyThePublicParameterlessConstructor_SoAutofacInjectsTheLimiter()
+        {
+            // Autofac RegisterControllers uses the public constructor with the most resolvable parameters. A public
+            // test constructor made it skip the parameterless one, so the rate limiter was null and every scan lookup got 429.
+            var ctors = typeof(AssetManagement.Web.Controllers.AssetScanController).GetConstructors(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            Assert.That(ctors.Length, Is.EqualTo(1));
+            Assert.That(ctors[0].GetParameters().Length, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ScanController_TestConstructorIsInternal_AndDefaultResolvesLimiter()
+        {
+            var src = Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            StringAssert.Contains("internal AssetScanController(IAssetService assetService, IDepartmentService departmentService)", src);
+            StringAssert.Contains("_rateLimiter = DependencyResolver.Current.GetService<IDistributedRateLimiter>();", src);
+        }
+
+        [Test]
         public void Lookup_EnterOpensFullResults_ForSignedInSearchOnly()
         {
             var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan.js");

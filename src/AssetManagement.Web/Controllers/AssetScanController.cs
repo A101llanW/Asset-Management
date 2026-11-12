@@ -38,7 +38,12 @@ namespace AssetManagement.Web.Controllers
         }
 
         /// <summary>Tests: candidate queries only (no search service, rate limiter or authorization).</summary>
-        public AssetScanController(IAssetService assetService, IDepartmentService departmentService)
+        /// <remarks>
+        /// 2026-11-12 (QA 429): this MUST stay internal. Autofac's RegisterControllers picks the public constructor with the most
+        /// resolvable parameters, so while this was public it was used for every request, leaving the rate limiter (and the
+        /// search and authorization services) null: every Lookup / LookupJson / Photo returned 429 and search had no results.
+        /// </remarks>
+        internal AssetScanController(IAssetService assetService, IDepartmentService departmentService)
         {
             _assetService = assetService;
             _departmentService = departmentService;
