@@ -154,6 +154,12 @@
                 return false;
             }
             results.innerHTML = next.innerHTML;
+            // 2026-11-12: cards inside the swapped results use .am-fade-content, which starts at opacity 0 and waits for
+            // am-animations' scroll observer; that observer never sees new nodes, so the results stayed invisible after a
+            // live update. Show them straight away.
+            Array.prototype.forEach.call(results.querySelectorAll(".am-fade-content"), function (el) {
+                el.classList.add("is-visible");
+            });
             if (window.history && typeof window.history.replaceState === "function") {
                 window.history.replaceState({ amLiveFilter: true }, "", url);
             }
