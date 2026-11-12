@@ -65,7 +65,8 @@ namespace AssetManagement.Web.Controllers
                 PrintCandidatesUrl = TenantUrlHelper.TenantRouteUrl(Url, "PrintCandidates", "AssetScan"),
                 LabelPrintConfigUrl = TenantUrlHelper.TenantRouteUrl(Url, "LabelPrintConfig", "Assets", new { id = "__id__" }),
                 LabelZplUrlTemplate = TenantUrlHelper.TenantRouteUrl(Url, "LabelZpl", "Assets", new { id = "__id__" }),
-                DepartmentOptions = AssetScanController.BuildDepartmentOptions(_departmentService),
+                // 2026-11-12 (Allan 12:58 EAT): Department box (no rooms, indented tree) + Room box (rooms of that department).
+                DepartmentRoomOptions = AssetManagement.Application.Helpers.DepartmentRoomPicker.Build(_departmentService == null ? null : _departmentService.GetAll()),
                 StatusOptions = AssetScanController.BuildStatusOptions(),
                 PurchaseOptions = PurchaseFilterOptions.Build(purchases, initialPurchaseId),
                 InitialPurchaseId = initialPurchaseId,

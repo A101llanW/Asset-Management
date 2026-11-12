@@ -66,8 +66,8 @@ namespace AssetManagement.Web.Controllers
             // Department popup (2026-11-09): Department -> Sub-department -> Room, checked against the user's scoped units.
             var visibleUnits = BuildDepartmentService().GetAll().ToList();
             filter = AssetUnitFilter.Apply(filter, visibleUnits);
-            ViewBag.UnitFilterOptions = AssetUnitFilter.BuildOptions(visibleUnits, filter);
-            ViewBag.UnitFilterLabel = AssetUnitFilter.BuildLabel(filter, visibleUnits);
+            // 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the popup (same scoped units).
+            ViewBag.DepartmentRoomOptions = DepartmentRoomPicker.Build(visibleUnits);
 
             var isRoomView = AssetRoomGroupView.IsRoomView(view);
             filter.ListViewMode = isRoomView

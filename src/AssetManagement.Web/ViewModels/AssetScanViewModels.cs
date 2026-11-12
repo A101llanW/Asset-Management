@@ -90,7 +90,8 @@ namespace AssetManagement.Web.ViewModels
 
         public GlobalSearchResultVm SearchResults { get; set; }
 
-        public IEnumerable<SelectListItem> DepartmentOptions { get; set; }
+        /// <summary>2026-11-12: linked Department + Room type-ahead boxes (this user's company and scope only).</summary>
+        public AssetManagement.Application.Helpers.DepartmentRoomOptionsVm DepartmentRoomOptions { get; set; }
 
         public IEnumerable<SelectListItem> StatusOptions { get; set; }
     }

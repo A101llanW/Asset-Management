@@ -60,15 +60,18 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchDepartment">Department</label>
-                    <select class="form-select form-select-sm" id="amScanBatchDepartment" data-am-scan-batch-dept>
-                        @foreach (var option in Model.DepartmentOptions ?? new List<SelectListItem>())
-                        {
-                            <option value="@option.Value">@option.Text</option>
-                        }
-                    </select>
-                </div>
+                @* 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the dropdown that mixed rooms in.
+                   The chosen ids sit in the hidden inputs below; loadCandidates sends them as departmentId / roomId. *@
+                @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+                {
+                    IdPrefix = "amScanBatch",
+                    Options = Model.DepartmentRoomOptions,
+                    ColumnClass = "col-md-2",
+                    Small = true,
+                    ShowLabels = true
+                })
+                <input type="hidden" data-am-scan-batch-dept value="" />
+                <input type="hidden" data-am-scan-batch-room value="" />
                 <div class="col-md-2">
                     <label class="form-label small mb-1" for="amScanBatchStatus">Status</label>
                     <select class="form-select form-select-sm" id="amScanBatchStatus" data-am-scan-batch-status>
@@ -78,7 +81,7 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-5">
+                <div class="col-md-3">
                     <label class="form-label small mb-1" for="amScanBatchSearch">Search</label>
                     <input type="search" class="form-control form-control-sm" id="amScanBatchSearch" data-am-scan-batch-search
                            placeholder="Type an asset tag, name or serial..." autocomplete="off" />
@@ -119,7 +122,7 @@
                 <div class="col-md-3">
                     <div class="form-check mb-1">
                         <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
-                        <label class="form-check-label small" for="amScanBatchIncludeSub">Include sub-departments, classes and rooms under the chosen department</label>
+                        <label class="form-check-label small" for="amScanBatchIncludeSub">With no room picked, include sub-departments, classes and rooms under the chosen department</label>
                     </div>
                 </div>
             </div>

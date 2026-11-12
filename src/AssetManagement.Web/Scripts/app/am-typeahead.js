@@ -11,7 +11,9 @@
     //   params: function () {},     // extra query params (parent ids)
     //   describe: function (item) {} // optional muted context text for an item
     //   onSelect: function (item) {}, onClear: function () {},
-    //   debounceMs (default 200), take (default 20)
+    //   debounceMs (default 200), take (default 20),
+    //   source: function (query, take) {}, // 2026-11-12: local suggestions (array) instead of url (Department / Room boxes)
+    //   indent: function (item) {}          // 2026-11-12: optional indent level (tree lists)
     // }
 
     function debounce(fn, waitMs) {
@@ -51,7 +53,7 @@
     function attach(options) {
         var input = options.input;
         var menu = options.menu;
-        if (!input || !menu || !options.url) {
+        if (!input || !menu || (!options.url && typeof options.source !== "function")) {
             return null;
         }
 
@@ -87,7 +89,8 @@
             }
             menu.innerHTML = items.map(function (item, index) {
                 var context = typeof options.describe === "function" ? options.describe(item) : "";
-                return '<li role="option" class="am-typeahead__item' + (index === active ? " active" : "") + '" data-am-typeahead-index="' + index + '"' +
+                var level = typeof options.indent === "function" ? Math.max(0, Math.min(8, parseInt(options.indent(item), 10) || 0)) : 0;
+                return '<li role="option" class="am-typeahead__item' + (index === active ? " active" : "") + (level ? " am-typeahead__item--l" + level : "") + '" data-am-typeahead-index="' + index + '"' +
                     (index === active ? ' aria-selected="true"' : "") + ">" +
                     '<span class="am-typeahead__name">' + escapeHtml(field(item, "Name")) + "</span>" +
                     (context ? ' <span class="am-typeahead__context small text-muted">' + escapeHtml(context) + "</span>" : "") +
@@ -98,6 +101,13 @@
         }
 
         function fetchSuggestions() {
+            if (typeof options.source === "function") {
+                // Local list: no network, so no stale responses to guard against.
+                items = options.source((input.value || "").trim(), options.take || 20) || [];
+                active = items.length ? 0 : -1;
+                render();
+                return;
+            }
             var params = new URLSearchParams();
             params.set("level", options.level);
             params.set("q", (input.value || "").trim());

@@ -33,11 +33,18 @@
     var isSimpleGroupBy = AssetListGroupBy.IsSimpleDimension(groupBy);
     var groupColumnLabel = AssetListGroupBy.GetColumnLabel(groupBy);
     var listFilter = ViewBag.Filter as AssetFilterVm ?? new AssetFilterVm();
-    // Department popup (Allan, 2026-11-09): Department -> Sub-department -> Room; the old mixed dropdown is replaced.
-    var unitFilterOptions = ViewBag.UnitFilterOptions as System.Collections.Generic.IList<AssetUnitFilterOptionVm>
-        ?? new System.Collections.Generic.List<AssetUnitFilterOptionVm>();
-    var unitFilterLabel = ViewBag.UnitFilterLabel as string ?? AssetUnitFilter.AllLabel;
+    // Department + Room type-ahead boxes (Allan, 2026-11-12 12:58 EAT) replace the Nov 9 popup. The query string keeps the
+    // popup's parameters (DepartmentId, SubDepartmentId, FilterRoomId, IncludeSubUnits), so old links still work.
+    var departmentRoomOptions = ViewBag.DepartmentRoomOptions as DepartmentRoomOptionsVm ?? new DepartmentRoomOptionsVm();
     var unitFilterUnitId = AssetUnitFilter.EffectiveUnitId(listFilter);
+    var pickedDepartmentId = listFilter.SubDepartmentId ?? listFilter.DepartmentId;
+    var pickedRoomId = listFilter.FilterRoomId;
+    if (!pickedRoomId.HasValue && pickedDepartmentId.HasValue && departmentRoomOptions.Rooms.Any(r => r.Id == pickedDepartmentId.Value))
+    {
+        // Legacy ?DepartmentId=<room> link (old mixed dropdown): show it in the Room box.
+        pickedRoomId = pickedDepartmentId;
+        pickedDepartmentId = null;
+    }
     var canAssignAssets = Html.HasPermission("Assets.Assign");
     var showBatchAssignEntry = canAssignAssets
         && listFilter.UnassignedOnly
@@ -73,18 +80,29 @@
                     <!-- server Search matches serial; omit data-am-table-filter so client filter cannot hide those rows -->
                     <input type="search" class="form-control" name="Search" placeholder="Search tag, name, serial, custodian..." value="@Model.Search" autocomplete="off" aria-label="Search assets" />
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    @* Opens the Department -> Sub-department -> Room popup (asset-unit-filter.js). The hidden inputs carry the choice in the URL. *@
-                    <button type="button" class="form-select text-start text-truncate@(unitFilterUnitId.HasValue ? " border-primary" : "")" id="amUnitFilterOpen" data-am-unit-filter-open aria-haspopup="dialog" aria-controls="amUnitFilterModal" title="@unitFilterLabel"><span data-am-unit-filter-label>@unitFilterLabel</span></button>
-                    <input type="hidden" name="DepartmentId" id="amUnitFilterDepartmentId" value="@(listFilter.DepartmentId.HasValue ? listFilter.DepartmentId.Value.ToString() : "")" @(listFilter.DepartmentId.HasValue ? null : "disabled") />
+                @* Department + Room boxes (dept-room-picker.js, asset-dept-room-filter.js): Room lists only the chosen department's
+                   rooms; Room empty = the whole department; a room picked first fills its department. The hidden inputs carry
+                   the choice in the URL and every change reloads the results (data-live-filter-watch). *@
+                @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+                {
+                    IdPrefix = "amAssetFilter",
+                    Options = departmentRoomOptions,
+                    SelectedDepartmentId = pickedDepartmentId,
+                    SelectedRoomId = pickedRoomId,
+                    ColumnClass = "col-12 col-sm-6 col-lg-2",
+                    Small = false,
+                    ShowLabels = false
+                })
+                <div class="d-none">
+                    <input type="hidden" name="DepartmentId" id="amUnitFilterDepartmentId" data-live-filter-watch value="@(listFilter.DepartmentId.HasValue ? listFilter.DepartmentId.Value.ToString() : "")" @(listFilter.DepartmentId.HasValue ? null : "disabled") />
                     <input type="hidden" name="SubDepartmentId" id="amUnitFilterSubDepartmentId" value="@(listFilter.SubDepartmentId.HasValue ? listFilter.SubDepartmentId.Value.ToString() : "")" @(listFilter.SubDepartmentId.HasValue ? null : "disabled") />
                     <input type="hidden" name="FilterRoomId" id="amUnitFilterRoomId" value="@(listFilter.FilterRoomId.HasValue ? listFilter.FilterRoomId.Value.ToString() : "")" @(listFilter.FilterRoomId.HasValue ? null : "disabled") />
                     <input type="hidden" name="IncludeSubUnits" id="amUnitFilterIncludeSubUnits" value="@(listFilter.IncludeSubUnits == false ? "false" : "true")" @(listFilter.IncludeSubUnits.HasValue ? null : "disabled") />
-                    @if (listFilter.UnitFilterRejected)
-                    {
-                        <div class="form-text text-warning small">Part of the department filter is not available to you, so it was dropped.</div>
-                    }
                 </div>
+                @if (listFilter.UnitFilterRejected)
+                {
+                    <div class="col-12 form-text text-warning small">Part of the department filter is not available to you, so it was dropped.</div>
+                }
                 @{ var sectionOptions = ViewBag.Sections as System.Web.Mvc.SelectList; }
                 @if (sectionOptions != null)
                 {
@@ -153,7 +171,6 @@
         </form>
     </div>
 </div>
-@Html.Partial("_AssetUnitFilterModal", unitFilterOptions)
 
 <div id="amAssetLiveResults" data-live-results>
 
@@ -618,7 +635,9 @@ else
 }
 
 @section scripts {
-    <script src="@Url.Content("~/Scripts/app/asset-unit-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-unit-filter.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/am-typeahead.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/am-typeahead.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/dept-room-picker.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/dept-room-picker.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/asset-dept-room-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-dept-room-filter.js")).Ticks"></script>
     @if (canMoveToClass && !isGrouped && !isRoomView)
     {
         <script>

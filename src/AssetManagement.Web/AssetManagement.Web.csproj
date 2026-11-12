@@ -303,6 +303,7 @@
     <Compile Include="ViewModels\AssetTagSettingsVm.cs" />
     <Compile Include="ViewModels\AssetTagRenameVm.cs" />
     <Compile Include="ViewModels\AssetScanViewModels.cs" />
+    <Compile Include="ViewModels\DepartmentRoomPickerVm.cs" />
     <Compile Include="ViewModels\HelpCenterViewModels.cs" />
     <Content Include="Web.config" />
     <Content Include="Web.Debug.config">
@@ -338,7 +339,6 @@
     <Content Include="Scripts\app\list-bulk.js" />
     <Content Include="Scripts\app\assets-by-room.js" />
     <Content Include="Scripts\app\assets-grouped.js" />
-    <Content Include="Scripts\app\asset-unit-filter.js" />
     <Content Include="Scripts\app\approval-approver-picker.js" />
     <Content Include="Scripts\app\approval-process-matrix.js" />
     <Content Include="Scripts\app\approval-stage-person.js" />
@@ -397,6 +397,8 @@
     <Content Include="Scripts\app\asset-scan-batch-print.js" />
     <Content Include="Scripts\app\am-typeahead.js" />
     <Content Include="Scripts\app\classification-cascade.js" />
+    <Content Include="Scripts\app\dept-room-picker.js" />
+    <Content Include="Scripts\app\asset-dept-room-filter.js" />
     <Content Include="Scripts\app\label-printer-check.js" />
     <Content Include="Scripts\app\label-print-log.js" />
     <Content Include="Scripts\app\label-print-batch-log.js" />
@@ -448,7 +450,6 @@
     <Content Include="Views\Assets\Index.cshtml" />
     <Content Include="Views\Assets\_AssetRoomGroups.cshtml" />
     <Content Include="Views\Assets\_AssetUnitFilterHidden.cshtml" />
-    <Content Include="Views\Assets\_AssetUnitFilterModal.cshtml" />
     <Content Include="Views\Assets\_AssetLabelCodeTypeSelector.cshtml" />
     <Content Include="Views\AssetLabels\BulkPrint.cshtml" />
     <Content Include="Views\AssetLabels\_BulkPrintPanel.cshtml" />
@@ -587,6 +588,7 @@
     <Content Include="Views\Shared\_ApprovalProcessMatrix.cshtml" />
     <Content Include="Views\Shared\_PasswordPolicyRequirements.cshtml" />
     <Content Include="Views\Shared\_Pagination.cshtml" />
+    <Content Include="Views\Shared\_DepartmentRoomPicker.cshtml" />
     <Content Include="Views\Shared\_PageHeader.cshtml" />
     <Content Include="Views\Shared\FreshPortalRestriction.cshtml" />
     <Content Include="Views\Shared\_AcquisitionCostApplyModal.cshtml" />

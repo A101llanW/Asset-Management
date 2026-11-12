@@ -22,6 +22,8 @@
     // 2026-11-12: Category > Type > Sub-type type-ahead pickers (AmTypeahead + AmClassificationCascade).
     var classState = null;
     var typeaheads = {};
+    // 2026-11-12 (Allan 12:58 EAT): linked Department + Room type-ahead boxes (AmDeptRoomPicker).
+    var deptRoom = null;
 
     function escapeHtml(text) {
         if (!text) {
@@ -102,6 +104,7 @@
         var add = function (label, value) { if (value) { parts.push(label + ": " + value); } };
         add("Purchase order", selectedText("[data-am-scan-batch-po]"));
         add("Department", selectedText("[data-am-scan-batch-dept]"));
+        add("Room", selectedText("[data-am-scan-batch-room]"));
         add("Status", selectedText("[data-am-scan-batch-status]"));
         add("Category", selectedText("[data-am-scan-batch-category]"));
         add("Type", selectedText("[data-am-scan-batch-type]"));
@@ -120,6 +123,7 @@
             || selectedText("[data-am-scan-batch-type]")
             || selectedText("[data-am-scan-batch-category]")
             || selectedText("[data-am-scan-batch-po]")
+            || selectedText("[data-am-scan-batch-room]")
             || selectedText("[data-am-scan-batch-dept]")
             || "Bulk label print";
     }
@@ -671,6 +675,11 @@
             params.push("departmentId=" + encodeURIComponent(dept.value));
             var includeSub = document.querySelector("[data-am-scan-batch-include-sub]");
             params.push("includeSubDepartments=" + (includeSub && !includeSub.checked ? "false" : "true"));
+        }
+        // Room box: that room only (Room empty = the whole department, as above).
+        var room = document.querySelector("[data-am-scan-batch-room]");
+        if (room && room.value) {
+            params.push("roomId=" + encodeURIComponent(room.value));
         }
 
         // Category > type > sub-type (AND with every other filter, applied server-side).
@@ -1379,6 +1388,40 @@
         });
     }
 
+    // 2026-11-12: Department + Room boxes. The picker keeps them linked (room list limited to the department, room first
+    // fills the department); the ids go to hidden inputs [data-am-scan-batch-dept] / [data-am-scan-batch-room].
+    function syncDeptRoomInputs(panel, state) {
+        [["[data-am-scan-batch-dept]", state ? state.department : null], ["[data-am-scan-batch-room]", state ? state.room : null]].forEach(function (entry) {
+            var hidden = panel.querySelector(entry[0]);
+            if (!hidden) {
+                return;
+            }
+            hidden.value = entry[1] ? entry[1].id : "";
+            if (entry[1]) {
+                hidden.setAttribute("data-am-name", entry[1].path || entry[1].name || "");
+            } else {
+                hidden.removeAttribute("data-am-name");
+            }
+        });
+    }
+
+    function initDeptRoomPicker(panel) {
+        var container = panel.querySelector("[data-am-deptroom]");
+        if (!container || !window.AmDeptRoomPicker) {
+            return;
+        }
+        deptRoom = window.AmDeptRoomPicker.bind({
+            container: container,
+            onChange: function (state) {
+                syncDeptRoomInputs(panel, state);
+                loadCandidates({ page: 1 });
+            }
+        });
+        if (deptRoom) {
+            syncDeptRoomInputs(panel, deptRoom.getState());
+        }
+    }
+
     function handlePanelChange(event) {
         var target = event.target;
         if (!target || !target.matches || !target.closest) {
@@ -1515,6 +1558,7 @@
 
         bindPanelEvents();
         initClassificationPickers(panel);
+        initDeptRoomPicker(panel);
         renderQueue();
         syncActionButtons();
 

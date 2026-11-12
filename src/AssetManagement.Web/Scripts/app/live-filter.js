@@ -265,7 +265,9 @@
             }
             var type = (target.type || "").toLowerCase();
             var tag = (target.tagName || "").toLowerCase();
-            if (tag === "select" || type === "checkbox" || type === "radio" || type === "date" || type === "datetime-local" || type === "number" || type === "month" || type === "week") {
+            // 2026-11-12: hidden inputs set by a picker (Asset register Department + Room boxes) opt in with data-live-filter-watch.
+            var watchedHidden = type === "hidden" && target.hasAttribute && target.hasAttribute("data-live-filter-watch");
+            if (watchedHidden || tag === "select" || type === "checkbox" || type === "radio" || type === "date" || type === "datetime-local" || type === "number" || type === "month" || type === "week") {
                 debouncedFetch.cancel();
                 fetchResults({ resetPage: true });
             }

@@ -109,10 +109,10 @@ namespace AssetManagement.Application.Helpers
                     }
                     else if (department != null)
                     {
-                        // Directly under the department (e.g. Academics -> Examinations), or under one of its sub-departments.
-                        fits = candidate.ParentDepartmentId == department.Id
-                            || (parent != null && parent.ParentDepartmentId == department.Id);
-                        if (fits && parent != null && parent.Id != department.Id)
+                        // Anywhere under the department: directly (Academics -> Examinations), under one of its
+                        // sub-departments, deeper, or a homerooms room shown under its Year (2026-11-12 Department + Room boxes).
+                        fits = DepartmentRoomPicker.IsRoomUnder(candidate.Id, department.Id, byId.Values);
+                        if (fits && parent != null && parent.Id != department.Id && parent.ParentDepartmentId == department.Id)
                         {
                             subDepartment = parent;
                         }
@@ -166,7 +166,7 @@ namespace AssetManagement.Application.Helpers
             filter.IncludeSubUnits = include;
             filter.UnitDepartmentIds = room != null || !include
                 ? new List<int> { unit.Id }
-                : SubtreeIds(unit.Id, byId.Values);
+                : DepartmentRoomPicker.SubtreeWithHomerooms(unit.Id, byId.Values);
             return filter;
         }
 

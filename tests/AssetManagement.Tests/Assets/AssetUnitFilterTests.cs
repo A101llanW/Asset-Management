@@ -505,13 +505,16 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
-        public void IndexView_TheDepartmentDropdownOpensThePopup_AndCarriesTheParametersInTheForm()
+        public void IndexView_DepartmentAndRoomBoxes_CarryThePopupParametersInTheForm()
         {
             var view = RepoFile("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
 
             StringAssert.DoesNotContain("@Html.DropDownList(\"DepartmentId\", departments", view, "the mixed dropdown is gone");
-            StringAssert.Contains("data-am-unit-filter-open", view);
-            StringAssert.Contains("aria-controls=\"amUnitFilterModal\"", view);
+            // 2026-11-12 (Allan 12:58 EAT): the Nov 9 popup is replaced by linked Department + Room type-ahead boxes.
+            StringAssert.DoesNotContain("data-am-unit-filter-open", view);
+            StringAssert.DoesNotContain("_AssetUnitFilterModal", view);
+            StringAssert.DoesNotContain("asset-unit-filter.js", view);
+            StringAssert.Contains("@Html.Partial(\"_DepartmentRoomPicker\"", view);
             foreach (var name in new[] { "DepartmentId", "SubDepartmentId", "FilterRoomId", "IncludeSubUnits" })
             {
                 StringAssert.Contains("<input type=\"hidden\" name=\"" + name + "\" id=\"amUnitFilter", view);
@@ -521,39 +524,26 @@ namespace AssetManagement.Tests.Assets
             var formEnd = view.IndexOf("</form>", formStart, StringComparison.Ordinal);
             var hiddenAt = view.IndexOf("name=\"FilterRoomId\" id=\"amUnitFilterRoomId\"", StringComparison.Ordinal);
             Assert.IsTrue(hiddenAt > formStart && hiddenAt < formEnd, "hidden inputs sit inside the live-filter form");
+            var boxesAt = view.IndexOf("_DepartmentRoomPicker", StringComparison.Ordinal);
+            Assert.IsTrue(boxesAt > formStart && boxesAt < formEnd, "the boxes sit in the filter toolbar");
 
-            StringAssert.Contains("@Html.Partial(\"_AssetUnitFilterModal\", unitFilterOptions)", view);
-            Assert.IsTrue(view.IndexOf("_AssetUnitFilterModal", StringComparison.Ordinal) > formEnd, "the popup is outside the filter form");
-            StringAssert.Contains("~/Scripts/app/asset-unit-filter.js", view);
+            StringAssert.Contains("~/Scripts/app/asset-dept-room-filter.js", view);
             Assert.AreEqual(4, CountOf(view, "@Html.Partial(\"_AssetUnitFilterHidden\", listFilter)"), "every move form returns to the same filter");
             StringAssert.Contains("filterRoomId: @(listFilter.FilterRoomId.HasValue", view);
             StringAssert.Contains("DepartmentId = unitFilterUnitId", view);
         }
 
         [Test]
-        public void ModalPartial_HasTheThreeLevels_ClearAndApply_AndHtmlSafeJson()
-        {
-            var modal = RepoFile("src", "AssetManagement.Web", "Views", "Assets", "_AssetUnitFilterModal.cshtml");
-            foreach (var id in new[] { "amUnitFilterLevel1", "amUnitFilterLevel2", "amUnitFilterLevel3", "amUnitFilterInclude", "amUnitFilterData" })
-            {
-                StringAssert.Contains("id=\"" + id + "\"", modal);
-            }
-
-            StringAssert.Contains("data-am-unit-filter-clear", modal);
-            StringAssert.Contains("data-am-unit-filter-apply", modal);
-            StringAssert.Contains("StringEscapeHandling.EscapeHtml", modal);
-            StringAssert.DoesNotContain(" name=\"", modal, "popup controls must not post with the filter form");
-        }
-
-        [Test]
         public void Scripts_UseTheServerParameterNames()
         {
-            var js = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "asset-unit-filter.js");
+            var js = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
             StringAssert.Contains("amUnitFilterDepartmentId", js);
             StringAssert.Contains("amUnitFilterSubDepartmentId", js);
             StringAssert.Contains("amUnitFilterRoomId", js);
             StringAssert.Contains("amUnitFilterIncludeSubUnits", js);
-            StringAssert.Contains("params.set(\"page\", \"1\")", js);
+
+            var live = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
+            StringAssert.Contains("params.set(\"page\", \"1\")", live, "a filter change reloads page 1");
 
             var grouped = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "assets-grouped.js");
             StringAssert.Contains("\"SubDepartmentId=\"", grouped);
@@ -581,9 +571,9 @@ namespace AssetManagement.Tests.Assets
         public void WebProject_PublishesTheNewViewsAndScript()
         {
             var csproj = RepoFile("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
-            StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-unit-filter.js\" />", csproj);
             StringAssert.Contains("<Content Include=\"Views\\Assets\\_AssetUnitFilterHidden.cshtml\" />", csproj);
-            StringAssert.Contains("<Content Include=\"Views\\Assets\\_AssetUnitFilterModal.cshtml\" />", csproj);
+            StringAssert.Contains("<Content Include=\"Views\\Shared\\_DepartmentRoomPicker.cshtml\" />", csproj);
+            StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-dept-room-filter.js\" />", csproj);
         }
 
         private static int CountOf(string text, string value)

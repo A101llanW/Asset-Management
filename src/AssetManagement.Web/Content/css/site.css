@@ -4257,6 +4257,26 @@ form.am-live-filter-busy [data-live-filter-apply] {
     margin-left: 0.25rem;
 }
 
+/* 2026-11-12: Department box indents sub-departments like the Departments screen. */
+[data-am-deptroom-dept-menu],
+[data-am-deptroom-room-menu] { min-width: 18rem; right: auto; }
+.am-typeahead__item--l1 { padding-left: 1.75rem; }
+.am-typeahead__item--l2 { padding-left: 2.75rem; }
+.am-typeahead__item--l3 { padding-left: 3.75rem; }
+.am-typeahead__item--l4 { padding-left: 4.75rem; }
+.am-typeahead__item--l5,
+.am-typeahead__item--l6,
+.am-typeahead__item--l7,
+.am-typeahead__item--l8 { padding-left: 5.75rem; }
+.am-typeahead__item--l1 .am-typeahead__name::before,
+.am-typeahead__item--l2 .am-typeahead__name::before,
+.am-typeahead__item--l3 .am-typeahead__name::before,
+.am-typeahead__item--l4 .am-typeahead__name::before,
+.am-typeahead__item--l5 .am-typeahead__name::before,
+.am-typeahead__item--l6 .am-typeahead__name::before,
+.am-typeahead__item--l7 .am-typeahead__name::before,
+.am-typeahead__item--l8 .am-typeahead__name::before { content: "\2514\00a0"; color: #adb5bd; }
+
 .am-scan-batch-candidates.am-live-filter-loading {
     opacity: 0.6;
     transition: opacity 0.15s ease-in-out;

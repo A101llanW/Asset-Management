@@ -86,7 +86,8 @@ namespace AssetManagement.Web.Controllers
         /// direction asc|desc, createdFrom/createdTo/assignedFrom/assignedTo as yyyy-MM-dd (EAT days), take 1..100.
         /// Invalid input returns HTTP 400 with { Error }.
         /// Bulk Label Print also sends categoryId, assetTypeId, assetSubTypeId (cascading pickers) and
-        /// includeSubDepartments (default true: the chosen department/class/room plus every node below it).
+        /// includeSubDepartments (default true: the chosen department/class/room plus every node below it) and
+        /// roomId (Room box: that room only; a room that is not the user's or not under departmentId returns nothing).
         /// All filters combine with AND; the asset query stays tenant-scoped, so another tenant's ids match nothing.
         /// </summary>
         [HttpGet]
@@ -109,7 +110,8 @@ namespace AssetManagement.Web.Controllers
             int? assetTypeId = null,
             int? assetSubTypeId = null,
             bool includeSubDepartments = true,
-            int page = 1)
+            int page = 1,
+            int? roomId = null)
         {
             var query = PrintCandidateQuery.Parse(sort, direction, createdFrom, createdTo, assignedFrom, assignedTo, take);
             if (!query.IsValid)
@@ -119,10 +121,19 @@ namespace AssetManagement.Web.Controllers
                 return Json(new { Error = query.Error }, JsonRequestBehavior.AllowGet);
             }
 
-            var departmentIds = PrintCandidateQuery.ResolveDepartmentIds(
-                PrintCandidateQuery.NormalizeId(departmentId),
-                includeSubDepartments,
-                departmentId.HasValue && includeSubDepartments && _departmentService != null ? _departmentService.GetAll() : null);
+            // 2026-11-12 (Allan 12:58 EAT): linked Department + Room boxes. A picked room filters to that room only (it must be
+            // one of this user's rooms and sit under the picked department); Room empty = the department as before.
+            var pickedRoomId = PrintCandidateQuery.NormalizeId(roomId);
+            var scopedDepartments = (pickedRoomId.HasValue || (departmentId.HasValue && includeSubDepartments)) && _departmentService != null
+                ? _departmentService.GetAll().ToList()
+                : null;
+            var roomNoMatch = false;
+            var departmentIds = pickedRoomId.HasValue
+                ? PrintCandidateQuery.ResolveRoomIds(departmentId, pickedRoomId, scopedDepartments, out roomNoMatch)
+                : PrintCandidateQuery.ResolveDepartmentIds(
+                    PrintCandidateQuery.NormalizeId(departmentId),
+                    includeSubDepartments,
+                    departmentId.HasValue && includeSubDepartments ? scopedDepartments : null);
             var filter = new AssetFilterVm
             {
                 // One node: exact match (as before); a subtree: IN (...) over the node and its descendants.
@@ -146,7 +157,9 @@ namespace AssetManagement.Web.Controllers
 
             // 2026-11-12: paged (page 1..n of take rows). Bulk Label Print reloads page 1 on every filter or search change.
             var pageNumber = PrintCandidateQuery.NormalizePage(page);
-            var result = _assetService.GetAssetListPage(filter, query.Sort, query.Direction, pageNumber, query.Take);
+            var result = roomNoMatch
+                ? new AssetListPageVm()
+                : _assetService.GetAssetListPage(filter, query.Sort, query.Direction, pageNumber, query.Take);
             var items = result.Items ?? new System.Collections.Generic.List<AssetListVm>();
             return Json(new
             {
