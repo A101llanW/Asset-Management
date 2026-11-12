@@ -115,6 +115,19 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
+        public void SearchSql_OrdersTagMatchesFirst_ThenNameMatchesByName()
+        {
+            foreach (var sql in new[] { SearchQueryService.SearchSql, SearchQueryService.LinkedSearchSql })
+            {
+                var order = sql.Substring(sql.IndexOf("ORDER BY", StringComparison.Ordinal));
+                StringAssert.Contains("CASE WHEN a.[AssetTag] LIKE @Prefix OR REPLACE(a.[AssetTag], N'-', N'') LIKE @SearchTagCompact OR EXISTS", order, "tag matches first (built, not empty)");
+                StringAssert.Contains("THEN 0 WHEN a.[AssetName] LIKE @NameSearch THEN 1 ELSE 2 END", order);
+                StringAssert.Contains("THEN a.[AssetTag] END ASC,\n    a.[AssetName] ASC,\n    a.[AssetTag] ASC,\n    a.[Id] ASC", order.Replace("\r\n", "\n"));
+                StringAssert.DoesNotContain("CASE WHEN  THEN", sql);
+            }
+        }
+
+        [Test]
         public void ExactTagScan_StaysInPlace_SearchOnlyWhenNoExactMatch()
         {
             var controller = Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");

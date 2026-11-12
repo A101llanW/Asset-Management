@@ -109,7 +109,22 @@ WHERE a.[OrganizationId] = @OrganizationId
     OR u.[Email] LIKE @Prefix" + (includeLinked ? @"
     OR lk.[LinkedName] IS NOT NULL" : string.Empty) + @"
   )
-ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
+ORDER BY
+    CASE WHEN " + TagMatchSql + @" THEN 0 WHEN a.[AssetName] LIKE @NameSearch THEN 1 ELSE 2 END,
+    CASE WHEN " + TagMatchSql + @" THEN a.[AssetTag] END ASC,
+    a.[AssetName] ASC,
+    a.[AssetTag] ASC,
+    a.[Id] ASC";
+        }
+
+        /// <summary>
+        /// Order (2026-11-12 17:01 EAT): tag matches first in tag order (scanner / tag searches unchanged), then name
+        /// matches grouped by name (so "chair" lists each kind of chair together), then the rest; tag breaks ties.
+        /// A property, not a field: SearchSql is built in a static initializer that runs before later fields.
+        /// </summary>
+        private static string TagMatchSql
+        {
+            get { return "a.[AssetTag] LIKE @Prefix OR " + AssetTagSearch.SqlPredicate("a.[AssetTag]") + " OR EXISTS (SELECT 1 FROM [AssetTagAlias] al WHERE al.[AssetId] = a.[Id] AND al.[OrganizationId] = a.[OrganizationId] AND al.[IsActive] = 1 AND (al.[AliasTag] LIKE @Prefix OR " + AssetTagSearch.SqlPredicate("al.[AliasTag]") + "))"; }
         }
 
         private readonly ISqlConnectionFactory _connectionFactory;
