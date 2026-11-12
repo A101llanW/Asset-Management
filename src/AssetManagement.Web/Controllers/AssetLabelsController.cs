@@ -72,9 +72,17 @@ namespace AssetManagement.Web.Controllers
                 InitialPurchaseLabel = initialPurchase == null ? null : PurchaseFilterOptions.Label(initialPurchase),
                 // Saved Label designer templates (read-only list; Assets.View is enough to print with one).
                 LabelTemplateOptions = LabelPrintSupport.BuildTemplateOptions(DependencyResolver.Current.GetService<IUnitOfWork>()),
-                // Category > type > sub-type cascade for the candidate filters (this org, active only).
-                ClassificationCatalog = LabelPrintSupport.BuildClassificationCatalog(DependencyResolver.Current.GetService<IUnitOfWork>())
+                // 2026-11-12: Category > type > sub-type are type-ahead pickers fed by ClassificationSuggest (this org, active only).
+                ClassificationSuggestUrl = TenantUrlHelper.TenantRouteUrl(Url, "ClassificationSuggest", "AssetLabels"),
+                // 2026-11-12: the Code type picker is gone; every label uses the existing default (QR).
+                DefaultCodeType = LabelPrintSupport.BulkPrintDefaultCodeType
             };
+
+            // Check printer reads these (enabled / mode / device name) and asks Zebra Browser Print for its device list only.
+            var printerSettings = LabelPrintSupport.ReadPrinterSettings(DependencyResolver.Current.GetService<IUnitOfWork>());
+            model.PrinterEnabled = printerSettings.Enabled;
+            model.PrinterMode = printerSettings.Mode;
+            model.PrinterDeviceName = printerSettings.DeviceName;
 
             // rel1022a: print log endpoints (record each printed label, batches, the collapsed batch log).
             model.PrintLog = BuildPrintLogUrls();
@@ -97,6 +105,44 @@ namespace AssetManagement.Web.Controllers
         }
 
         /// <summary>
+        /// 2026-11-12: type-ahead suggestions for the Bulk Label Print Category / Type / Sub-type pickers.
+        /// level = category | type | subtype; q = text typed (contains, case-insensitive); categoryId limits types and sub-types;
+        /// assetTypeId limits sub-types; take 1..50 (default 20). Each item carries its parent ids and names so picking a type
+        /// or sub-type can fill in the parents. Company-scoped: only the current tenant's active rows, nothing when the
+        /// tenant is unknown. Same access as the page (Assets.View).
+        /// </summary>
+        [HttpGet]
+        [Authorize]
+        [TenantAuthorize]
+        [PermissionAuthorize("Assets.View")]
+        public JsonResult ClassificationSuggest(string level, string q = null, int? categoryId = null, int? assetTypeId = null, int? take = null)
+        {
+            var normalizedLevel = ClassificationSuggestions.NormalizeLevel(level);
+            if (normalizedLevel == null)
+            {
+                Response.StatusCode = 400;
+                Response.TrySkipIisCustomErrors = true;
+                return Json(new { Error = "level must be category, type or subtype." }, JsonRequestBehavior.AllowGet);
+            }
+
+            var unitOfWork = DependencyResolver.Current.GetService<IUnitOfWork>();
+            var orgId = LabelPrintSupport.GetCurrentOrganizationId();
+            var items = unitOfWork == null
+                ? new List<ClassificationSuggestion>()
+                : ClassificationSuggestions.Build(
+                    orgId,
+                    unitOfWork.Repository<AssetManagement.Domain.Entities.AssetCategory>().GetAll(),
+                    unitOfWork.Repository<AssetManagement.Domain.Entities.AssetType>().GetAll(),
+                    unitOfWork.Repository<AssetManagement.Domain.Entities.AssetSubType>().GetAll(),
+                    normalizedLevel,
+                    q,
+                    categoryId,
+                    assetTypeId,
+                    take);
+            return Json(new { Level = normalizedLevel, Items = items }, JsonRequestBehavior.AllowGet);
+        }
+
+        /// <summary>
         /// The browser has printed one or more labels (Zebra Browser Print) or opened the print dialog for one.
         /// Writes one audit row per asset (Assets.LabelPrint or Assets.LabelReprint). Nothing is sent to a printer here.
         /// </summary>
@@ -116,7 +162,7 @@ namespace AssetManagement.Web.Controllers
                     Source = source,
                     Mode = mode,
                     TemplateId = templateId,
-                    CodeType = codeType,
+                    CodeType = LabelPrintSupport.NormalizeCodeType(codeType),
                     Reprint = reprint
                 }, User.GetUserId());
                 return new
@@ -146,7 +192,7 @@ namespace AssetManagement.Web.Controllers
                     FilterDescription = filterDescription,
                     ReprintOfBatchId = reprintOfBatchId,
                     TemplateId = templateId,
-                    CodeType = codeType
+                    CodeType = LabelPrintSupport.NormalizeCodeType(codeType)
                 }, User.GetUserId());
                 return new { success = true, batch = ToJson(batch, true) };
             });

@@ -410,6 +410,8 @@
         printToZebra: printToZebra,
         printZplDirectly: printZplDirectly,
         fetchPrinterConfig: fetchJson,
+        // 2026-11-12: Check printer loads the Browser Print SDK through this (loading it contacts nothing).
+        loadBrowserPrint: function () { return loadScript(resolveBrowserPrintSdkUrl()); },
         buildZplUrl: buildZplUrl,
         withTemplateId: withTemplateId
     };

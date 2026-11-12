@@ -235,9 +235,12 @@
             });
         }
 
+        // 2026-11-12: a form can ask for a shorter delay (Asset register: data-live-filter-debounce="300").
+        var debounceAttr = parseInt(form.getAttribute("data-live-filter-debounce"), 10);
+        var debounceMs = debounceAttr > 0 && debounceAttr <= 2000 ? debounceAttr : DEBOUNCE_MS;
         var debouncedFetch = debounce(function () {
             fetchResults({ resetPage: true });
-        }, DEBOUNCE_MS);
+        }, debounceMs);
 
         form.addEventListener("input", function (event) {
             var target = event.target;

@@ -279,6 +279,7 @@
     <Compile Include="Helpers\AssetQrUrlHelper.cs" />
     <Compile Include="Helpers\AssetLabelPrintHelper.cs" />
     <Compile Include="Helpers\LabelPrintSupport.cs" />
+    <Compile Include="Helpers\ClassificationSuggestions.cs" />
     <Compile Include="Validation\LoginIdentityAttribute.cs" />
     <Compile Include="Models\AccountViewModels.cs" />
     <Compile Include="Models\LoginPortalCandidate.cs" />
@@ -394,6 +395,9 @@
     <Content Include="Scripts\app\asset-price-apply.js" />
     <Content Include="Scripts\app\asset-label-zebra-loader.js" />
     <Content Include="Scripts\app\asset-scan-batch-print.js" />
+    <Content Include="Scripts\app\am-typeahead.js" />
+    <Content Include="Scripts\app\classification-cascade.js" />
+    <Content Include="Scripts\app\label-printer-check.js" />
     <Content Include="Scripts\app\label-print-log.js" />
     <Content Include="Scripts\app\label-print-batch-log.js" />
     <Content Include="Scripts\app\asset-group-selection.js" />

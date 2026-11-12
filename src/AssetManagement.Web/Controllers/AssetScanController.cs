@@ -37,6 +37,13 @@ namespace AssetManagement.Web.Controllers
             _departmentService = DependencyResolver.Current.GetService<IDepartmentService>();
         }
 
+        /// <summary>Tests: candidate queries only (no search service, rate limiter or authorization).</summary>
+        public AssetScanController(IAssetService assetService, IDepartmentService departmentService)
+        {
+            _assetService = assetService;
+            _departmentService = departmentService;
+        }
+
         public ActionResult Lookup(string code, string q)
         {
             var term = ResolveLookupTerm(code, q);
@@ -101,7 +108,8 @@ namespace AssetManagement.Web.Controllers
             int? categoryId = null,
             int? assetTypeId = null,
             int? assetSubTypeId = null,
-            bool includeSubDepartments = true)
+            bool includeSubDepartments = true,
+            int page = 1)
         {
             var query = PrintCandidateQuery.Parse(sort, direction, createdFrom, createdTo, assignedFrom, assignedTo, take);
             if (!query.IsValid)
@@ -136,14 +144,19 @@ namespace AssetManagement.Web.Controllers
                 PurchaseRecordId = purchaseId.HasValue && purchaseId.Value > 0 ? purchaseId : null
             };
 
-            var page = _assetService.GetAssetListPage(filter, query.Sort, query.Direction, 1, query.Take);
+            // 2026-11-12: paged (page 1..n of take rows). Bulk Label Print reloads page 1 on every filter or search change.
+            var pageNumber = PrintCandidateQuery.NormalizePage(page);
+            var result = _assetService.GetAssetListPage(filter, query.Sort, query.Direction, pageNumber, query.Take);
+            var items = result.Items ?? new System.Collections.Generic.List<AssetListVm>();
             return Json(new
             {
-                TotalCount = page.TotalCount,
+                TotalCount = result.TotalCount,
                 Sort = query.Sort,
                 Direction = query.Direction,
                 Take = query.Take,
-                Assets = page.Items.Select(asset => new
+                Page = pageNumber,
+                HasMore = (long)pageNumber * query.Take < result.TotalCount,
+                Assets = items.Select(asset => new
                 {
                     asset.Id,
                     asset.AssetTag,

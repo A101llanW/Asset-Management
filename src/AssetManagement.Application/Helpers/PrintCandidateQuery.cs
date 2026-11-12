@@ -15,6 +15,15 @@ namespace AssetManagement.Application.Helpers
     {
         public const int MaxTake = 100;
         public const int DefaultTake = 50;
+
+        /// <summary>2026-11-12: highest page number accepted for print candidates (keeps OFFSET bounded).</summary>
+        public const int MaxPage = 10000;
+
+        /// <summary>Page number for print candidates: below 1 becomes 1, above <see cref="MaxPage"/> becomes MaxPage.</summary>
+        public static int NormalizePage(int? page)
+        {
+            return Math.Min(Math.Max(page ?? 1, 1), MaxPage);
+        }
         public const string DateFormat = "yyyy-MM-dd";
 
         /// <summary>rel1014a: default sort is date of entry, newest first.</summary>
