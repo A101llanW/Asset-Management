@@ -68,6 +68,9 @@ namespace AssetManagement.Web.Controllers
             filter = AssetUnitFilter.Apply(filter, visibleUnits);
             // 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the popup (same scoped units).
             ViewBag.DepartmentRoomOptions = DepartmentRoomPicker.Build(visibleUnits);
+            // 2026-11-12 15:28 EAT (Allan): "What" boxes (Category / Type / Sub-type type-ahead, same suggestions as Bulk Label Print).
+            ViewBag.ClassificationSuggestUrl = TenantUrlHelper.TenantRouteUrl(Url, "ClassificationSuggest", "AssetLabels");
+            ViewBag.ClassificationSelection = BuildRegisterClassificationSelection(filter);
 
             var isRoomView = AssetRoomGroupView.IsRoomView(view);
             filter.ListViewMode = isRoomView
@@ -133,6 +136,29 @@ namespace AssetManagement.Web.Controllers
             var pageModel = _assetService.GetAssetListPage(filter, sort, direction, page, pageSize);
             EnrichAssetListCustodianNames(pageModel.Items);
             return View(ToAssetListPage(pageModel));
+        }
+
+        private static ClassificationSelection BuildRegisterClassificationSelection(AssetFilterVm filter)
+        {
+            if (filter == null || (!filter.CategoryId.HasValue && !filter.AssetTypeId.HasValue && !filter.AssetSubTypeId.HasValue))
+            {
+                return new ClassificationSelection();
+            }
+
+            var unitOfWork = DependencyResolver.Current.GetService<IUnitOfWork>();
+            if (unitOfWork == null)
+            {
+                return new ClassificationSelection();
+            }
+
+            return ClassificationSuggestions.ResolveSelection(
+                LabelPrintSupport.GetCurrentOrganizationId(),
+                unitOfWork.Repository<AssetManagement.Domain.Entities.AssetCategory>().GetAll(),
+                unitOfWork.Repository<AssetManagement.Domain.Entities.AssetType>().GetAll(),
+                unitOfWork.Repository<AssetManagement.Domain.Entities.AssetSubType>().GetAll(),
+                filter.CategoryId,
+                filter.AssetTypeId,
+                filter.AssetSubTypeId);
         }
 
         [PermissionAuthorize("Assets.View")]

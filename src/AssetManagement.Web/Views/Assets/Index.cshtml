@@ -73,97 +73,166 @@
     <div class="card-body p-3">
         @* d-block: stack the filter row above the checkbox row. As a flex .am-list-toolbar the two rows sat side by side, so the
            filter row only had half the card and its selects were squeezed at 1366px. *@
-        <form class="am-list-toolbar d-block mb-0" method="get" id="amAssetListFilterForm" data-live-filter-form data-live-filter-debounce="300" data-live-results="#amAssetLiveResults">
-            <div class="row g-2 align-items-center">
-                @* Selects size to their longest option (col-lg-auto) so "Group by room" / "All statuses" are never clipped; search fills the rest. *@
-                <div class="col-12 col-lg" style="min-width: 12rem;">
-                    <!-- server Search matches serial; omit data-am-table-filter so client filter cannot hide those rows -->
-                    <input type="search" class="form-control" name="Search" placeholder="Search tag, name, serial, custodian..." value="@Model.Search" autocomplete="off" aria-label="Search assets" />
-                </div>
-                @* Department + Room boxes (dept-room-picker.js, asset-dept-room-filter.js): Room lists only the chosen department's
-                   rooms; Room empty = the whole department; a room picked first fills its department. The hidden inputs carry
-                   the choice in the URL and every change reloads the results (data-live-filter-watch). *@
-                @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
-                {
-                    IdPrefix = "amAssetFilter",
-                    Options = departmentRoomOptions,
-                    SelectedDepartmentId = pickedDepartmentId,
-                    SelectedRoomId = pickedRoomId,
-                    ColumnClass = "col-12 col-sm-6 col-lg-2",
-                    Small = false,
-                    ShowLabels = false
-                })
-                <div class="d-none">
-                    <input type="hidden" name="DepartmentId" id="amUnitFilterDepartmentId" data-live-filter-watch value="@(listFilter.DepartmentId.HasValue ? listFilter.DepartmentId.Value.ToString() : "")" @(listFilter.DepartmentId.HasValue ? null : "disabled") />
-                    <input type="hidden" name="SubDepartmentId" id="amUnitFilterSubDepartmentId" value="@(listFilter.SubDepartmentId.HasValue ? listFilter.SubDepartmentId.Value.ToString() : "")" @(listFilter.SubDepartmentId.HasValue ? null : "disabled") />
-                    <input type="hidden" name="FilterRoomId" id="amUnitFilterRoomId" value="@(listFilter.FilterRoomId.HasValue ? listFilter.FilterRoomId.Value.ToString() : "")" @(listFilter.FilterRoomId.HasValue ? null : "disabled") />
-                    <input type="hidden" name="IncludeSubUnits" id="amUnitFilterIncludeSubUnits" value="@(listFilter.IncludeSubUnits == false ? "false" : "true")" @(listFilter.IncludeSubUnits.HasValue ? null : "disabled") />
-                </div>
-                @if (listFilter.UnitFilterRejected)
-                {
-                    <div class="col-12 form-text text-warning small">Part of the department filter is not available to you, so it was dropped.</div>
-                }
-                @{ var sectionOptions = ViewBag.Sections as System.Web.Mvc.SelectList; }
-                @if (sectionOptions != null)
-                {
-                    <div class="col-6 col-sm-3 col-lg-auto">
-                        @Html.DropDownList("Section", sectionOptions, "All sections", new { @class = "form-select", aria_label = "Section", id = "amAssetFilterSection" })
+        @* 2026-11-12 15:28 EAT (Allan): same filter layout as Bulk Label Print: Search (full width) / Where (Department | Room +
+           include checkbox) / What (Category | Type | Sub-type) / More filters (collapsed, count badge, opens when the URL sets
+           one) / view options and actions. No Apply button: live-filter.js reloads on every change and 300 ms after typing. *@
+        @{
+            var classSelection = ViewBag.ClassificationSelection as AssetManagement.Web.Helpers.ClassificationSelection ?? new AssetManagement.Web.Helpers.ClassificationSelection();
+            var classSuggestUrl = ViewBag.ClassificationSuggestUrl as string;
+            var sectionOptions = ViewBag.Sections as System.Web.Mvc.SelectList;
+            var purchaseOptions = ViewBag.PurchaseOptions as System.Collections.Generic.IList<SelectListItem>;
+            var includeSubUnits = listFilter.IncludeSubUnits != false;
+        }
+        <form class="am-list-toolbar am-filter-layout mb-0" method="get" id="amAssetListFilterForm" data-live-filter-form data-live-filter-debounce="300" data-live-results="#amAssetLiveResults" data-am-filter-layout="register">
+            <div class="am-filter-search">
+                <!-- server Search matches serial; omit data-am-table-filter so client filter cannot hide those rows -->
+                <input type="search" class="form-control" name="Search" placeholder="Search tag (with or without hyphens), name, serial, custodian..." value="@Model.Search" autocomplete="off" aria-label="Search assets" />
+            </div>
+
+            <div class="am-filter-group" data-am-filter-group="where">
+                <div class="am-filter-group__title">Where</div>
+                <div class="am-filter-group__body">
+                    <div class="am-filter-grid">
+                        @* Department + Room boxes (dept-room-picker.js, asset-dept-room-filter.js): Room lists only the chosen department's
+                           rooms and classes; Room empty = the whole department; a room picked first fills its department. The hidden
+                           inputs carry the choice in the URL and every change reloads the results (data-live-filter-watch). *@
+                        @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+                        {
+                            IdPrefix = "amAssetFilter",
+                            Options = departmentRoomOptions,
+                            SelectedDepartmentId = pickedDepartmentId,
+                            SelectedRoomId = pickedRoomId,
+                            ColumnClass = "am-filter-field",
+                            Small = true,
+                            ShowLabels = true
+                        })
                     </div>
-                }
-                <div class="col-6 col-sm-3 col-lg-auto">
-                    @Html.DropDownList("Status", statuses, "All statuses", new { @class = "form-select", aria_label = "Status" })
-                </div>
-                @{ var purchaseOptions = ViewBag.PurchaseOptions as System.Collections.Generic.IList<SelectListItem>; }
-                @if (purchaseOptions != null && purchaseOptions.Count > 1)
-                {
-                    <div class="col-6 col-sm-3 col-lg-auto">
-                        <select class="form-select" name="PurchaseRecordId" id="amAssetFilterPurchase" aria-label="Purchase order">
-                            @foreach (var option in purchaseOptions)
-                            {
-                                <option value="@option.Value" @(option.Selected ? "selected" : null)>@option.Text</option>
-                            }
-                        </select>
+                    <div class="d-none">
+                        <input type="hidden" name="DepartmentId" id="amUnitFilterDepartmentId" data-live-filter-watch value="@(listFilter.DepartmentId.HasValue ? listFilter.DepartmentId.Value.ToString() : "")" @(listFilter.DepartmentId.HasValue ? null : "disabled") />
+                        <input type="hidden" name="SubDepartmentId" id="amUnitFilterSubDepartmentId" value="@(listFilter.SubDepartmentId.HasValue ? listFilter.SubDepartmentId.Value.ToString() : "")" @(listFilter.SubDepartmentId.HasValue ? null : "disabled") />
+                        <input type="hidden" name="FilterRoomId" id="amUnitFilterRoomId" value="@(listFilter.FilterRoomId.HasValue ? listFilter.FilterRoomId.Value.ToString() : "")" @(listFilter.FilterRoomId.HasValue ? null : "disabled") />
+                        <input type="hidden" name="IncludeSubUnits" id="amUnitFilterIncludeSubUnits" value="@(listFilter.IncludeSubUnits == false ? "false" : "true")" @(listFilter.IncludeSubUnits.HasValue ? null : "disabled") />
                     </div>
-                }
-                <div class="col-6 col-sm-3 col-lg-auto">
-                    <select class="form-select" name="view" id="amAssetFilterView" aria-label="View">
+                    <div class="form-check am-filter-check">
+                        <input class="form-check-input" type="checkbox" id="amAssetFilterIncludeSub" data-am-asset-include-sub @(includeSubUnits ? "checked" : null) />
+                        <label class="form-check-label" for="amAssetFilterIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
+                    </div>
+                    @if (listFilter.UnitFilterRejected)
+                    {
+                        <div class="form-text text-warning small">Part of the department filter is not available to you, so it was dropped.</div>
+                    }
+                </div>
+            </div>
+
+            <div class="am-filter-group" data-am-filter-group="what" data-am-asset-class-filters data-classification-suggest-url="@classSuggestUrl">
+                <div class="am-filter-group__title">What</div>
+                <div class="am-filter-group__body">
+                    <div class="am-filter-grid">
+                        <div class="am-filter-field">
+                            <label class="form-label small mb-1" for="amAssetFilterCategoryText">Category</label>
+                            <div class="input-group input-group-sm am-typeahead position-relative">
+                                <input type="text" class="form-control form-control-sm" id="amAssetFilterCategoryText" data-am-asset-class-category-text
+                                       placeholder="All categories (type to search)" autocomplete="off" value="@classSelection.CategoryName" />
+                                <button type="button" class="btn btn-outline-secondary" data-am-asset-class-clear="category" aria-label="Clear category" title="Clear">&times;</button>
+                                <ul class="am-typeahead__menu" id="amAssetFilterCategoryMenu" data-am-asset-class-category-menu></ul>
+                            </div>
+                        </div>
+                        <div class="am-filter-field">
+                            <label class="form-label small mb-1" for="amAssetFilterTypeText">Type</label>
+                            <div class="input-group input-group-sm am-typeahead position-relative">
+                                <input type="text" class="form-control form-control-sm" id="amAssetFilterTypeText" data-am-asset-class-type-text
+                                       placeholder="All types (type to search)" autocomplete="off" value="@classSelection.AssetTypeName" />
+                                <button type="button" class="btn btn-outline-secondary" data-am-asset-class-clear="type" aria-label="Clear type" title="Clear">&times;</button>
+                                <ul class="am-typeahead__menu" id="amAssetFilterTypeMenu" data-am-asset-class-type-menu></ul>
+                            </div>
+                        </div>
+                        <div class="am-filter-field">
+                            <label class="form-label small mb-1" for="amAssetFilterSubTypeText">Sub-type</label>
+                            <div class="input-group input-group-sm am-typeahead position-relative">
+                                <input type="text" class="form-control form-control-sm" id="amAssetFilterSubTypeText" data-am-asset-class-subtype-text
+                                       placeholder="All sub-types (type to search)" autocomplete="off" value="@classSelection.AssetSubTypeName" />
+                                <button type="button" class="btn btn-outline-secondary" data-am-asset-class-clear="subType" aria-label="Clear sub-type" title="Clear">&times;</button>
+                                <ul class="am-typeahead__menu" id="amAssetFilterSubTypeMenu" data-am-asset-class-subtype-menu></ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-none">
+                        <input type="hidden" name="CategoryId" id="amAssetFilterCategoryId" data-live-filter-watch value="@classSelection.CategoryId" data-am-name="@classSelection.CategoryName" @(classSelection.CategoryId.HasValue ? null : "disabled") />
+                        <input type="hidden" name="AssetTypeId" id="amAssetFilterAssetTypeId" value="@classSelection.AssetTypeId" data-am-name="@classSelection.AssetTypeName" data-am-category-id="@classSelection.TypeCategoryId" @(classSelection.AssetTypeId.HasValue ? null : "disabled") />
+                        <input type="hidden" name="AssetSubTypeId" id="amAssetFilterAssetSubTypeId" value="@classSelection.AssetSubTypeId" data-am-name="@classSelection.AssetSubTypeName" data-am-type-id="@classSelection.SubTypeTypeId" @(classSelection.AssetSubTypeId.HasValue ? null : "disabled") />
+                    </div>
+                </div>
+            </div>
+
+            <div class="am-more-filters" data-am-more-filters>
+                <button type="button" class="am-more-filters__toggle" data-am-more-filters-toggle aria-expanded="false" aria-controls="amAssetMoreFilters">
+                    <span class="am-more-filters__chevron" aria-hidden="true"></span>
+                    More filters
+                    <span class="badge rounded-pill bg-primary d-none" data-am-more-filters-count></span>
+                    <span class="am-more-filters__hint">Section, status, purchase order, unassigned, missing sub-type</span>
+                </button>
+                <div class="am-more-filters__body d-none" id="amAssetMoreFilters" data-am-more-filters-body>
+                    <div class="am-filter-grid">
+                        @if (sectionOptions != null)
+                        {
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amAssetFilterSection">Section</label>
+                                @Html.DropDownList("Section", sectionOptions, "All sections", new { @class = "form-select form-select-sm", aria_label = "Section", id = "amAssetFilterSection", data_am_more_filter = "" })
+                            </div>
+                        }
+                        <div class="am-filter-field">
+                            <label class="form-label small mb-1" for="amAssetFilterStatus">Status</label>
+                            @Html.DropDownList("Status", statuses, "All statuses", new { @class = "form-select form-select-sm", aria_label = "Status", id = "amAssetFilterStatus", data_am_more_filter = "" })
+                        </div>
+                        @if (purchaseOptions != null && purchaseOptions.Count > 1)
+                        {
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amAssetFilterPurchase">Purchase order</label>
+                                <select class="form-select form-select-sm" name="PurchaseRecordId" id="amAssetFilterPurchase" aria-label="Purchase order" data-am-more-filter>
+                                    @foreach (var option in purchaseOptions)
+                                    {
+                                        <option value="@option.Value" @(option.Selected ? "selected" : null)>@option.Text</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        <div class="am-filter-field am-filter-field--checks">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="UnassignedOnly" value="true" id="UnassignedOnly" data-am-more-filter @(listFilter.UnassignedOnly ? "checked" : null) />
+                                <label class="form-check-label small" for="UnassignedOnly">Unassigned only (no custodian)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="MissingSubTypeOnly" value="true" id="MissingSubTypeOnly" data-am-more-filter @(listFilter.MissingSubTypeOnly ? "checked" : null) />
+                                <label class="form-check-label small" for="MissingSubTypeOnly">Missing sub-type (needs classification)</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="am-action-bar am-action-bar--register">
+                <div class="am-action-group" role="group" aria-label="View">
+                    <label class="am-action-group__label" for="amAssetFilterView">View</label>
+                    <select class="form-select form-select-sm w-auto" name="view" id="amAssetFilterView" aria-label="View">
                         <option value="flat" @(isGrouped || isRoomView ? null : "selected")>Flat list</option>
                         <option value="grouped" @(isGrouped ? "selected" : null)>Grouped</option>
                         <option value="room" @(isRoomView ? "selected" : null)>Group by room</option>
                     </select>
-                </div>
-                <div class="col-6 col-sm-3 col-lg-auto">
-                    <select class="form-select" name="pageSize" aria-label="Page size">
+                    <select class="form-select form-select-sm w-auto" name="pageSize" aria-label="Page size">
                         @foreach (var size in new[] { 10, 25, 50 })
                         {
                             <option value="@size" @(Model.PageSize == size ? "selected" : null)>@size per page</option>
                         }
                     </select>
                 </div>
-                @* 2026-11-12: no Apply/Load button. Results reload on every filter change and 300 ms after typing (live-filter.js,
-                   server-side, paged; older responses are dropped). The button is kept only for browsers without JavaScript. *@
+                @* No Apply/Load button. Results reload on every filter change and 300 ms after typing (live-filter.js, server-side,
+                   paged; older responses are dropped). The button is kept only for browsers without JavaScript. *@
                 <noscript>
-                    <div class="col-6 col-sm-3 col-lg-auto d-grid">
-                        <button type="submit" class="btn btn-primary">Apply</button>
-                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
                 </noscript>
-            </div>
-            <div class="row g-2 align-items-center mt-2">
-                <div class="col-md-4">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="UnassignedOnly" value="true" id="UnassignedOnly" @(listFilter.UnassignedOnly ? "checked" : null) />
-                        <label class="form-check-label" for="UnassignedOnly">Unassigned only (no custodian)</label>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="MissingSubTypeOnly" value="true" id="MissingSubTypeOnly" @(listFilter.MissingSubTypeOnly ? "checked" : null) />
-                        <label class="form-check-label" for="MissingSubTypeOnly">Missing sub-type (needs classification)</label>
-                    </div>
-                </div>
                 @if (canAssignAssets)
                 {
-                    <div class="col-md-8 text-md-end">
+                    <div class="am-action-group">
                         <a class="btn btn-outline-primary btn-sm" href="@Url.Action("BatchCreate", "Assignments", new { fromFilter = true, Status = AssetStatus.InStore, UnassignedOnly = true, DepartmentId = unitFilterUnitId, Section = listFilter.Section, Search = listFilter.Search, returnUrl = Request.RawUrl })">Open in-store unassigned assign grid</a>
                     </div>
                 }
@@ -638,6 +707,9 @@ else
     <script src="@Url.Content("~/Scripts/app/am-typeahead.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/am-typeahead.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/dept-room-picker.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/dept-room-picker.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/asset-dept-room-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-dept-room-filter.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/classification-cascade.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/classification-cascade.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/asset-class-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-class-filter.js")).Ticks"></script>
+    <script src="@Url.Content("~/Scripts/app/filter-layout.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/filter-layout.js")).Ticks"></script>
     @if (canMoveToClass && !isGrouped && !isRoomView)
     {
         <script>

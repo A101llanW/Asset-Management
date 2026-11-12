@@ -26,20 +26,40 @@
         var subDepartment = document.getElementById("amUnitFilterSubDepartmentId");
         var room = document.getElementById("amUnitFilterRoomId");
         var include = document.getElementById("amUnitFilterIncludeSubUnits");
+        // 2026-11-12 15:28 EAT (Allan): "Include sub-departments and rooms" checkbox under the boxes (same as Bulk Label
+        // Print). Ticked (default) = IncludeSubUnits=true (Room empty = the whole department); unticked = the chosen unit only.
+        var includeBox = document.getElementById("amAssetFilterIncludeSub");
+        var current = { departmentId: department && !department.disabled ? department.value : "", roomId: room && !room.disabled ? room.value : "" };
+
+        function includeValue() {
+            return includeBox && !includeBox.checked ? "false" : "true";
+        }
+
+        function write(picked) {
+            current = picked;
+            setHidden(department, picked.departmentId);
+            setHidden(subDepartment, "");
+            setHidden(room, picked.roomId);
+            setHidden(include, picked.departmentId || picked.roomId ? includeValue() : "");
+            if (department) {
+                department.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        }
 
         window.AmDeptRoomPicker.bind({
             container: container,
             onChange: function (state) {
-                var picked = window.AmDeptRoomPicker.filterParams(state);
-                setHidden(department, picked.departmentId);
-                setHidden(subDepartment, "");
-                setHidden(room, picked.roomId);
-                setHidden(include, picked.departmentId || picked.roomId ? "true" : "");
-                if (department) {
-                    department.dispatchEvent(new Event("change", { bubbles: true }));
-                }
+                write(window.AmDeptRoomPicker.filterParams(state));
             }
         });
+
+        if (includeBox) {
+            includeBox.addEventListener("change", function () {
+                if (current.departmentId || current.roomId) {
+                    write(current);
+                }
+            });
+        }
     }
 
     if (document.readyState === "loading") {

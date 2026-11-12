@@ -4291,3 +4291,260 @@ form.am-live-filter-busy [data-live-filter-apply] {
 .am-asset-suggest__name{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .am-asset-suggest__meta{color:#6b7280;font-size:.75rem;white-space:nowrap;}
 .am-asset-suggest__empty,.am-asset-suggest__more{padding:.4rem .75rem;color:#6b7280;font-size:.8rem;}
+
+/* 2026-11-12 15:28 EAT (Allan: "Still so messy and un-organised"): shared filter layout for Bulk Label Print and the
+   Asset register. Search (full width) / Where / What / More filters, on one 3-column grid so every field has the same
+   width and lines up; groups stack with their title above on narrow screens. */
+.am-filter-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+/* One control height everywhere (type-ahead boxes, selects, dates, numbers, the clear x and the Print panel buttons). */
+.am-filter-layout .am-filter-field .form-control,
+.am-filter-layout .am-filter-field .form-select,
+.am-filter-layout .am-filter-field .input-group > .btn,
+.am-filter-layout .am-filter-presets > .btn,
+.am-print-panel .form-select,
+.am-print-panel .am-print-panel__check .btn,
+.am-action-bar--register .form-select {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding-top: .3rem;
+    padding-bottom: .3rem;
+    font-size: .85rem;
+    line-height: 1.5;
+}
+.am-filter-layout .am-filter-field .input-group > .btn,
+.am-filter-layout .am-filter-presets > .btn,
+.am-print-panel .am-print-panel__check .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.am-filter-layout .am-filter-field .form-label,
+.am-print-panel .form-label {
+    font-size: .8rem;
+    font-weight: 600;
+    margin-bottom: .3rem;
+}
+.am-filter-search .form-control {
+    min-height: 2.5rem;
+}
+.am-filter-group {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: .25rem 1rem;
+    align-items: start;
+    padding-top: .75rem;
+    border-top: 1px solid rgba(15, 23, 42, .08);
+}
+.am-filter-group__title,
+.am-print-panel__title {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding-top: 1.55rem;
+}
+.am-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    align-items: end;
+}
+.am-filter-field {
+    min-width: 0;
+}
+.am-filter-field--wide {
+    grid-column: span 2;
+}
+.am-filter-field--checks {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: .15rem;
+    grid-column: span 2;
+}
+.am-filter-check {
+    margin: .5rem 0 0;
+    font-size: .8rem;
+    color: #475569;
+}
+.am-filter-presets .btn {
+    min-width: 4.5rem;
+}
+.am-more-filters {
+    border: 1px solid rgba(15, 23, 42, .1);
+    border-radius: .6rem;
+    background: #f8fafc;
+}
+.am-more-filters__toggle {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    padding: .55rem .9rem;
+    border: 0;
+    background: transparent;
+    font-weight: 600;
+    font-size: .875rem;
+    color: #1e293b;
+    text-align: left;
+}
+.am-more-filters__chevron {
+    display: inline-block;
+    width: .5rem;
+    height: .5rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform .15s ease;
+}
+.am-more-filters.is-open .am-more-filters__chevron {
+    transform: rotate(45deg);
+}
+.am-more-filters__hint {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: .75rem;
+    color: #64748b;
+}
+.am-more-filters__body {
+    padding: .25rem .9rem .9rem;
+}
+.am-print-panel {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: .25rem 1rem;
+    align-items: start;
+    padding: .75rem 0;
+    margin-bottom: .75rem;
+    border-top: 1px solid rgba(15, 23, 42, .08);
+    border-bottom: 1px solid rgba(15, 23, 42, .08);
+}
+.am-print-panel__body {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    align-items: end;
+}
+.am-print-panel__check {
+    grid-column: span 2;
+}
+.am-printer-check-result {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .8rem;
+    color: #475569;
+}
+.am-printer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    border: 1px solid transparent;
+}
+.am-printer-pill__dot {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+.am-printer-pill--ok { color: #166534; background: #dcfce7; border-color: #86efac; }
+.am-printer-pill--bad { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+.am-printer-pill--warn { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+.am-printer-pill--muted { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
+.am-printer-pill__detail {
+    max-width: 18rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.am-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+.am-action-bar--register {
+    margin-bottom: 0;
+    padding-top: .75rem;
+    border-top: 1px solid rgba(15, 23, 42, .08);
+}
+.am-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+.am-action-group__label {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-right: .25rem;
+}
+.am-action-group--print {
+    margin-left: auto;
+}
+
+@media (max-width: 991.98px) {
+    .am-filter-grid,
+    .am-print-panel__body {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .am-filter-field--wide,
+    .am-filter-field--checks,
+    .am-print-panel__check {
+        grid-column: span 2;
+    }
+}
+@media (max-width: 575.98px) {
+    .am-filter-group,
+    .am-print-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .am-filter-group__title,
+    .am-print-panel__title {
+        padding-top: 0;
+    }
+    .am-filter-grid,
+    .am-print-panel__body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .am-filter-field--wide,
+    .am-filter-field--checks,
+    .am-print-panel__check {
+        grid-column: auto;
+    }
+    .am-more-filters__hint {
+        display: none;
+    }
+    .am-action-bar,
+    .am-action-group {
+        align-items: stretch;
+    }
+    .am-action-group,
+    .am-action-group--print {
+        width: 100%;
+        margin-left: 0;
+    }
+    .am-action-group .btn {
+        flex: 1 1 auto;
+    }
+}

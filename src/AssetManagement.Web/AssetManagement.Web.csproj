@@ -399,6 +399,8 @@
     <Content Include="Scripts\app\classification-cascade.js" />
     <Content Include="Scripts\app\dept-room-picker.js" />
     <Content Include="Scripts\app\asset-search-suggest.js" />
+    <Content Include="Scripts\app\filter-layout.js" />
+    <Content Include="Scripts\app\asset-class-filter.js" />
     <Content Include="Scripts\app\asset-dept-room-filter.js" />
     <Content Include="Scripts\app\label-printer-check.js" />
     <Content Include="Scripts\app\label-print-log.js" />

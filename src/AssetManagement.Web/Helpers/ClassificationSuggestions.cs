@@ -31,6 +31,26 @@ namespace AssetManagement.Web.Helpers
     /// only under an active parent. A chosen category limits types and sub-types; a chosen type limits sub-types.
     /// Matching is case-insensitive "contains"; names that start with the text come first, then A-Z.
     /// </summary>
+    /// <summary>Selected Category / Type / Sub-type with display names (Asset register "What" boxes).</summary>
+    public class ClassificationSelection
+    {
+        public int? CategoryId { get; set; }
+
+        public string CategoryName { get; set; }
+
+        public int? AssetTypeId { get; set; }
+
+        public string AssetTypeName { get; set; }
+
+        public int? TypeCategoryId { get; set; }
+
+        public int? AssetSubTypeId { get; set; }
+
+        public string AssetSubTypeName { get; set; }
+
+        public int? SubTypeTypeId { get; set; }
+    }
+
     public static class ClassificationSuggestions
     {
         public const string LevelCategory = "category";
@@ -56,6 +76,53 @@ namespace AssetManagement.Web.Helpers
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// 2026-11-12 15:28 EAT (Allan): names for the Asset register "What" boxes (Category / Type / Sub-type) when the URL
+        /// carries CategoryId / AssetTypeId / AssetSubTypeId. Current company's active rows only (nothing when the company
+        /// is unknown), so a foreign or inactive id shows no name; the list itself stays company-scoped by the query.
+        /// </summary>
+        public static ClassificationSelection ResolveSelection(
+            int? organizationId,
+            IEnumerable<AssetCategory> categories,
+            IEnumerable<AssetType> types,
+            IEnumerable<AssetSubType> subTypes,
+            int? categoryId,
+            int? assetTypeId,
+            int? assetSubTypeId)
+        {
+            var selection = new ClassificationSelection();
+            if (!organizationId.HasValue || organizationId.Value <= 0 || (!categoryId.HasValue && !assetTypeId.HasValue && !assetSubTypeId.HasValue))
+            {
+                return selection;
+            }
+
+            var catalog = LabelPrintSupport.BuildClassificationCatalog(organizationId, categories, types, subTypes);
+            var category = categoryId.HasValue ? catalog.Categories.FirstOrDefault(x => x.Id == categoryId.Value) : null;
+            var type = assetTypeId.HasValue ? catalog.Types.FirstOrDefault(x => x.Id == assetTypeId.Value) : null;
+            var subType = assetSubTypeId.HasValue ? catalog.SubTypes.FirstOrDefault(x => x.Id == assetSubTypeId.Value) : null;
+            if (category != null)
+            {
+                selection.CategoryId = category.Id;
+                selection.CategoryName = category.Name;
+            }
+
+            if (type != null)
+            {
+                selection.AssetTypeId = type.Id;
+                selection.AssetTypeName = type.Name;
+                selection.TypeCategoryId = type.ParentId;
+            }
+
+            if (subType != null)
+            {
+                selection.AssetSubTypeId = subType.Id;
+                selection.AssetSubTypeName = subType.Name;
+                selection.SubTypeTypeId = subType.ParentId;
+            }
+
+            return selection;
         }
 
         public static int NormalizeTake(int? take)

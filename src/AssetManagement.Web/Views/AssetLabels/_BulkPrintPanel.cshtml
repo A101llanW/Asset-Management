@@ -50,128 +50,159 @@
                     Showing every asset received on <strong>@Model.InitialPurchaseLabel</strong>, assigned or not. Change the purchase order filter to see other assets.
                 </div>
             }
-            <div class="row g-3 align-items-end mb-3">
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchPurchase">Purchase order</label>
-                    <select class="form-select form-select-sm" id="amScanBatchPurchase" data-am-scan-batch-po>
-                        @foreach (var option in Model.PurchaseOptions ?? new List<SelectListItem>())
-                        {
-                            <option value="@option.Value" @(option.Selected ? "selected" : null)>@option.Text</option>
-                        }
-                    </select>
+            @* 2026-11-12 15:28 EAT (Allan: "Still so messy and un-organised"): one filter layout shared with the Asset register:
+               Search (full width) / Where (Department | Room + include checkbox) / What (Category | Type | Sub-type) /
+               More filters (collapsed, count badge) / a separate Print panel / queue and print button groups.
+               Every control keeps its data-am-scan-batch-* hook, so asset-scan-batch-print.js works unchanged. *@
+            <div class="am-filter-layout" data-am-filter-layout="bulk">
+                <div class="am-filter-search">
+                    <label class="visually-hidden" for="amScanBatchSearch">Search</label>
+                    <input type="search" class="form-control" id="amScanBatchSearch" data-am-scan-batch-search
+                           placeholder="Search asset tag (with or without hyphens), name or serial..." autocomplete="off" aria-label="Search assets" />
                 </div>
-                @* 2026-11-12 (Allan 12:58 EAT): Department + Room type-ahead boxes replace the dropdown that mixed rooms in.
-                   The chosen ids sit in the hidden inputs below; loadCandidates sends them as departmentId / roomId. *@
-                @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
-                {
-                    IdPrefix = "amScanBatch",
-                    Options = Model.DepartmentRoomOptions,
-                    ColumnClass = "col-md-2",
-                    Small = true,
-                    ShowLabels = true
-                })
-                <input type="hidden" data-am-scan-batch-dept value="" />
-                <input type="hidden" data-am-scan-batch-room value="" />
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchStatus">Status</label>
-                    <select class="form-select form-select-sm" id="amScanBatchStatus" data-am-scan-batch-status>
-                        @foreach (var option in Model.StatusOptions ?? new List<SelectListItem>())
-                        {
-                            <option value="@option.Value">@option.Text</option>
-                        }
-                    </select>
+
+                <div class="am-filter-group" data-am-filter-group="where">
+                    <div class="am-filter-group__title">Where</div>
+                    <div class="am-filter-group__body">
+                        <div class="am-filter-grid">
+                            @* Department + Room type-ahead boxes (dept-room-picker.js). The chosen ids sit in the hidden inputs below;
+                               loadCandidates sends them as departmentId / roomId. *@
+                            @Html.Partial("_DepartmentRoomPicker", new AssetManagement.Web.ViewModels.DepartmentRoomPickerVm
+                            {
+                                IdPrefix = "amScanBatch",
+                                Options = Model.DepartmentRoomOptions,
+                                ColumnClass = "am-filter-field",
+                                Small = true,
+                                ShowLabels = true
+                            })
+                        </div>
+                        <input type="hidden" data-am-scan-batch-dept value="" />
+                        <input type="hidden" data-am-scan-batch-room value="" />
+                        <div class="form-check am-filter-check">
+                            <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
+                            <label class="form-check-label" for="amScanBatchIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
+                        </div>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchSearch">Search</label>
-                    <input type="search" class="form-control form-control-sm" id="amScanBatchSearch" data-am-scan-batch-search
-                           placeholder="Type an asset tag, name or serial..." autocomplete="off" />
+
+                <div class="am-filter-group" data-am-filter-group="what" data-am-scan-batch-class-filters>
+                    <div class="am-filter-group__title">What</div>
+                    <div class="am-filter-group__body">
+                        <div class="am-filter-grid">
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchCategoryText">Category</label>
+                                <div class="input-group input-group-sm am-typeahead position-relative">
+                                    <input type="text" class="form-control form-control-sm" id="amScanBatchCategoryText" data-am-scan-batch-category-text
+                                           placeholder="All categories (type to search)" autocomplete="off" />
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="category" aria-label="Clear category" title="Clear">&times;</button>
+                                    <ul class="am-typeahead__menu" id="amScanBatchCategoryMenu" data-am-scan-batch-category-menu></ul>
+                                </div>
+                                <input type="hidden" data-am-scan-batch-category value="" />
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchTypeText">Type</label>
+                                <div class="input-group input-group-sm am-typeahead position-relative">
+                                    <input type="text" class="form-control form-control-sm" id="amScanBatchTypeText" data-am-scan-batch-type-text
+                                           placeholder="All types (type to search)" autocomplete="off" />
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="type" aria-label="Clear type" title="Clear">&times;</button>
+                                    <ul class="am-typeahead__menu" id="amScanBatchTypeMenu" data-am-scan-batch-type-menu></ul>
+                                </div>
+                                <input type="hidden" data-am-scan-batch-type value="" />
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchSubTypeText">Sub-type</label>
+                                <div class="input-group input-group-sm am-typeahead position-relative">
+                                    <input type="text" class="form-control form-control-sm" id="amScanBatchSubTypeText" data-am-scan-batch-subtype-text
+                                           placeholder="All sub-types (type to search)" autocomplete="off" />
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="subType" aria-label="Clear sub-type" title="Clear">&times;</button>
+                                    <ul class="am-typeahead__menu" id="amScanBatchSubTypeMenu" data-am-scan-batch-subtype-menu></ul>
+                                </div>
+                                <input type="hidden" data-am-scan-batch-subtype value="" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @{ var defaultTake = Model.InitialPurchaseId.HasValue ? 100 : 50; }
+                <div class="am-more-filters" data-am-more-filters>
+                    <button type="button" class="am-more-filters__toggle" data-am-more-filters-toggle aria-expanded="false" aria-controls="amScanBatchMoreFilters">
+                        <span class="am-more-filters__chevron" aria-hidden="true"></span>
+                        More filters
+                        <span class="badge rounded-pill bg-primary d-none" data-am-more-filters-count></span>
+                        <span class="am-more-filters__hint">Purchase order, status, dates, sort, max</span>
+                    </button>
+                    <div class="am-more-filters__body d-none" id="amScanBatchMoreFilters" data-am-more-filters-body data-am-scan-batch-date-filters>
+                        <div class="am-filter-grid">
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchPurchase">Purchase order</label>
+                                <select class="form-select form-select-sm" id="amScanBatchPurchase" data-am-scan-batch-po data-am-more-filter>
+                                    @foreach (var option in Model.PurchaseOptions ?? new List<SelectListItem>())
+                                    {
+                                        <option value="@option.Value" @(option.Selected ? "selected" : null)>@option.Text</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchStatus">Status</label>
+                                <select class="form-select form-select-sm" id="amScanBatchStatus" data-am-scan-batch-status data-am-more-filter>
+                                    @foreach (var option in Model.StatusOptions ?? new List<SelectListItem>())
+                                    {
+                                        <option value="@option.Value">@option.Text</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchSort">Sort by</label>
+                                <select class="form-select form-select-sm" id="amScanBatchSort" data-am-scan-batch-sort data-am-more-filter data-am-more-default="created|desc">
+                                    <option value="created|desc" selected>Date of entry (newest first)</option>
+                                    <option value="created|asc">Date of entry (oldest first)</option>
+                                    <option value="activity|desc">Recent activity (newest first)</option>
+                                    <option value="activity|asc">Recent activity (oldest first)</option>
+                                    <option value="assigned|desc">Assignment date (newest first)</option>
+                                    <option value="assigned|asc">Assignment date (oldest first)</option>
+                                    <option value="tag|asc">Asset tag (A-Z)</option>
+                                </select>
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchDateField">Date range on</label>
+                                <select class="form-select form-select-sm" id="amScanBatchDateField" data-am-scan-batch-date-field>
+                                    <option value="created">Date of entry</option>
+                                    <option value="assigned">Assignment date</option>
+                                </select>
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchFrom">From</label>
+                                <input type="date" class="form-control form-control-sm" id="amScanBatchFrom" data-am-scan-batch-from data-am-more-filter data-am-more-group="date" />
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchTo">To</label>
+                                <input type="date" class="form-control form-control-sm" id="amScanBatchTo" data-am-scan-batch-to data-am-more-filter data-am-more-group="date" />
+                            </div>
+                            <div class="am-filter-field am-filter-field--wide">
+                                <span class="form-label small mb-1 d-block">Quick range</span>
+                                <div class="btn-group btn-group-sm am-filter-presets" role="group" aria-label="Quick date range">
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-preset="today">Today</button>
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-preset="7">7 days</button>
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-preset="30">30 days</button>
+                                    <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-preset="clear">Clear</button>
+                                </div>
+                            </div>
+                            <div class="am-filter-field">
+                                <label class="form-label small mb-1" for="amScanBatchTake" title="Most recent N (max 100)">Max</label>
+                                <input type="number" class="form-control form-control-sm" id="amScanBatchTake" data-am-scan-batch-take min="1" max="100" value="@defaultTake" data-am-more-filter data-am-more-default="@defaultTake" />
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="row g-3 align-items-end mb-3" data-am-scan-batch-class-filters>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchCategoryText">Category</label>
-                    <div class="input-group input-group-sm am-typeahead position-relative">
-                        <input type="text" class="form-control form-control-sm" id="amScanBatchCategoryText" data-am-scan-batch-category-text
-                               placeholder="All categories (type to search)" autocomplete="off" />
-                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="category" aria-label="Clear category" title="Clear">&times;</button>
-                        <ul class="am-typeahead__menu" id="amScanBatchCategoryMenu" data-am-scan-batch-category-menu></ul>
-                    </div>
-                    <input type="hidden" data-am-scan-batch-category value="" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchTypeText">Type</label>
-                    <div class="input-group input-group-sm am-typeahead position-relative">
-                        <input type="text" class="form-control form-control-sm" id="amScanBatchTypeText" data-am-scan-batch-type-text
-                               placeholder="All types (type to search)" autocomplete="off" />
-                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="type" aria-label="Clear type" title="Clear">&times;</button>
-                        <ul class="am-typeahead__menu" id="amScanBatchTypeMenu" data-am-scan-batch-type-menu></ul>
-                    </div>
-                    <input type="hidden" data-am-scan-batch-type value="" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchSubTypeText">Sub-type</label>
-                    <div class="input-group input-group-sm am-typeahead position-relative">
-                        <input type="text" class="form-control form-control-sm" id="amScanBatchSubTypeText" data-am-scan-batch-subtype-text
-                               placeholder="All sub-types (type to search)" autocomplete="off" />
-                        <button type="button" class="btn btn-outline-secondary" data-am-scan-batch-class-clear="subType" aria-label="Clear sub-type" title="Clear">&times;</button>
-                        <ul class="am-typeahead__menu" id="amScanBatchSubTypeMenu" data-am-scan-batch-subtype-menu></ul>
-                    </div>
-                    <input type="hidden" data-am-scan-batch-subtype value="" />
-                </div>
-                <div class="col-md-3">
-                    <div class="form-check mb-1">
-                        <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
-                        <label class="form-check-label small" for="amScanBatchIncludeSub">With no room picked, include sub-departments, classes and rooms under the chosen department</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="row g-3 align-items-end mb-3" data-am-scan-batch-date-filters>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchSort">Sort by</label>
-                    <select class="form-select form-select-sm" id="amScanBatchSort" data-am-scan-batch-sort>
-                        <option value="created|desc" selected>Date of entry (newest first)</option>
-                        <option value="created|asc">Date of entry (oldest first)</option>
-                        <option value="activity|desc">Recent activity (newest first)</option>
-                        <option value="activity|asc">Recent activity (oldest first)</option>
-                        <option value="assigned|desc">Assignment date (newest first)</option>
-                        <option value="assigned|asc">Assignment date (oldest first)</option>
-                        <option value="tag|asc">Asset tag (A-Z)</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchDateField">Date range on</label>
-                    <select class="form-select form-select-sm" id="amScanBatchDateField" data-am-scan-batch-date-field>
-                        <option value="created">Date of entry</option>
-                        <option value="assigned">Assignment date</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchFrom">From</label>
-                    <input type="date" class="form-control form-control-sm" id="amScanBatchFrom" data-am-scan-batch-from />
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1" for="amScanBatchTo">To</label>
-                    <input type="date" class="form-control form-control-sm" id="amScanBatchTo" data-am-scan-batch-to />
-                </div>
-                <div class="col-md-1">
-                    <label class="form-label small mb-1" for="amScanBatchTake" title="Most recent N (max 100)">Max</label>
-                    <input type="number" class="form-control form-control-sm" id="amScanBatchTake" data-am-scan-batch-take min="1" max="100" value="@(Model.InitialPurchaseId.HasValue ? 100 : 50)" />
-                </div>
-                <div class="col-md-2 d-flex flex-wrap gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-preset="today">Today</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-preset="7">7 days</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-preset="30">30 days</button>
-                    <button type="button" class="btn btn-sm btn-link p-0" data-am-scan-batch-preset="clear">Clear dates</button>
-                </div>
-            </div>
-
-            <div class="row g-3 align-items-end mb-3">
-                @* 2026-11-12: no Code type picker. Labels use the default code type (QR), from data-am-scan-batch-default-code-type. *@
-                <div class="col-md-3">
-                    <label class="form-label small mb-1" for="amScanBatchTemplate" title="Saved in Settings > Label designer">Label template</label>
-                    <select class="form-select form-select-sm" id="amScanBatchTemplate" data-am-scan-batch-template>
+            <div class="am-print-panel" data-am-print-panel>
+                <div class="am-print-panel__title">Print</div>
+                <div class="am-print-panel__body">
+                    @* No Code type picker. Labels use the default code type (QR), from data-am-scan-batch-default-code-type. *@
+                    <div class="am-filter-field am-print-panel__template">
+                        <label class="form-label small mb-1" for="amScanBatchTemplate" title="Saved in Settings > Label designer">Label template</label>
+                        <select class="form-select form-select-sm" id="amScanBatchTemplate" data-am-scan-batch-template>
                         @if (Model.LabelTemplateOptions == null || Model.LabelTemplateOptions.Count == 0)
                         {
                             <option value="" selected>@AssetManagement.Web.Helpers.LabelPrintSupport.ActiveLayoutText</option>
@@ -184,25 +215,35 @@
                             }
                         }
                     </select>
-                </div>
-                <div class="col-md-9 d-flex flex-wrap gap-2 align-items-center">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-select-all disabled>Select all loaded</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-all disabled>Add all loaded to queue</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-selected disabled>Queue selected</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-am-scan-batch-print-selected-qr disabled title="Adds the selected assets to the queue and prints the queue as QR labels">Print selected QR codes</button>
-                    <button type="button" class="btn btn-sm btn-success" data-am-scan-batch-run-print disabled>Print queue to Zebra</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" data-am-scan-batch-clear disabled>Clear queue</button>
+                    </div>
+                    @* Check printer. Asks Zebra Browser Print on this PC which printers it can see (status query only: one GET to
+                       /available). No label, no ZPL, no printer command and no print job is sent. See Scripts/app/label-printer-check.js. *@
+                    <div class="am-print-panel__check" data-am-printer-check-row>
+                        <span class="form-label small mb-1 d-block">Printer</span>
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-check-printer
+                                    title="Asks Zebra Browser Print on this PC which printers it can see. Nothing is sent to the printer.">Check printer</button>
+                            <span class="am-printer-check-result" data-am-scan-batch-printer-check-result role="status" aria-live="polite"
+                                  title="Not checked yet"><span class="am-printer-pill am-printer-pill--muted"><span class="am-printer-pill__dot" aria-hidden="true"></span>Not checked</span><span class="am-printer-pill__detail">@(string.IsNullOrWhiteSpace(Model.PrinterDeviceName) ? "Any Zebra printer" : Model.PrinterDeviceName)</span></span>
+                        </div>
+                    </div>
+                    @Html.Partial("~/Views/Assets/_AssetLabelPrinterStatus.cshtml")
                 </div>
             </div>
 
-            @Html.Partial("~/Views/Assets/_AssetLabelPrinterStatus.cshtml")
-
-            @* 2026-11-12: Check printer. Asks Zebra Browser Print on this PC which printers it can see (status query only):
-               no label, no ZPL, no printer command and no print job is sent. See Scripts/app/label-printer-check.js. *@
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-am-printer-check-row>
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-check-printer
-                        title="Asks Zebra Browser Print on this PC which printers it can see. Nothing is sent to the printer.">Check printer</button>
-                <span class="small text-muted" data-am-scan-batch-printer-check-result role="status" aria-live="polite">@(string.IsNullOrWhiteSpace(Model.PrinterDeviceName) ? "Printer: any Zebra printer" : "Printer: " + Model.PrinterDeviceName)</span>
+            <div class="am-action-bar" data-am-scan-batch-actions>
+                <div class="am-action-group" role="group" aria-label="Queue" data-am-action-group="queue">
+                    <span class="am-action-group__label">Queue</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-select-all disabled title="Select every asset loaded in the list">Select all</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-all disabled title="Add every asset loaded in the list to the print queue">Add all to queue</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-am-scan-batch-add-selected disabled>Queue selected</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-am-scan-batch-clear disabled>Clear queue <span class="badge rounded-pill bg-light text-danger border" data-am-scan-batch-clear-count>0</span></button>
+                </div>
+                <div class="am-action-group am-action-group--print" role="group" aria-label="Print" data-am-action-group="print">
+                    <span class="am-action-group__label">Print</span>
+                    <button type="button" class="btn btn-sm btn-primary" data-am-scan-batch-print-selected-qr disabled title="Adds the selected assets to the queue and prints the queue as QR labels">Print selected</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-am-scan-batch-run-print disabled>Print queue to Zebra</button>
+                </div>
             </div>
 
             <div class="am-scan-batch-progress d-none mb-3" data-am-scan-batch-progress role="status" aria-live="polite">

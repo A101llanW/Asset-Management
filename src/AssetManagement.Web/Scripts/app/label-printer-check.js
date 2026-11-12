@@ -147,7 +147,55 @@
         });
     }
 
+    // 2026-11-12 15:28 EAT (Allan): the result shows as a status pill (green Connected, red Not found, amber Offline,
+    // grey Not set up / Checking) with a short detail; the full message goes in the tooltip. Display only.
+    function pill(result, busy) {
+        if (busy) {
+            return { state: "Checking", tone: "muted", text: "Checking...", detail: "Asking Zebra Browser Print", title: "Asking Zebra Browser Print on this PC which printers it can see." };
+        }
+        var r = result || {};
+        if (r.state === STATE_CONNECTED) {
+            return { state: r.state, tone: "ok", text: "Connected", detail: r.printerName || "Zebra printer", title: r.message || "" };
+        }
+        if (r.state === STATE_NOT_FOUND) {
+            return { state: r.state, tone: "bad", text: "Not found", detail: r.printerName ? r.printerName + " not listed" : "No printer listed", title: r.message || "" };
+        }
+        if (r.state === "NotConfigured") {
+            return { state: r.state, tone: "muted", text: "Not set up", detail: "Printing not enabled", title: r.message || "" };
+        }
+        return { state: STATE_OFFLINE, tone: "warn", text: "Offline", detail: "Browser Print not answering", title: r.message || "" };
+    }
+
+    // node: the [data-am-scan-batch-printer-check-result] element. Writes text only (no HTML from the result).
+    function renderPill(node, result, busy) {
+        if (!node || !node.ownerDocument) {
+            return null;
+        }
+        var view = pill(result, busy);
+        var doc = node.ownerDocument;
+        while (node.firstChild) {
+            node.removeChild(node.firstChild);
+        }
+        var badge = doc.createElement("span");
+        badge.className = "am-printer-pill am-printer-pill--" + view.tone;
+        var dot = doc.createElement("span");
+        dot.className = "am-printer-pill__dot";
+        dot.setAttribute("aria-hidden", "true");
+        badge.appendChild(dot);
+        badge.appendChild(doc.createTextNode(view.text));
+        node.appendChild(badge);
+        var detail = doc.createElement("span");
+        detail.className = "am-printer-pill__detail";
+        detail.textContent = view.detail;
+        node.appendChild(detail);
+        node.setAttribute("title", view.title || view.detail);
+        node.setAttribute("data-am-printer-check-state", view.state);
+        return view;
+    }
+
     var api = {
+        pill: pill,
+        renderPill: renderPill,
         STATE_CONNECTED: STATE_CONNECTED,
         STATE_NOT_FOUND: STATE_NOT_FOUND,
         STATE_OFFLINE: STATE_OFFLINE,

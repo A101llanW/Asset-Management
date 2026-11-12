@@ -296,6 +296,11 @@
         if (badge) {
             badge.textContent = queue.length + " queued";
         }
+        // 2026-11-12 15:28 EAT: "Clear queue (N)" in the queue button group.
+        var clearCount = document.querySelector("[data-am-scan-batch-clear-count]");
+        if (clearCount) {
+            clearCount.textContent = String(queue.length);
+        }
     }
 
     function syncPrintControls() {
@@ -859,16 +864,14 @@
         if (!node) {
             return;
         }
-        node.classList.remove("text-muted", "text-success", "text-danger", "text-warning");
-        if (busy) {
-            node.classList.add("text-muted");
-            node.textContent = "Checking printer...";
+        // 2026-11-12 15:28 EAT (Allan): status pill (green Connected / red Not found / amber Offline) with a short
+        // detail; the full message is the tooltip (AmLabelPrinterCheck.renderPill).
+        if (window.AmLabelPrinterCheck && typeof window.AmLabelPrinterCheck.renderPill === "function") {
+            window.AmLabelPrinterCheck.renderPill(node, result, busy);
             return;
         }
-        var css = result.state === "Connected" ? "text-success" : (result.state === "NotFound" ? "text-danger" : "text-warning");
-        node.classList.add(css);
-        node.textContent = result.message || result.label || result.state;
-        node.setAttribute("data-am-printer-check-state", result.state || "");
+        node.textContent = busy ? "Checking printer..." : (result.label || result.state);
+        node.setAttribute("data-am-printer-check-state", busy ? "Checking" : (result.state || ""));
     }
 
     function checkPrinter() {
