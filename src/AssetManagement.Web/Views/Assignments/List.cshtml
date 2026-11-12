@@ -17,10 +17,11 @@
 @* Filter Toolbar *@
 <div class="card card-kpi border-0 shadow-sm mb-4">
     <div class="card-body p-3">
-        <form class="am-list-toolbar mb-0" method="get">
+        @* 2026-11-12 14:12 EAT (Allan): live search as you type (live-filter.js, 300 ms); tags match with or without hyphens. *@
+        <form class="am-list-toolbar mb-0" method="get" data-live-filter-form data-live-filter-debounce="300" data-live-results="#amAssignmentsLiveResults">
             <div class="row g-2 align-items-center">
                 <div class="col-md-3">
-                    <input type="text" class="form-control" name="Search" placeholder="Asset tag, name, or assignee..." value="@Model.Search" />
+                    <input type="text" class="form-control" name="Search" placeholder="Asset tag, name, or assignee..." value="@Model.Search" autocomplete="off" />
                 </div>
                 <div class="col-md-3">
                     @Html.DropDownList("DepartmentId", departments, "All departments", new { @class = "form-select" })
@@ -41,7 +42,7 @@
                     </select>
                 </div>
                 <div class="col-md-2 d-grid">
-                    <button type="submit" class="btn btn-primary">Apply</button>
+                    <button data-live-filter-apply type="submit" class="btn btn-primary">Apply</button>
                 </div>
             </div>
         </form>
@@ -49,6 +50,7 @@
 </div>
 
 @* Table *@
+<div id="amAssignmentsLiveResults" data-live-results>
 <div class="card card-kpi border-0 shadow-sm am-fade-in mb-4">
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -111,3 +113,4 @@
     StartItem = Model.StartItem,
     EndItem = Model.EndItem
 })
+</div>

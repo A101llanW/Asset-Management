@@ -191,7 +191,7 @@ namespace AssetManagement.Application.Helpers
         /// <summary>
         /// 2026-11-12 (Allan 12:58 EAT): Room box on Bulk Label Print. A picked room filters to that room only.
         /// Null when no room was picked (the department filter applies). <paramref name="noMatch"/> is true when the room is
-        /// not one of the caller's rooms (another company, out of scope, not a Room) or is not under the picked department:
+        /// not one of the caller's rooms or classes (another company, out of scope, not a Room/Class) or is not under the picked department:
         /// the caller then returns no assets (never widened to the department or the whole company).
         /// </summary>
         public static IList<int> ResolveRoomIds(int? departmentId, int? roomId, IEnumerable<DepartmentVm> departments, out bool noMatch)
@@ -214,7 +214,9 @@ namespace AssetManagement.Application.Helpers
                 return new List<int>();
             }
 
-            return new List<int> { room.Value };
+            // 2026-11-12 14:05 EAT: a class is a room too. The picked room/class and anything under it (a class with rooms
+            // inside it); a plain room is a leaf, so this is that room only.
+            return DepartmentRoomPicker.SubtreeWithHomerooms(room.Value, list).OrderBy(x => x != room.Value).ThenBy(x => x).ToList();
         }
 
         /// <summary>Positive ids only; anything else means "no filter".</summary>

@@ -18,10 +18,11 @@
     BackLabel = "All assets"
 })
 
-<form class="am-list-toolbar" method="get">
+@* 2026-11-12 14:12 EAT (Allan): live search as you type (live-filter.js, 300 ms); tags match with or without hyphens. *@
+<form class="am-list-toolbar" method="get" data-live-filter-form data-live-filter-debounce="300" data-live-results="#amCustodyLiveResults">
     <div class="row g-2 align-items-end">
         <div class="col-md-5">
-            <input type="text" class="form-control" name="Search" placeholder="Filter by asset tag (primary), name, or serial" value="@Model.Search" data-am-table-filter />
+            <input type="text" class="form-control" name="Search" placeholder="Filter by asset tag (primary), name, or serial" value="@Model.Search" autocomplete="off" />
         </div>
         <div class="col-md-2">
             <select class="form-select" name="pageSize">
@@ -32,10 +33,11 @@
             </select>
         </div>
         <div class="col-md-2 d-grid">
-            <button type="submit" class="btn btn-outline-primary">Apply</button>
+            <button data-live-filter-apply type="submit" class="btn btn-outline-primary">Apply</button>
         </div>
     </div>
 </form>
+<div id="amCustodyLiveResults" data-live-results>
 
 @if (!Model.Items.Any())
 {
@@ -105,3 +107,4 @@ else
         EndItem = Model.EndItem
     })
 }
+</div>

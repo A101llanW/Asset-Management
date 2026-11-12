@@ -194,7 +194,8 @@
                     @if (Html.HasPermission("Assets.View"))
                     {
                         <form class="am-global-search" method="get" action="@TenantUrlHelper.TenantRouteUrl(Url, "Lookup", "AssetScan")" role="search">
-                            <input type="search" class="form-control form-control-sm" name="q" placeholder="Search assets..." aria-label="Search assets" />
+                            <input type="search" class="form-control form-control-sm" name="q" placeholder="Search assets..." aria-label="Search assets" autocomplete="off"
+                                   data-am-asset-suggest="@TenantUrlHelper.TenantRouteUrl(Url, "Suggest", "Search")" />
                         </form>
                     }
                     <div class="am-header-user">
@@ -300,6 +301,10 @@
     *@
     <script src="@Url.Content("~/Scripts/app/site-interactive.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/site-interactive.js")).Ticks"></script>
     <script src="@Url.Content("~/Scripts/app/live-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/live-filter.js")).Ticks"></script>
+    @if (Request.IsAuthenticated)
+    {
+        <script src="@Url.Content("~/Scripts/app/asset-search-suggest.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-search-suggest.js")).Ticks"></script>
+    }
     @if (Request.IsAuthenticated)
     {
         <script src="@Url.Content("~/Scripts/app/am-animations.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/am-animations.js")).Ticks"></script>

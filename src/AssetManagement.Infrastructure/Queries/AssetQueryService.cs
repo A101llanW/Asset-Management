@@ -1256,9 +1256,11 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
                 {
                     // Current custodian name/email (QA2 T3-search-DemoStaff): same-org user rows only, prefix match
                     // on first name, last name, "First Last" and email, evaluated in SQL as a correlated EXISTS.
+                    // 2026-11-12 14:10 EAT: tags also match with hyphens ignored (AssetTagSearch): ACADEMEXAMINAT154 / EXAMINAT15.
                     clauses.Add(@"(
     a.[AssetTag] LIKE @SearchPrefix
-    OR EXISTS (SELECT 1 FROM [AssetTagAlias] al WHERE al.[AssetId] = a.[Id] AND al.[OrganizationId] = a.[OrganizationId] AND al.[IsActive] = 1 AND al.[AliasTag] LIKE @SearchPrefix)
+    OR " + AssetTagSearch.SqlPredicate("a.[AssetTag]") + @"
+    OR EXISTS (SELECT 1 FROM [AssetTagAlias] al WHERE al.[AssetId] = a.[Id] AND al.[OrganizationId] = a.[OrganizationId] AND al.[IsActive] = 1 AND (al.[AliasTag] LIKE @SearchPrefix OR " + AssetTagSearch.SqlPredicate("al.[AliasTag]") + @"))
     OR a.[AssetName] LIKE @SearchPrefix
     OR a.[SerialNumber] LIKE @SearchPrefix
     OR a.[BarcodeOrQRCode] LIKE @SearchPrefix
@@ -1377,6 +1379,8 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
                 ? null
                 : SqlQueryHelper.BuildPrefixPattern(filter.Search);
             SqlQueryHelper.AddParameter(command, "@SearchPrefix", searchPrefix ?? (object)DBNull.Value);
+            SqlQueryHelper.AddParameter(command, AssetTagSearch.ParameterName,
+                (filter == null ? null : AssetTagSearch.BuildCompactPattern(filter.Search)) ?? (object)DBNull.Value);
 
             if (filter == null)
             {
