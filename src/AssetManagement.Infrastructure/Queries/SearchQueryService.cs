@@ -40,6 +40,31 @@ OUTER APPLY (
       )
 ) lk";
 
+        /// <summary>
+        /// 2026-11-12 17:01 EAT (Allan): Scan/Lookup and the header search match the asset NAME anywhere, so "chair" finds
+        /// "Foldable chair". Same rule as the hyphen-free tag search (AssetTagSearch): 3+ characters match anywhere,
+        /// 1-2 characters match the start only. LIKE wildcards in the term are escaped. Tags, serials, departments
+        /// and custodians are unchanged.
+        /// </summary>
+        internal const string NameParameterName = "@NameSearch";
+
+        internal static string BuildNamePattern(string term)
+        {
+            var value = (term ?? string.Empty).Trim();
+            if (value.Length == 0)
+            {
+                return null;
+            }
+
+            if (value.Length > AssetTagSearch.MaxTermLength)
+            {
+                value = value.Substring(0, AssetTagSearch.MaxTermLength);
+            }
+
+            var escaped = value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
+            return value.Length >= AssetTagSearch.MinContainsLength ? "%" + escaped + "%" : escaped + "%";
+        }
+
         private static string BuildSearchSql(bool includeLinked)
         {
             return @"
@@ -57,7 +82,7 @@ SELECT TOP (@MaxResults)
     END AS CustodianName,
     CASE WHEN a.[AssetTag] LIKE @Prefix OR " + AssetTagSearch.SqlPredicate("a.[AssetTag]") + @" OR EXISTS (SELECT 1 FROM [AssetTagAlias] al WHERE al.[AssetId] = a.[Id] AND al.[OrganizationId] = a.[OrganizationId] AND al.[IsActive] = 1 AND (al.[AliasTag] LIKE @Prefix OR " + AssetTagSearch.SqlPredicate("al.[AliasTag]") + @")) THEN 1 ELSE 0 END AS MatchTag,
     CASE WHEN a.[SerialNumber] LIKE @Prefix THEN 1 ELSE 0 END AS MatchSerial,
-    CASE WHEN a.[AssetName] LIKE @Prefix THEN 1 ELSE 0 END AS MatchName,
+    CASE WHEN a.[AssetName] LIKE @NameSearch THEN 1 ELSE 0 END AS MatchName,
     CASE WHEN d.[Name] LIKE @Prefix THEN 1 ELSE 0 END AS MatchDepartment,
     CASE
         WHEN u.[Id] IS NOT NULL AND (
@@ -78,7 +103,7 @@ WHERE a.[OrganizationId] = @OrganizationId
     OR " + AssetTagSearch.SqlPredicate("a.[AssetTag]") + @"
     OR EXISTS (SELECT 1 FROM [AssetTagAlias] al WHERE al.[AssetId] = a.[Id] AND al.[OrganizationId] = a.[OrganizationId] AND al.[IsActive] = 1 AND (al.[AliasTag] LIKE @Prefix OR " + AssetTagSearch.SqlPredicate("al.[AliasTag]") + @"))
     OR a.[SerialNumber] LIKE @Prefix
-    OR a.[AssetName] LIKE @Prefix
+    OR a.[AssetName] LIKE @NameSearch
     OR d.[Name] LIKE @Prefix
     OR (ISNULL(u.[FirstName], '') + ' ' + ISNULL(u.[LastName], '')) LIKE @Prefix
     OR u.[Email] LIKE @Prefix" + (includeLinked ? @"
@@ -129,6 +154,7 @@ ORDER BY a.[AssetTag] ASC, a.[Id] ASC";
                     SqlQueryHelper.AddParameter(command, "@Prefix", SqlQueryHelper.BuildPrefixPattern(query));
                     // 2026-11-12: header search also finds tags typed without hyphens (AssetTagSearch).
                     SqlQueryHelper.AddParameter(command, AssetTagSearch.ParameterName, AssetTagSearch.BuildCompactPattern(query) ?? (object)DBNull.Value);
+                    SqlQueryHelper.AddParameter(command, NameParameterName, BuildNamePattern(query) ?? (object)DBNull.Value);
                     SqlQueryHelper.AddParameter(command, "@MaxResults", take);
 
                     using (var reader = command.ExecuteReader())
