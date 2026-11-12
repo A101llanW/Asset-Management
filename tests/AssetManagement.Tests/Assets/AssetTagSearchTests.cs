@@ -164,6 +164,19 @@ namespace AssetManagement.Tests.Assets
             StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-search-suggest.js\" />", Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj"));
         }
 
+        [Test]
+        public void LiveResults_AreVisibleAfterASwap()
+        {
+            // The register / custody / assignments results cards use .am-fade-content (opacity 0 until am-animations'
+            // scroll observer marks them); nodes swapped in by live-filter.js were never observed and stayed invisible.
+            var src = Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
+            var swap = src.IndexOf("results.innerHTML = next.innerHTML;", StringComparison.Ordinal);
+            var reveal = src.IndexOf("results.querySelectorAll(\".am-fade-content\")", StringComparison.Ordinal);
+            Assert.That(swap, Is.GreaterThan(0));
+            Assert.That(reveal, Is.GreaterThan(swap), "fade cards revealed after the swap");
+            StringAssert.Contains("el.classList.add(\"is-visible\")", src);
+        }
+
         private static object Prop(object data, string name)
         {
             return data.GetType().GetProperty(name).GetValue(data, null);
