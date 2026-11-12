@@ -144,6 +144,8 @@
             resultHostSelector: "#am-scan-result-host",
             statusSelector: "#am-scan-status",
             lookupJsonUrl: "@Model.LookupJsonUrl",
+            @* 2026-11-12 16:15 EAT (QA): Enter on a search opens the full results page (signed-in staff only, not the public QR page). *@
+            fullResultsUrl: "@(string.IsNullOrEmpty(lookupSuggestUrl) ? "" : TenantUrlHelper.TenantRouteUrl(Url, "Lookup", "AssetScan"))",
             hasInitialResult: @(Model.Lookup != null && Model.Lookup.Found ? "true" : "false"),
             detailsFirst: @(scanResultFirst ? "true" : "false"),
             noResultHint: "@Html.Raw(HttpUtility.JavaScriptStringEncode(Model.NoResultHint ?? AssetManagement.Application.Helpers.AssetScanSearchText.NoResultHint(!Model.IsPublicScan, false)))"

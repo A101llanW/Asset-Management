@@ -4548,3 +4548,137 @@ form.am-live-filter-busy [data-live-filter-apply] {
         flex: 1 1 auto;
     }
 }
+
+/* 2026-11-12 16:11 EAT (Allan): compact filter rows so the results start above the fold at 1440x900 with More filters
+   closed. Labels stay above the fields; smaller gaps, 2rem controls, the include checkbox in the free third column,
+   and (register) More filters + View / Per page on one row. Narrow screens still stack (rules above). */
+.am-filter-layout {
+    gap: .4rem;
+    margin-bottom: .5rem;
+}
+.am-filter-search .form-control {
+    min-height: 2.25rem;
+    height: 2.25rem;
+    padding: .3rem .75rem;
+    font-size: .875rem;
+}
+.am-filter-group,
+.am-print-panel {
+    padding-top: .4rem;
+    gap: .15rem 1rem;
+}
+.am-filter-group__title,
+.am-print-panel__title {
+    padding-top: 1.35rem;
+    font-size: .68rem;
+}
+.am-filter-grid,
+.am-print-panel__body {
+    gap: .35rem .9rem;
+}
+.am-filter-layout .am-filter-field .form-control,
+.am-filter-layout .am-filter-field .form-select,
+.am-filter-layout .am-filter-field .input-group > .btn,
+.am-filter-layout .am-filter-presets > .btn,
+.am-print-panel .form-select,
+.am-print-panel .am-print-panel__check .btn,
+.am-action-bar--register .form-select,
+.am-action-bar .am-action-group .btn,
+.am-bulk-toolbar .form-select-sm,
+.am-bulk-toolbar .btn-sm {
+    height: 2rem;
+    min-height: 2rem;
+    padding-top: .2rem;
+    padding-bottom: .2rem;
+    font-size: .82rem;
+    line-height: 1.4;
+}
+.am-action-bar .am-action-group .btn,
+.am-bulk-toolbar .btn-sm {
+    display: inline-flex;
+    align-items: center;
+}
+.am-filter-layout .am-filter-field .form-label,
+.am-print-panel .form-label {
+    font-size: .75rem;
+    margin-bottom: .15rem;
+    line-height: 1.2;
+}
+.am-filter-field--check {
+    display: flex;
+    align-items: flex-end;
+    min-height: 2rem;
+}
+.am-filter-field--check .am-filter-check {
+    margin: 0 0 .4rem;
+}
+.am-more-filters__toggle {
+    padding: .35rem .75rem;
+    font-size: .82rem;
+}
+.am-more-filters__body {
+    padding: 0 .75rem .6rem;
+}
+.am-print-panel {
+    padding: .4rem 0;
+    margin-bottom: .4rem;
+}
+.am-action-bar {
+    gap: .5rem;
+    margin-bottom: .6rem;
+}
+.am-filter-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .5rem .75rem;
+}
+.am-filter-footer > .am-more-filters {
+    flex: 1 1 28rem;
+    min-width: 0;
+}
+.am-filter-footer > .am-action-bar--register {
+    flex: 0 0 auto;
+    padding-top: 0;
+    border-top: 0;
+}
+.am-bulk-toolbar .card-body {
+    padding-top: .4rem !important;
+    padding-bottom: .4rem !important;
+}
+.am-bulk-toolbar [data-am-group-selection-bar] {
+    margin-top: .35rem !important;
+}
+@media (max-width: 575.98px) {
+    .am-filter-group__title,
+    .am-print-panel__title {
+        padding-top: 0;
+    }
+    .am-filter-field--check {
+        min-height: 0;
+    }
+    .am-filter-footer > .am-action-bar--register {
+        flex: 1 1 100%;
+    }
+}
+
+/* 2026-11-12 16:11 EAT (Allan): header search text was invisible while typing. The global ".form-control:focus" rule
+   (same specificity, later in this file) turned the box background light (--am-surface) on focus while the text stayed
+   white. Keep the dark-header look in every state: normal, hover, focus and while the suggestion list is open. */
+.am-global-search .form-control,
+.am-global-search .form-control:hover,
+.am-global-search .form-control:focus,
+.am-global-search .form-control:focus-visible {
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+    caret-color: #fff;
+}
+.am-global-search .form-control:focus,
+.am-global-search .form-control:focus-visible {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(125, 211, 252, 0.85);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+}
+.am-global-search .form-control::placeholder {
+    -webkit-text-fill-color: rgba(255, 255, 255, 0.65);
+}

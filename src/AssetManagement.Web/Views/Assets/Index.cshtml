@@ -106,16 +106,19 @@
                             Small = true,
                             ShowLabels = true
                         })
+                        @* 2026-11-12 16:11 EAT (Allan): compact rows; the include checkbox sits in the free third column. *@
+                        <div class="am-filter-field am-filter-field--check">
+                            <div class="form-check am-filter-check">
+                                <input class="form-check-input" type="checkbox" id="amAssetFilterIncludeSub" data-am-asset-include-sub @(includeSubUnits ? "checked" : null) />
+                                <label class="form-check-label" for="amAssetFilterIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
+                            </div>
+                        </div>
                     </div>
                     <div class="d-none">
                         <input type="hidden" name="DepartmentId" id="amUnitFilterDepartmentId" data-live-filter-watch value="@(listFilter.DepartmentId.HasValue ? listFilter.DepartmentId.Value.ToString() : "")" @(listFilter.DepartmentId.HasValue ? null : "disabled") />
                         <input type="hidden" name="SubDepartmentId" id="amUnitFilterSubDepartmentId" value="@(listFilter.SubDepartmentId.HasValue ? listFilter.SubDepartmentId.Value.ToString() : "")" @(listFilter.SubDepartmentId.HasValue ? null : "disabled") />
                         <input type="hidden" name="FilterRoomId" id="amUnitFilterRoomId" value="@(listFilter.FilterRoomId.HasValue ? listFilter.FilterRoomId.Value.ToString() : "")" @(listFilter.FilterRoomId.HasValue ? null : "disabled") />
                         <input type="hidden" name="IncludeSubUnits" id="amUnitFilterIncludeSubUnits" value="@(listFilter.IncludeSubUnits == false ? "false" : "true")" @(listFilter.IncludeSubUnits.HasValue ? null : "disabled") />
-                    </div>
-                    <div class="form-check am-filter-check">
-                        <input class="form-check-input" type="checkbox" id="amAssetFilterIncludeSub" data-am-asset-include-sub @(includeSubUnits ? "checked" : null) />
-                        <label class="form-check-label" for="amAssetFilterIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
                     </div>
                     @if (listFilter.UnitFilterRejected)
                     {
@@ -164,6 +167,8 @@
                 </div>
             </div>
 
+            @* 2026-11-12 16:11 EAT (Allan): More filters and the View / Per page bar share one row on wide screens. *@
+            <div class="am-filter-footer">
             <div class="am-more-filters" data-am-more-filters>
                 <button type="button" class="am-more-filters__toggle" data-am-more-filters-toggle aria-expanded="false" aria-controls="amAssetMoreFilters">
                     <span class="am-more-filters__chevron" aria-hidden="true"></span>
@@ -237,6 +242,7 @@
                     </div>
                 }
             </div>
+            </div>
         </form>
     </div>
 </div>
@@ -263,14 +269,23 @@
 
 @if (!hasResults)
 {
-    <div class="card card-kpi border-0 shadow-sm">
+    @* 2026-11-12 16:11 EAT (Allan): "No assets match these filters" + Clear filters when the search / filters hide everything;
+       "No assets yet" only when nothing is filtered (the company truly has no assets in this user's scope). *@
+    var filteredEmpty = AssetManagement.Web.Helpers.AssetListEmptyState.HasActiveFilter(listFilter, Model.Search);
+    var emptyTitle = filteredEmpty ? AssetManagement.Web.Helpers.AssetListEmptyState.NoMatchTitle : AssetManagement.Web.Helpers.AssetListEmptyState.NoAssetsTitle;
+    var emptyText = filteredEmpty ? AssetManagement.Web.Helpers.AssetListEmptyState.NoMatchText : AssetManagement.Web.Helpers.AssetListEmptyState.NoAssetsText;
+    <div class="card card-kpi border-0 shadow-sm" data-am-asset-empty="@(filteredEmpty ? "filtered" : "none")">
         <div class="card-body am-empty-state py-5">
             <div class="text-muted mb-3">
                 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </div>
-            <h5 class="fw-bold text-dark am-split-text" data-am-split-text="@(string.IsNullOrWhiteSpace(Model.Search) ? "No assets yet" : "No assets match these filters")">@(string.IsNullOrWhiteSpace(Model.Search) ? "No assets yet" : "No assets match these filters")</h5>
-            <p class="text-muted mb-4 am-text-type" data-am-text-type="@(string.IsNullOrWhiteSpace(Model.Search) ? "Start by creating your first asset record, then use the asset profile to assign it, transfer it, or track maintenance." : "Try adjusting the search, department, or status filters to widen the results.")">@(string.IsNullOrWhiteSpace(Model.Search) ? "Start by creating your first asset record, then use the asset profile to assign it, transfer it, or track maintenance." : "Try adjusting the search, department, or status filters to widen the results.")</p>
-            @if (canCreateAsset)
+            <h5 class="fw-bold text-dark">@emptyTitle</h5>
+            <p class="text-muted mb-4">@emptyText</p>
+            @if (filteredEmpty)
+            {
+                <a class="btn btn-outline-primary" href="@Url.Action("Index", new { view = listViewMode })" data-am-clear-filters>Clear filters</a>
+            }
+            else if (canCreateAsset)
             {
                 <a class="btn btn-primary am-click-spark am-glare-hover" href="@Url.Action("Create")">Create Asset</a>
             }

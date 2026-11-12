@@ -288,6 +288,12 @@
                 return response.json();
             })
             .then(function (data) {
+                // 2026-11-12 16:15 EAT (QA): Enter on a search (not one exact asset) opens the full results page, like
+                // "Press Enter to see all results" says. An exact scan stays on this page so a scanner can scan the next code.
+                if (!data.Found && config.fullResultsUrl && data.SearchResults && data.SearchResults.Assets && data.SearchResults.Assets.length) {
+                    openFullResults(rawCode);
+                    return;
+                }
                 var host = document.querySelector(config.resultHostSelector);
                 if (host) {
                     host.innerHTML = renderResult(data);
@@ -309,8 +315,28 @@
                 }
             })
             .catch(function () {
+                if (config.fullResultsUrl) {
+                    openFullResults(rawCode);
+                    return;
+                }
                 setStatus("Lookup failed \u2014 try again", "error");
             });
+    }
+
+    function fullResultsHref(rawCode) {
+        var base = config.fullResultsUrl || "";
+        return base + (base.indexOf("?") >= 0 ? "&" : "?") + "q=" + encodeURIComponent(String(rawCode || "").trim());
+    }
+
+    function openFullResults(rawCode) {
+        setStatus("Opening all results\u2026", "busy");
+        window.location.href = fullResultsHref(rawCode);
+    }
+
+    function hideSuggestions() {
+        Array.prototype.forEach.call(document.querySelectorAll(".am-asset-suggest"), function (menu) {
+            menu.classList.add("d-none");
+        });
     }
 
     function init(options) {
@@ -341,6 +367,7 @@
         input.addEventListener("keydown", function (event) {
             if (event.key === "Enter") {
                 event.preventDefault();
+                hideSuggestions();
                 lookup(input.value);
             }
         });
@@ -361,6 +388,7 @@
     window.AmAssetScan = {
         init: init,
         lookup: lookup,
+        fullResultsHref: function (rawCode) { return fullResultsHref(rawCode); },
         normalizeCode: normalizeCode,
         toLookupKey: toLookupKey
     };

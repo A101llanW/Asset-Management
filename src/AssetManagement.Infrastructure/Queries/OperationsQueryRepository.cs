@@ -415,6 +415,27 @@ WHERE r.[OrganizationId] = @OrganizationId
             }
         }
 
+        // 2026-11-12 16:15 EAT (QA): /Assignments/List?Search=... returned HTTP 500 because the search clause uses tu.[FirstName] /
+        // tu.[LastName] / tu.[Email] and the COUNT query had no Users join. The count now joins the same tables as the page query.
+        internal static string BuildAssignmentCountSql(string extraWhere)
+        {
+            return @"
+SELECT COUNT(*)
+FROM [AssetAssignment] aa
+INNER JOIN [Asset] a ON a.[Id] = aa.[AssetId]
+LEFT JOIN [Users] tu ON tu.[Id] = aa.[ToUserId]
+LEFT JOIN [Department] td ON td.[Id] = aa.[ToDepartmentId]
+WHERE aa.[OrganizationId] = @OrganizationId
+  AND aa.[IsActive] = 1
+  AND a.[IsActive] = 1
+  AND " + SqlQueryHelper.FormatAssetDepartmentScopeSql("a") + (extraWhere ?? string.Empty);
+        }
+
+        internal static string BuildAssignmentWhereClauseForTests(AssignmentFilterVm filter)
+        {
+            return BuildAssignmentWhereClause(filter);
+        }
+
         private int CountAssignments(
             string extraWhere,
             AssignmentFilterVm filter,
@@ -423,14 +444,7 @@ WHERE r.[OrganizationId] = @OrganizationId
             bool bypassDepartmentScope,
             bool denyDepartmentScope)
         {
-            var sql = @"
-SELECT COUNT(*)
-FROM [AssetAssignment] aa
-INNER JOIN [Asset] a ON a.[Id] = aa.[AssetId]
-WHERE aa.[OrganizationId] = @OrganizationId
-  AND aa.[IsActive] = 1
-  AND a.[IsActive] = 1
-  AND " + SqlQueryHelper.FormatAssetDepartmentScopeSql("a") + extraWhere;
+            var sql = BuildAssignmentCountSql(extraWhere);
 
             using (var connection = _connectionFactory.CreateConnection())
             {

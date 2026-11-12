@@ -75,13 +75,16 @@
                                 Small = true,
                                 ShowLabels = true
                             })
+                            @* 2026-11-12 16:11 EAT (Allan): compact rows; the include checkbox sits in the free third column. *@
+                            <div class="am-filter-field am-filter-field--check">
+                                <div class="form-check am-filter-check">
+                                    <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
+                                    <label class="form-check-label" for="amScanBatchIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
+                                </div>
+                            </div>
                         </div>
                         <input type="hidden" data-am-scan-batch-dept value="" />
                         <input type="hidden" data-am-scan-batch-room value="" />
-                        <div class="form-check am-filter-check">
-                            <input class="form-check-input" type="checkbox" id="amScanBatchIncludeSub" data-am-scan-batch-include-sub checked />
-                            <label class="form-check-label" for="amScanBatchIncludeSub" title="With no room picked, include the sub-departments, classes and rooms under the chosen department or Year">Include sub-departments and rooms</label>
-                        </div>
                     </div>
                 </div>
 

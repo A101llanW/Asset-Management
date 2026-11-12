@@ -389,6 +389,23 @@
         syncActionButtons();
     }
 
+    function hasActiveCandidateFilter() {
+        var selectors = ["[data-am-scan-batch-dept]", "[data-am-scan-batch-room]", "[data-am-scan-batch-category]", "[data-am-scan-batch-type]",
+            "[data-am-scan-batch-subtype]", "[data-am-scan-batch-status]", "[data-am-scan-batch-search]", "[data-am-scan-batch-po]",
+            "[data-am-scan-batch-from]", "[data-am-scan-batch-to]"];
+        for (var i = 0; i < selectors.length; i++) {
+            var el = document.querySelector(selectors[i]);
+            if (el && el.value && String(el.value).trim()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function escapeAttr(value) {
+        return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
     function renderCandidates() {
         var host = document.querySelector("[data-am-scan-batch-candidates]");
         if (!host) {
@@ -396,7 +413,16 @@
         }
 
         if (!candidates.length) {
-            host.innerHTML = '<p class="text-muted small mb-0">No assets matched these filters.</p>';
+            // 2026-11-12 16:11 EAT (Allan): "No assets match these filters" + Clear filters when a filter or search is set;
+            // "No assets yet" only when nothing is filtered. Clear filters reloads the page without any query (no print).
+            if (hasActiveCandidateFilter()) {
+                host.innerHTML = '<div class="am-scan-batch-empty" data-am-scan-batch-empty="filtered"><p class="fw-semibold mb-1">No assets match these filters</p>'
+                    + '<p class="text-muted small mb-2">Nothing matches the current search and filters.</p>'
+                    + '<a class="btn btn-sm btn-outline-primary" data-am-scan-batch-clear-filters href="' + escapeAttr(window.location.pathname) + '">Clear filters</a></div>';
+            } else {
+                host.innerHTML = '<div class="am-scan-batch-empty" data-am-scan-batch-empty="none"><p class="fw-semibold mb-1">No assets yet</p>'
+                    + '<p class="text-muted small mb-0">Start by creating your first asset record; it will show here for label printing.</p></div>';
+            }
             syncActionButtons();
             return;
         }
