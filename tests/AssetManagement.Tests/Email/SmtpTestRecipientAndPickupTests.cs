@@ -86,6 +86,12 @@ namespace AssetManagement.Tests.Email
                 return defaultValue;
             }
 
+            public bool TryGetSetting(string key, out string value)
+            {
+                value = null;
+                return false;
+            }
+
             public void SetSetting(string key, string value, string description)
             {
             }

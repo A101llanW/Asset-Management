@@ -8,6 +8,7 @@
     const string ctrlPlatformUsage = "Usage";
     const string actIndex = "Index";
     const string actEmail = "Email";
+    const string actAnalytics = "Analytics";
 }
 
 <ul class="nav flex-column am-sidebar-menu" id="amSidebarMenu">
@@ -48,6 +49,12 @@
                 <li class="nav-item">
                     <a class="nav-link @Html.SidebarLinkClassForAction(ctrlPlatformSettings, actEmail)" href="@(Url.Action(actEmail, ctrlPlatformSettings, new { area = "Platform" }))">Email Settings</a>
                 </li>
+                if (AssetManagement.Web.Helpers.PlatformAdminHelper.IsPlatformAdmin(User))
+                {
+                <li class="nav-item">
+                    <a class="nav-link @Html.SidebarLinkClassForAction(ctrlPlatformSettings, actAnalytics)" href="@(Url.Action(actAnalytics, ctrlPlatformSettings, new { area = "Platform" }))">GA4 Analytics</a>
+                </li>
+                }
             }
         </ul>
     </li>

@@ -1,6 +1,6 @@
 # GA4 anonymous usage analytics (NanoAssetSuite)
 
-Commits: 78cade7 (feature) + Web.Release.config / docs follow-up on `feature/ga4-anon-analytics`. LOCAL ONLY until Allan says otherwise.
+Commits: 78cade7 (feature) + Web.Release.config / docs follow-up on `feature/ga4-anon-analytics`; SuperAdmin toggle on `feature/ga4-superadmin-setting`. LOCAL ONLY until Allan says otherwise.
 
 ## Config keys (appSettings)
 
@@ -22,6 +22,26 @@ Even with an ID set, GA renders only when the request host is `nanosoft.africa` 
    ```
 
    Do not add `Ga4AllowNonProductionHost` on live. Rollback: remove the line (or set `value=""`).
+
+## SuperAdmin UI (after migration 113)
+
+Platform > **GA4 Analytics** (`/Platform/PlatformSettings/Analytics`). **SuperAdmin only**: the actions carry `[PlatformAdminOnly]` (system "Platform Admin" role) on top of `Platform.Organizations.View`; anyone else gets the 403 page and the menu link is hidden.
+
+| Control | SystemSetting key (OrganizationId IS NULL) | Effect |
+|---|---|---|
+| Enable GA4 analytics | `Ga4Enabled` (`true` / `false`) | `false` = off switch: no banner, no gtag, even with a Web.config ID. |
+| Measurement ID | `Ga4MeasurementId` | Trimmed, upper-cased, must match `^G-[A-Z0-9]+$` (max 32). Blank is allowed. |
+
+Precedence (`Ga4AnalyticsRules.ResolveConfig`):
+
+1. `Ga4Enabled` = `false` -> off.
+2. A valid DB `Ga4MeasurementId` -> used (DB wins).
+3. Otherwise (no row, blank) -> Web.config `Ga4MeasurementId` (fallback, unchanged behaviour).
+4. `Ga4AllowNonProductionHost` is **never** stored in the DB; it stays a local-only Web.config test flag. The host gate is unchanged.
+
+Save clears the platform-settings memo immediately. AuditLog action: `Platform.Ga4Settings.Update` on entity `SystemSetting` / `Ga4` (OrganizationId NULL).
+
+**Schema:** migration `113_SystemSettingPlatformNull.sql` makes `SystemSetting.OrganizationId` nullable (drops and re-creates `IX_SystemSetting_OrganizationId` and `FK_SystemSetting_Organization` around the ALTER) so platform rows can be stored. The site reads GA4 fine without 113 (it just falls back to Web.config); 113 is needed before the first Save. Live kit: `database/scripts/ops/LiveDB_Update_20261112_113` (NOT RUN). 112 stays reserved for sections.
 
 ## Behaviour
 

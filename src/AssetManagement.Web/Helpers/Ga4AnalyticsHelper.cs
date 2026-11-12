@@ -5,6 +5,7 @@ using System.Linq;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.Routing;
+using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Helpers;
 using Newtonsoft.Json;
 
@@ -23,8 +24,8 @@ namespace AssetManagement.Web.Helpers
     }
 
     /// <summary>
-    /// Reads appSettings Ga4MeasurementId (empty/missing = off) and Ga4AllowNonProductionHost (local test only,
-    /// default false) and builds the sanitized page context for the current request.
+    /// Resolves GA4 page context: SuperAdmin DB settings (Ga4Enabled / Ga4MeasurementId) win when present;
+    /// otherwise appSettings Ga4MeasurementId / Ga4AllowNonProductionHost. Host gate unchanged.
     /// </summary>
     public static class Ga4AnalyticsHelper
     {
@@ -43,10 +44,10 @@ namespace AssetManagement.Web.Helpers
             }
 
             var request = viewContext.HttpContext.Request;
-            var measurementId = Ga4AnalyticsRules.NormalizeMeasurementId(ConfigurationManager.AppSettings[Ga4AnalyticsRules.MeasurementIdKey]);
-            var allowAnyHost = Ga4AnalyticsRules.ParseFlag(ConfigurationManager.AppSettings[Ga4AnalyticsRules.AllowNonProductionHostKey]);
+            var config = ResolveRuntimeConfig();
             var host = request.Url != null ? request.Url.Host : null;
-            if (!Ga4AnalyticsRules.ShouldRender(measurementId, host, allowAnyHost))
+            if (!Ga4AnalyticsRules.IsEffectivelyOn(config)
+                || !Ga4AnalyticsRules.ShouldRender(config.MeasurementId, host, config.AllowNonProductionHost))
             {
                 return null;
             }
@@ -76,14 +77,36 @@ namespace AssetManagement.Web.Helpers
 
             return new Ga4PageContext
             {
-                MeasurementId = measurementId,
+                MeasurementId = config.MeasurementId,
                 PagePath = Ga4AnalyticsRules.BuildPagePath(appPath, hasTenant, area, controller, action, id),
                 PageTitle = Ga4AnalyticsRules.BuildPageTitle(area, controller, action),
                 PageReferrer = Ga4AnalyticsRules.SanitizeReferrer(referrer, host, appPath, names.Controllers, names.Areas),
-                AllowNonProductionHost = allowAnyHost,
+                AllowNonProductionHost = config.AllowNonProductionHost,
                 ProductionHosts = Ga4AnalyticsRules.ProductionHosts,
                 ConsentStorageKey = ConsentStorageKey
             };
+        }
+
+        /// <summary>SuperAdmin DB ID when set (Ga4Enabled=false = off), else Web.config Ga4MeasurementId. AllowNonProductionHost always from Web.config.</summary>
+        public static Ga4ResolvedConfig ResolveRuntimeConfig()
+        {
+            var webId = ConfigurationManager.AppSettings[Ga4AnalyticsRules.MeasurementIdKey];
+            var webAllow = ConfigurationManager.AppSettings[Ga4AnalyticsRules.AllowNonProductionHostKey];
+
+            var settings = DependencyResolver.Current != null
+                ? DependencyResolver.Current.GetService<IPlatformSettingsService>()
+                : null;
+            if (settings == null)
+            {
+                return Ga4AnalyticsRules.ResolveConfig(false, null, null, webId, webAllow);
+            }
+
+            string dbEnabled;
+            var dbConfigured = settings.TryGetSetting(Ga4AnalyticsRules.EnabledSettingKey, out dbEnabled);
+            string dbMeasurementId;
+            settings.TryGetSetting(Ga4AnalyticsRules.MeasurementIdKey, out dbMeasurementId);
+
+            return Ga4AnalyticsRules.ResolveConfig(dbConfigured, dbEnabled, dbMeasurementId, webId, webAllow);
         }
 
         public static IHtmlString ToJson(Ga4PageContext context)

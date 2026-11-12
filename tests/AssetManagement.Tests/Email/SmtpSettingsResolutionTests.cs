@@ -232,6 +232,11 @@ namespace AssetManagement.Tests.Email
                 return _values.TryGetValue(key, out value) ? value : defaultValue;
             }
 
+            public bool TryGetSetting(string key, out string value)
+            {
+                return _values.TryGetValue(key, out value);
+            }
+
             public void SetSetting(string key, string value, string description)
             {
                 _values[key] = value;

@@ -137,5 +137,122 @@ namespace AssetManagement.Tests.Helpers
         {
             Assert.AreEqual(expected, Ga4AnalyticsRules.IsValidEventName(name));
         }
+
+        [Test]
+        public void ResolveConfig_NoDbRow_FallsBackToWebConfig()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(false, null, null, "G-TEST000000", "false");
+            Assert.IsFalse(cfg.FromDatabase);
+            Assert.IsTrue(cfg.EnabledFlag);
+            Assert.AreEqual("G-TEST000000", cfg.MeasurementId);
+            Assert.IsFalse(cfg.AllowNonProductionHost);
+            Assert.IsTrue(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+            Assert.IsTrue(Ga4AnalyticsRules.ShouldRender(cfg.MeasurementId, "nanosoft.africa", cfg.AllowNonProductionHost));
+        }
+
+        [Test]
+        public void ResolveConfig_DbEnabledFalse_FullyOffEvenWithIdAndWebConfigId()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(true, "false", "G-B7FDYNVT7G", "G-TEST000000", "true");
+            Assert.IsTrue(cfg.FromDatabase);
+            Assert.IsFalse(cfg.EnabledFlag);
+            Assert.IsNull(cfg.MeasurementId);
+            Assert.IsTrue(cfg.AllowNonProductionHost); // still from Web.config, but unused when off
+            Assert.IsFalse(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+            Assert.IsFalse(Ga4AnalyticsRules.ShouldRender(cfg.MeasurementId, "nanosoft.africa", true));
+            Assert.IsFalse(Ga4AnalyticsRules.ShouldRender(cfg.MeasurementId, "localhost", true));
+        }
+
+        [Test]
+        public void ResolveConfig_DbEnabledTrue_UsesDbMeasurementIdNotWebConfig()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(true, "true", "G-B7FDYNVT7G", "G-TEST000000", "false");
+            Assert.IsTrue(cfg.FromDatabase);
+            Assert.IsTrue(cfg.EnabledFlag);
+            Assert.AreEqual("G-B7FDYNVT7G", cfg.MeasurementId);
+            Assert.IsFalse(cfg.AllowNonProductionHost);
+            Assert.IsTrue(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+            Assert.IsTrue(Ga4AnalyticsRules.ShouldRender(cfg.MeasurementId, "nanosoft.africa", false));
+            Assert.IsFalse(Ga4AnalyticsRules.ShouldRender(cfg.MeasurementId, "localhost", false));
+        }
+
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase(null)]
+        [TestCase("UA-123")]
+        public void ResolveConfig_DbEnabledTrue_BlankOrInvalidDbId_FallsBackToWebConfig(string dbId)
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(true, "true", dbId, "G-TEST000000", "false");
+            Assert.IsFalse(cfg.FromDatabase);
+            Assert.IsTrue(cfg.EnabledFlag);
+            Assert.AreEqual("G-TEST000000", cfg.MeasurementId);
+            Assert.IsTrue(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+        }
+
+        [Test]
+        public void ResolveConfig_DbIdWithoutEnabledRow_StillWinsOverWebConfig()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(false, null, " g-abc123 ", "G-TEST000000", "false");
+            Assert.IsTrue(cfg.FromDatabase);
+            Assert.AreEqual("G-ABC123", cfg.MeasurementId);
+        }
+
+        [Test]
+        public void ResolveConfig_BlankDbId_And_EmptyWebConfig_IsOff()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(true, "true", "", "", "true");
+            Assert.IsFalse(cfg.EnabledFlag);
+            Assert.IsNull(cfg.MeasurementId);
+            Assert.IsFalse(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+        }
+
+        [TestCase("G-B7FDYNVT7G", "G-B7FDYNVT7G")]
+        [TestCase("  g-b7fdynvt7g  ", "G-B7FDYNVT7G")]
+        [TestCase("G-A", "G-A")]
+        [TestCase("g-test000000", "G-TEST000000")]
+        public void MeasurementIdInput_Valid_IsTrimmedAndUpperCased(string raw, string expected)
+        {
+            string normalized;
+            Assert.IsTrue(Ga4AnalyticsRules.TryValidateMeasurementIdInput(raw, out normalized));
+            Assert.AreEqual(expected, normalized);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("    ")]
+        public void MeasurementIdInput_Blank_IsAllowed_AndMeansUseWebConfig(string raw)
+        {
+            string normalized;
+            Assert.IsTrue(Ga4AnalyticsRules.TryValidateMeasurementIdInput(raw, out normalized));
+            Assert.AreEqual(string.Empty, normalized);
+        }
+
+        [TestCase("G-")]
+        [TestCase("G")]
+        [TestCase("UA-12345-1")]
+        [TestCase("GTM-ABCDEF")]
+        [TestCase("G-ABC DEF")]
+        [TestCase("G-ABC_DEF")]
+        [TestCase("G-ABC-DEF")]
+        [TestCase("G-<script>")]
+        [TestCase("G-ÄBC123")]
+        [TestCase("X-ABC123")]
+        [TestCase("G-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456")]
+        public void MeasurementIdInput_Invalid_IsRejected(string raw)
+        {
+            string normalized;
+            Assert.IsFalse(Ga4AnalyticsRules.TryValidateMeasurementIdInput(raw, out normalized));
+            Assert.IsNull(Ga4AnalyticsRules.NormalizeMeasurementId(raw));
+        }
+
+        [Test]
+        public void ResolveConfig_NoDbRow_EmptyWebConfig_IsOff()
+        {
+            var cfg = Ga4AnalyticsRules.ResolveConfig(false, null, null, null, "true");
+            Assert.IsFalse(cfg.FromDatabase);
+            Assert.IsFalse(cfg.EnabledFlag);
+            Assert.IsNull(cfg.MeasurementId);
+            Assert.IsFalse(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
+        }
     }
 }

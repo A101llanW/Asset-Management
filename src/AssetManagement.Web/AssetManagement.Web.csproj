@@ -221,6 +221,7 @@
     <Compile Include="Filters\TenantFilterAttribute.cs" />
     <Compile Include="Filters\TenantLoginRedirect.cs" />
     <Compile Include="Filters\PermissionAuthorizeAttribute.cs" />
+    <Compile Include="Filters\PlatformAdminOnlyAttribute.cs" />
     <Compile Include="Filters\ForbiddenResults.cs" />
     <Compile Include="Filters\AnyPermissionAuthorizeAttribute.cs" />
     <Compile Include="Filters\DashboardAccessAttribute.cs" />
@@ -295,6 +296,7 @@
     <Compile Include="ViewModels\UserInvitationViewModels.cs" />
     <Compile Include="ViewModels\PlatformUserCreateViewModel.cs" />
     <Compile Include="ViewModels\PlatformEmailSettingsViewModel.cs" />
+    <Compile Include="ViewModels\PlatformGa4SettingsViewModel.cs" />
     <Compile Include="ViewModels\CompanySmtpSettingsViewModel.cs" />
     <Compile Include="ViewModels\AssetLabelPrintVm.cs" />
     <Compile Include="ViewModels\AssetTagSettingsVm.cs" />
@@ -565,6 +567,7 @@
     <Content Include="Areas\Platform\Views\Shared\_PlatformNav.cshtml" />
     <Content Include="Areas\Platform\Views\SecurityLogs\Index.cshtml" />
     <Content Include="Areas\Platform\Views\PlatformSettings\Email.cshtml" />
+    <Content Include="Areas\Platform\Views\PlatformSettings\Analytics.cshtml" />
     <Content Include="Areas\Platform\Views\Usage\Index.cshtml" />
     <Content Include="Views\Account\LicenseSuspended.cshtml" />
     <Content Include="Views\Account\LicenseExpired.cshtml" />

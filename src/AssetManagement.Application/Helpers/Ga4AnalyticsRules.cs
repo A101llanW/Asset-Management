@@ -8,16 +8,26 @@ namespace AssetManagement.Application.Helpers
 {
     /// <summary>
     /// GA4 (anonymous usage analytics) rules, kept free of System.Web so they can be unit tested.
-    /// Off by default: nothing is rendered unless the appSetting <see cref="MeasurementIdKey"/> holds a valid
-    /// GA4 measurement ID AND the request host is the production host (or the local-only test flag
+    /// Off by default: nothing is rendered unless a valid GA4 measurement ID is active (Web.config or SuperAdmin DB)
+    /// AND the request host is the production host (or the local-only test flag
     /// <see cref="AllowNonProductionHostKey"/> is "true").
     /// Privacy: page paths are rebuilt from route names only (record ids, GUIDs, tags and the tenant slug become
     /// placeholders); query strings and fragments are never sent; titles are generic controller/action names.
     /// </summary>
     public static class Ga4AnalyticsRules
     {
-        /// <summary>appSettings key for the GA4 measurement ID (e.g. G-XXXXXXXXXX). Missing or empty = analytics off.</summary>
+        /// <summary>appSettings / SystemSetting key for the GA4 measurement ID (e.g. G-XXXXXXXXXX). Missing or empty = analytics off.</summary>
         public const string MeasurementIdKey = "Ga4MeasurementId";
+
+        /// <summary>
+        /// Platform SystemSetting key (OrganizationId IS NULL), set by SuperAdmin on Platform > GA4 Analytics.
+        /// "false" is an explicit off switch (no banner, no gtag, even when Web.config has an ID). "true" or no row = normal:
+        /// the DB measurement ID is used when it is set, otherwise the Web.config ID.
+        /// </summary>
+        public const string EnabledSettingKey = "Ga4Enabled";
+
+        /// <summary>Longest measurement ID accepted (also the form field limit).</summary>
+        public const int MaxMeasurementIdLength = 32;
 
         /// <summary>appSettings key, local verification only: "true" lets GA render on non-production hosts. Default false.</summary>
         public const string AllowNonProductionHostKey = "Ga4AllowNonProductionHost";
@@ -30,7 +40,7 @@ namespace AssetManagement.Application.Helpers
 
         private static readonly string[] ProductionHostNames = { "nanosoft.africa", "www.nanosoft.africa" };
 
-        private static readonly Regex MeasurementIdPattern = new Regex(@"^G-[A-Z0-9]{4,20}$", RegexOptions.CultureInvariant);
+        private static readonly Regex MeasurementIdPattern = new Regex(@"^G-[A-Z0-9]+$", RegexOptions.CultureInvariant);
         private static readonly Regex NumericPattern = new Regex(@"^\d+$", RegexOptions.CultureInvariant);
         private static readonly Regex GuidPattern = new Regex(
             @"^\{?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}\}?$",
@@ -52,7 +62,29 @@ namespace AssetManagement.Application.Helpers
             }
 
             var id = raw.Trim().ToUpperInvariant();
-            return MeasurementIdPattern.IsMatch(id) ? id : null;
+            return id.Length <= MaxMeasurementIdLength && MeasurementIdPattern.IsMatch(id) ? id : null;
+        }
+
+        /// <summary>
+        /// Form validation for the SuperAdmin Measurement ID field: trimmed and upper-cased, then ^G-[A-Z0-9]+$
+        /// (max <see cref="MaxMeasurementIdLength"/>). Blank is allowed and means "use the Web.config ID".
+        /// </summary>
+        public static bool TryValidateMeasurementIdInput(string raw, out string normalized)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                normalized = string.Empty;
+                return true;
+            }
+
+            normalized = NormalizeMeasurementId(raw);
+            if (normalized == null)
+            {
+                normalized = raw.Trim().ToUpperInvariant();
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>Only "true" or "1" enable the flag; anything else (missing, empty, "false", junk) is false.</summary>
@@ -65,6 +97,61 @@ namespace AssetManagement.Application.Helpers
 
             var v = raw.Trim();
             return string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) || v == "1";
+        }
+
+        /// <summary>
+        /// Resolves the effective GA4 config:
+        /// 1. platform Ga4Enabled row = "false" -> fully off (SuperAdmin off switch);
+        /// 2. a valid platform Ga4MeasurementId -> that ID (DB wins);
+        /// 3. otherwise (no row, blank or invalid DB value) -> Web.config Ga4MeasurementId (fallback).
+        /// Ga4AllowNonProductionHost always comes from Web.config (never stored in the DB).
+        /// Host gating is unchanged and applied separately via <see cref="ShouldRender"/>.
+        /// </summary>
+        public static Ga4ResolvedConfig ResolveConfig(
+            bool dbEnabledRowExists,
+            string dbEnabledRaw,
+            string dbMeasurementIdRaw,
+            string webConfigMeasurementId,
+            string webConfigAllowNonProductionHost)
+        {
+            var allowAnyHost = ParseFlag(webConfigAllowNonProductionHost);
+            if (dbEnabledRowExists && !ParseFlag(dbEnabledRaw))
+            {
+                return new Ga4ResolvedConfig
+                {
+                    FromDatabase = true,
+                    EnabledFlag = false,
+                    MeasurementId = null,
+                    AllowNonProductionHost = allowAnyHost
+                };
+            }
+
+            var dbId = NormalizeMeasurementId(dbMeasurementIdRaw);
+            if (dbId != null)
+            {
+                return new Ga4ResolvedConfig
+                {
+                    FromDatabase = true,
+                    EnabledFlag = true,
+                    MeasurementId = dbId,
+                    AllowNonProductionHost = allowAnyHost
+                };
+            }
+
+            var webId = NormalizeMeasurementId(webConfigMeasurementId);
+            return new Ga4ResolvedConfig
+            {
+                FromDatabase = false,
+                EnabledFlag = webId != null,
+                MeasurementId = webId,
+                AllowNonProductionHost = allowAnyHost
+            };
+        }
+
+        /// <summary>True when a valid measurement ID is active for rendering (DB or Web.config) before host gating.</summary>
+        public static bool IsEffectivelyOn(Ga4ResolvedConfig config)
+        {
+            return config != null && !string.IsNullOrEmpty(config.MeasurementId);
         }
 
         public static bool IsProductionHost(string host)
@@ -307,5 +394,21 @@ namespace AssetManagement.Application.Helpers
             var n = (name ?? string.Empty).Trim();
             return RouteNamePattern.IsMatch(n) ? n : ValuePlaceholder;
         }
+    }
+
+    /// <summary>Effective GA4 settings after DB-vs-Web.config precedence (host gate still applied separately).</summary>
+    public sealed class Ga4ResolvedConfig
+    {
+        /// <summary>True when the result came from the platform SystemSetting rows (DB ID in use, or the SuperAdmin off switch).</summary>
+        public bool FromDatabase { get; set; }
+
+        /// <summary>False only for the SuperAdmin off switch, or when neither the DB nor Web.config has a valid ID.</summary>
+        public bool EnabledFlag { get; set; }
+
+        /// <summary>Normalized measurement ID, or null when off / invalid.</summary>
+        public string MeasurementId { get; set; }
+
+        /// <summary>Always from Web.config Ga4AllowNonProductionHost (never stored in DB).</summary>
+        public bool AllowNonProductionHost { get; set; }
     }
 }
