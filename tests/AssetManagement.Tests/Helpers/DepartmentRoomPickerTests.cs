@@ -42,6 +42,14 @@ namespace AssetManagement.Tests.Helpers
         private const int OldIt = 299;
         private const int OldLab = 300;
         private const int ForeignRoom = 9999;
+        // 2026-11-12 14:05 EAT (Allan): classes are rooms. A Year with real Class units (other tenants / live may still have
+        // them; Test-WF's classes were converted to rooms under "Grade N homerooms"), and a room inside a class.
+        private const int Year8 = 2801;
+        private const int Class8A = 2811;
+        private const int Class8B = 2812;
+        private const int Store8A = 2813;
+        private const int OldYear = 2820;
+        private const int OldClass = 2821;
 
         private static DepartmentVm D(int id, string name, string code, DepartmentKind kind, int? parentId = null, bool active = true)
         {
@@ -67,7 +75,13 @@ namespace AssetManagement.Tests.Helpers
                 D(Room7A, "Grade 7A", "G07A", DepartmentKind.Room, Year7Homerooms),
                 D(Room7B, "Grade 7B", "G07B", DepartmentKind.Room, Year7Homerooms),
                 D(OldIt, "Old IT", "OLDIT", DepartmentKind.Administrative, null, false),
-                D(OldLab, "Old lab", "OLDLAB", DepartmentKind.Room, OldIt)
+                D(OldLab, "Old lab", "OLDLAB", DepartmentKind.Room, OldIt),
+                D(Year8, "Grade 8", "G08", DepartmentKind.Grade),
+                D(Class8A, "8A", "G08A", DepartmentKind.Class, Year8),
+                D(Class8B, "8B", "G08B", DepartmentKind.Class, Year8),
+                D(Store8A, "8A store", "G08AST", DepartmentKind.Room, Class8A),
+                D(OldYear, "Grade 17", "G17", DepartmentKind.Grade, null, false),
+                D(OldClass, "17C", "G17C", DepartmentKind.Class, OldYear, false)
             };
         }
 
@@ -122,7 +136,7 @@ namespace AssetManagement.Tests.Helpers
             var options = DepartmentRoomPicker.Build(TestWf());
 
             CollectionAssert.AreEquivalent(
-                new[] { BiologyLab, PhysicsLab, Examinations, Bursar, Wellness, Room7A, Room7B },
+                new[] { BiologyLab, PhysicsLab, Examinations, Bursar, Wellness, Room7A, Room7B, Class8A, Class8B, Store8A },
                 options.Rooms.Select(x => x.Id).ToList());
             Assert.AreEqual(Science, Room(options, BiologyLab).DepartmentId, "nearest department above the room");
             Assert.AreEqual(Physics, Room(options, PhysicsLab).DepartmentId);
@@ -147,6 +161,92 @@ namespace AssetManagement.Tests.Helpers
             {
                 CollectionAssert.Contains(subtree, room.Id, room.Name);
             }
+        }
+
+        [Test]
+        public void ClassesAreRooms_DepartmentBoxHasYearsNotClasses_RoomBoxHasTheClasses()
+        {
+            var options = DepartmentRoomPicker.Build(TestWf());
+            var deptIds = options.Departments.Select(x => x.Id).ToList();
+
+            CollectionAssert.Contains(deptIds, Year8);
+            Assert.AreEqual("Year", Dept(options, Year8).Kind);
+            Assert.AreEqual("Year 8", Dept(options, Year8).Name, "Grade is shown as Year");
+            Assert.AreEqual(0, Dept(options, Year8).Depth);
+            CollectionAssert.IsEmpty(options.Departments.Where(x => x.Kind == "Class"), "classes are not in the Department box");
+            CollectionAssert.DoesNotContain(deptIds, Class8A);
+            CollectionAssert.DoesNotContain(deptIds, OldYear, "inactive Year hidden");
+
+            Assert.AreEqual("Class", Room(options, Class8A).Kind);
+            Assert.AreEqual(Year8, Room(options, Class8A).DepartmentId, "a class picked first fills its Year");
+            Assert.AreEqual(Year8, Room(options, Class8B).DepartmentId);
+            Assert.AreEqual(Year8, Room(options, Store8A).DepartmentId, "a room inside a class fills the Year, not the class");
+            CollectionAssert.AreEquivalent(new[] { Class8A, Year8 }, Room(options, Store8A).AncestorIds);
+            CollectionAssert.DoesNotContain(options.Rooms.Select(x => x.Id).ToList(), OldClass, "class of an inactive Year hidden");
+
+            // The Room list for Year 8 (rooms whose AncestorIds contain it) = what Room empty on Year 8 covers.
+            var yearRooms = options.Rooms.Where(r => r.AncestorIds.Contains(Year8)).Select(r => r.Id).ToList();
+            CollectionAssert.AreEquivalent(new[] { Class8A, Class8B, Store8A }, yearRooms);
+            var subtree = PrintCandidateQuery.ResolveDepartmentIds(Year8, true, TestWf());
+            CollectionAssert.IsSubsetOf(yearRooms, subtree);
+        }
+
+        [Test]
+        public void ClassesAreRooms_ClassFilter_ReturnsThatClass_OnBothPages()
+        {
+            var units = TestWf();
+            Assert.IsTrue(DepartmentRoomPicker.IsRoomUnder(Class8B, Year8, units));
+            Assert.IsTrue(DepartmentRoomPicker.IsVisibleRoom(Class8B, units));
+            Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(Class8B, Academics, units));
+            Assert.IsFalse(DepartmentRoomPicker.IsVisibleRoom(Year8, units), "a Year is not a room");
+
+            bool noMatch;
+            CollectionAssert.AreEqual(new[] { Class8B }, PrintCandidateQuery.ResolveRoomIds(Year8, Class8B, units, out noMatch));
+            Assert.IsFalse(noMatch);
+            CollectionAssert.AreEqual(new[] { Class8A, Store8A }, PrintCandidateQuery.ResolveRoomIds(Year8, Class8A, units, out noMatch),
+                "a class covers itself and a room inside it");
+            CollectionAssert.AreEqual(new[] { Class8B }, PrintCandidateQuery.ResolveRoomIds(null, Class8B, units, out noMatch), "class first");
+            PrintCandidateQuery.ResolveRoomIds(Academics, Class8B, units, out noMatch);
+            Assert.IsTrue(noMatch, "class not under the chosen department: nothing, never widened");
+
+            var register = AssetUnitFilter.Apply(new AssetFilterVm { DepartmentId = Year8, FilterRoomId = Class8B, IncludeSubUnits = true }, units);
+            Assert.IsFalse(register.UnitFilterRejected);
+            Assert.AreEqual(Class8B, register.FilterRoomId);
+            CollectionAssert.AreEqual(new[] { Class8B }, register.UnitDepartmentIds);
+
+            var classFirst = AssetUnitFilter.Apply(new AssetFilterVm { FilterRoomId = Class8A, IncludeSubUnits = true }, units);
+            Assert.IsFalse(classFirst.UnitFilterRejected);
+            Assert.AreEqual(Year8, classFirst.DepartmentId, "deep link with only the class fills its Year");
+            CollectionAssert.AreEquivalent(new[] { Class8A, Store8A }, classFirst.UnitDepartmentIds);
+
+            var year = AssetUnitFilter.Apply(new AssetFilterVm { DepartmentId = Year8, IncludeSubUnits = true }, units);
+            CollectionAssert.IsSubsetOf(new[] { Year8, Class8A, Class8B, Store8A }, year.UnitDepartmentIds, "Room empty = the whole Year");
+
+            var foreignYear = AssetUnitFilter.Apply(new AssetFilterVm { DepartmentId = Academics, FilterRoomId = Class8B, IncludeSubUnits = true }, units);
+            Assert.IsTrue(foreignYear.UnitFilterRejected);
+            Assert.IsNull(foreignYear.FilterRoomId);
+        }
+
+        [Test]
+        public void ClassesAreRooms_PrintCandidates_ClassPicked_FiltersToThatClass()
+        {
+            var assets = new Mock<IAssetService>();
+            AssetFilterVm seen = null;
+            assets.Setup(a => a.GetAssetListPage(It.IsAny<AssetFilterVm>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>()))
+                .Callback<AssetFilterVm, string, string, int, int>((f, s, d, p, n) => seen = f)
+                .Returns(new AssetListPageVm { TotalCount = 3 });
+            var controller = new AssetScanController(assets.Object, Departments().Object);
+
+            controller.PrintCandidates(Year8, null, null, roomId: Class8B);
+            Assert.AreEqual(Class8B, seen.DepartmentId);
+            Assert.IsNull(seen.DepartmentIds, "only the class, not the whole Year");
+
+            controller.PrintCandidates(null, null, null, roomId: Class8A);
+            Assert.IsNull(seen.DepartmentId);
+            CollectionAssert.AreEquivalent(new[] { Class8A, Store8A }, seen.DepartmentIds);
+
+            controller.PrintCandidates(Year8, null, null);
+            CollectionAssert.IsSubsetOf(new[] { Year8, Class8A, Class8B, Store8A }, seen.DepartmentIds, "Room empty = the whole Year");
         }
 
         [Test]
@@ -175,7 +275,7 @@ namespace AssetManagement.Tests.Helpers
             Assert.IsTrue(DepartmentRoomPicker.IsRoomUnder(Room7A, Year7, units));
             Assert.IsTrue(DepartmentRoomPicker.IsRoomUnder(Examinations, Academics, units));
             Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(PhysicsLab, Administration, units));
-            Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(Science, Academics, units), "only rooms count");
+            Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(Science, Academics, units), "only rooms and classes count");
             Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(ForeignRoom, Academics, units), "another company's room");
             Assert.IsFalse(DepartmentRoomPicker.IsRoomUnder(BiologyLab, 8888, units), "unknown department");
         }

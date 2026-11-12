@@ -299,7 +299,7 @@ namespace AssetManagement.Application.Services
                     (x.MaintenanceTicketNumber != null && x.MaintenanceTicketNumber.ToLowerInvariant().Contains(term))
                     || (x.ReportedIssue != null && x.ReportedIssue.ToLowerInvariant().Contains(term))
                     || (assets.ContainsKey(x.AssetId) && (
-                        (assets[x.AssetId].AssetTag != null && assets[x.AssetId].AssetTag.ToLowerInvariant().Contains(term))
+                        (assets[x.AssetId].AssetTag != null && (assets[x.AssetId].AssetTag.ToLowerInvariant().Contains(term) || AssetTagSearch.Matches(assets[x.AssetId].AssetTag, term)))
                         || (assets[x.AssetId].AssetName != null && assets[x.AssetId].AssetName.ToLowerInvariant().Contains(term)))));
             }
 

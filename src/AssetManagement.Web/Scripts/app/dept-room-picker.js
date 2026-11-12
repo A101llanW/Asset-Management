@@ -6,6 +6,8 @@
     // - Department box: every non-room unit in tree order, indented by depth (like the Departments screen).
     // - Room box: only rooms of the chosen department (any depth below it, including homerooms shown under a Year);
     //   all rooms when no department is chosen. Single choice. Room empty = the whole department.
+    // - 2026-11-12 14:05 EAT: classes are rooms. Years are in the Department box and their classes in the Room box
+    //   (the server puts DepartmentKind Class and Room in Rooms); picking a class first fills its Year.
     // - Picking a room first fills in its department (same idea as Type filling Category).
     // - Picking another department drops a room that is not under it; clearing the department clears the room.
     // Options come from the server (DepartmentRoomPicker.Build: this user's company and scope only):

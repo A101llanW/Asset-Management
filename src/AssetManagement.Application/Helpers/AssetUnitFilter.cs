@@ -89,8 +89,9 @@ namespace AssetManagement.Application.Helpers
             {
                 DepartmentVm candidate;
                 DepartmentVm parent = null;
+                // 2026-11-12 14:05 EAT: classes are rooms (Room box), see DepartmentRoomPicker.IsRoomLike.
                 var found = byId.TryGetValue(filter.FilterRoomId.Value, out candidate)
-                    && candidate.DepartmentKind == DepartmentKind.Room;
+                    && DepartmentRoomPicker.IsRoomLike(candidate.DepartmentKind);
                 if (found && candidate.ParentDepartmentId.HasValue)
                 {
                     byId.TryGetValue(candidate.ParentDepartmentId.Value, out parent);
@@ -164,7 +165,8 @@ namespace AssetManagement.Application.Helpers
 
             var include = filter.IncludeSubUnits ?? true;
             filter.IncludeSubUnits = include;
-            filter.UnitDepartmentIds = room != null || !include
+            // A picked room or class covers itself and anything under it (a room is a leaf; a class may hold rooms).
+            filter.UnitDepartmentIds = !include
                 ? new List<int> { unit.Id }
                 : DepartmentRoomPicker.SubtreeWithHomerooms(unit.Id, byId.Values);
             return filter;

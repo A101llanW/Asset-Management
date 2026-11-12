@@ -154,7 +154,7 @@ namespace AssetManagement.Application.Services
                     (x.IncidentNumber != null && x.IncidentNumber.ToLowerInvariant().Contains(term))
                     || (x.Description != null && x.Description.ToLowerInvariant().Contains(term))
                     || (assets.ContainsKey(x.AssetId) && (
-                        (assets[x.AssetId].AssetTag != null && assets[x.AssetId].AssetTag.ToLowerInvariant().Contains(term))
+                        (assets[x.AssetId].AssetTag != null && (assets[x.AssetId].AssetTag.ToLowerInvariant().Contains(term) || AssetTagSearch.Matches(assets[x.AssetId].AssetTag, term)))
                         || (assets[x.AssetId].AssetName != null && assets[x.AssetId].AssetName.ToLowerInvariant().Contains(term)))));
             }
 

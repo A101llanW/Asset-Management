@@ -80,13 +80,14 @@
         <div class="card card-kpi mb-3">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <span>Assets in this sub-type</span>
-                <form method="get" class="d-flex gap-2" action="@Url.Action("Details", new { id = subType.Id })">
+                @* 2026-11-12 14:12 EAT (Allan): live search as you type (live-filter.js, 300 ms); tags match with or without hyphens. *@
+                <form method="get" class="d-flex gap-2" action="@Url.Action("Details", new { id = subType.Id })" data-live-filter-form data-live-filter-debounce="300" data-live-results="#amSubTypeAssetsLiveResults">
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <input type="text" class="form-control form-control-sm" name="search" value="@Model.Search" placeholder="Search tag, name or serial" aria-label="Search assets" />
-                    <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+                    <input type="text" class="form-control form-control-sm" name="search" value="@Model.Search" placeholder="Search tag, name or serial" aria-label="Search assets" autocomplete="off" />
+                    <button data-live-filter-apply type="submit" class="btn btn-sm btn-outline-primary">Search</button>
                 </form>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-0" id="amSubTypeAssetsLiveResults" data-live-results>
                 @if (page.Items.Count == 0)
                 {
                     <p class="text-muted mb-0 p-3">@(string.IsNullOrWhiteSpace(Model.Search) ? "No active assets are recorded under this sub-type yet." : "No assets match this search.")</p>
@@ -131,9 +132,9 @@
                         </table>
                     </div>
                 }
+                @Html.Partial("_Pagination", new AssetManagement.Web.ViewModels.PaginationViewModel { Page = page.Page, TotalPages = Model.TotalPages, TotalCount = page.TotalCount, StartItem = startItem, EndItem = endItem })
             </div>
         </div>
-        @Html.Partial("_Pagination", new AssetManagement.Web.ViewModels.PaginationViewModel { Page = page.Page, TotalPages = Model.TotalPages, TotalCount = page.TotalCount, StartItem = startItem, EndItem = endItem })
         <div class="card card-kpi mt-3">
             <div class="card-header">Specifications</div>
             <div class="card-body">

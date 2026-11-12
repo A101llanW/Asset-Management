@@ -3,6 +3,10 @@
 
 @{
     ViewBag.Title = Model.IsPublicScan ? "Asset Information" : "Scan Asset";
+    // 2026-11-12 14:12 EAT: live suggestions while typing for signed-in users with Assets.View (not on the public QR page).
+    var lookupSuggestUrl = !Model.IsPublicScan && Request.IsAuthenticated && Html.HasPermission("Assets.View")
+        ? TenantUrlHelper.TenantRouteUrl(Url, "Suggest", "Search")
+        : string.Empty;
     Layout = Model.IsPublicScan
         ? "~/Views/Shared/_PublicLayout.cshtml"
         : "~/Views/Shared/_Layout.cshtml";
@@ -83,6 +87,7 @@
                 <label class="visually-hidden" for="code">Scan or type code</label>
                 <input class="am-scan-input form-control form-control-lg" id="code" name="code"
                        type="text" @Html.Raw(scanAutofocusAttr) autocomplete="off" inputmode="text"
+                       data-am-asset-suggest="@lookupSuggestUrl"
                        placeholder="@(Model.SearchPlaceholder ?? AssetManagement.Application.Helpers.AssetScanSearchText.Placeholder(!Model.IsPublicScan, false))" value="@Model.InitialCode" />
             </div>
 

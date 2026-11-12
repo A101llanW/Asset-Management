@@ -1,3 +1,4 @@
+using AssetManagement.Application.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -30,7 +31,7 @@ WHERE m.[OrganizationId] = @OrganizationId
                     AND (sd.[Id] = m.[FromDepartmentId] OR sd.[Id] = m.[ToDepartmentId])))
   AND (@Search IS NULL OR EXISTS (SELECT 1 FROM [Asset] sa
                                   WHERE sa.[Id] = m.[AssetId]
-                                    AND (sa.[AssetTag] LIKE @Search OR sa.[AssetName] LIKE @Search OR sa.[SerialNumber] LIKE @Search)))";
+                                    AND (sa.[AssetTag] LIKE @Search OR REPLACE(sa.[AssetTag], N'-', N'') LIKE @SearchTagCompact OR sa.[AssetName] LIKE @Search OR sa.[SerialNumber] LIKE @Search)))";
 
         private const string CountSql = "SELECT COUNT(*) FROM [AssetMovement] m" + WhereSql + ";";
 
@@ -160,6 +161,9 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;";
             command.Parameters.Add("@Search", SqlDbType.NVarChar, 210).Value = string.IsNullOrWhiteSpace(filter.AssetSearch)
                 ? (object)DBNull.Value
                 : "%" + EscapeLike(filter.AssetSearch.Trim()) + "%";
+            // 2026-11-12: tag typed without hyphens (AssetTagSearch).
+            command.Parameters.Add(AssetTagSearch.ParameterName, SqlDbType.NVarChar, 210).Value =
+                (object)AssetTagSearch.BuildCompactPattern(filter.AssetSearch) ?? DBNull.Value;
         }
 
         private static string EscapeLike(string value)

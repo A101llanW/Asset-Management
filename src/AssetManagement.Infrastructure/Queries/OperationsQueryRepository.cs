@@ -458,7 +458,7 @@ WHERE aa.[OrganizationId] = @OrganizationId
             {
                 if (!string.IsNullOrWhiteSpace(filter.Search))
                 {
-                    clauses.Add("AND (r.[Justification] LIKE @SearchContains OR r.[RequestedAssetTag] LIKE @SearchContains OR ra.[AssetName] LIKE @SearchContains)");
+                    clauses.Add("AND (r.[Justification] LIKE @SearchContains OR r.[RequestedAssetTag] LIKE @SearchContains OR " + AssetTagSearch.SqlPredicate("r.[RequestedAssetTag]") + " OR ra.[AssetName] LIKE @SearchContains)");
                 }
 
                 if (filter.Status.HasValue)
@@ -486,6 +486,8 @@ WHERE aa.[OrganizationId] = @OrganizationId
                 ? null
                 : SqlQueryHelper.BuildContainsPattern(filter.Search);
             SqlQueryHelper.AddParameter(command, "@SearchContains", searchPattern ?? (object)DBNull.Value);
+            SqlQueryHelper.AddParameter(command, AssetTagSearch.ParameterName,
+                (filter == null ? null : AssetTagSearch.BuildCompactPattern(filter.Search)) ?? (object)DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@Status",
                 filter != null && filter.Status.HasValue ? (object)(int)filter.Status.Value : DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@FilterDepartmentId",
@@ -522,6 +524,7 @@ WHERE aa.[OrganizationId] = @OrganizationId
             {
                 clauses.Add(@"AND (
     a.[AssetTag] LIKE @SearchContains
+    OR " + AssetTagSearch.SqlPredicate("a.[AssetTag]") + @"
     OR a.[AssetName] LIKE @SearchContains
     OR tu.[FirstName] LIKE @SearchContains
     OR tu.[LastName] LIKE @SearchContains
@@ -553,6 +556,8 @@ WHERE aa.[OrganizationId] = @OrganizationId
                 ? null
                 : SqlQueryHelper.BuildContainsPattern(filter.Search);
             SqlQueryHelper.AddParameter(command, "@SearchContains", searchPattern ?? (object)DBNull.Value);
+            SqlQueryHelper.AddParameter(command, AssetTagSearch.ParameterName,
+                (filter == null ? null : AssetTagSearch.BuildCompactPattern(filter.Search)) ?? (object)DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@FilterDepartmentId",
                 filter != null && filter.DepartmentId.HasValue ? (object)filter.DepartmentId.Value : DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@CustodianUserId",

@@ -153,6 +153,48 @@ test("initial state from the server keeps department and room (deep link)", func
     assert.deepStrictEqual(picker.filterParams(roomOnly), { departmentId: "247", roomId: "248" });
 });
 
+// 2026-11-12 14:05 EAT (Allan): classes are rooms. Years are in the Department box, their classes in the Room box.
+var YEARCLASS = {
+    Departments: [
+        { Id: 1456, Name: "Academics", Path: "Academics", Kind: "Department", Depth: 0, ParentId: null },
+        { Id: 801, Name: "Year 8", Path: "Year 8", Kind: "Year", Depth: 0, ParentId: null },
+        { Id: 901, Name: "Year 9", Path: "Academics > Year 9", Kind: "Year", Depth: 1, ParentId: 1456 }
+    ],
+    Rooms: [
+        { Id: 811, Name: "8A", Path: "Year 8 > 8A", Kind: "Class", DepartmentId: 801, AncestorIds: [801] },
+        { Id: 812, Name: "8B", Path: "Year 8 > 8B", Kind: "Class", DepartmentId: 801, AncestorIds: [801] },
+        { Id: 813, Name: "8A store", Path: "Year 8 > 8A > 8A store", Kind: "Room", DepartmentId: 801, AncestorIds: [811, 801] },
+        { Id: 911, Name: "9A", Path: "Academics > Year 9 > 9A", Kind: "Class", DepartmentId: 901, AncestorIds: [901, 1456] }
+    ]
+};
+var yc = picker.createIndex(YEARCLASS);
+
+test("classes are rooms: Department box has Years (indented where they sit), no classes", function () {
+    var list = picker.suggestDepartments(yc, "");
+    assert.deepStrictEqual(ids(list), [1456, 801, 901]);
+    assert.strictEqual(list[2].depth, 1, "Year 9 sits under Academics");
+    assert.ok(list.every(function (d) { return d.kind !== "Class" && d.kind !== "Room"; }));
+});
+
+test("classes are rooms: a Year lists its classes (and rooms under them) in the Room box", function () {
+    var s = picker.createState(yc);
+    picker.selectDepartment(s, yc, { Id: 801 });
+    assert.deepStrictEqual(ids(picker.suggestRooms(yc, s, "")), [811, 812, 813]);
+    assert.strictEqual(picker.suggestRooms(yc, s, "")[0].kind, "Class");
+    picker.selectDepartment(s, yc, { Id: 1456 });
+    assert.deepStrictEqual(ids(picker.suggestRooms(yc, s, "")), [911], "a parent department lists the classes of its Years");
+});
+
+test("classes are rooms: class picked first fills its Year; Room empty = whole Year", function () {
+    var s = picker.createState(yc);
+    picker.selectRoom(s, yc, { Id: 812 });
+    assert.deepStrictEqual(picker.filterParams(s), { departmentId: "801", roomId: "812" });
+    picker.clear(s, "room");
+    assert.deepStrictEqual(picker.filterParams(s), { departmentId: "801", roomId: null });
+    picker.selectRoom(s, yc, { Id: 911 });
+    assert.deepStrictEqual(picker.filterParams(s), { departmentId: "901", roomId: "911" }, "a class of another Year switches the Year");
+});
+
 test("the module has no network or printer calls", function () {
     var src = require("fs").readFileSync(path.join(repo, "src", "AssetManagement.Web", "Scripts", "app", "dept-room-picker.js"), "utf8");
     ["fetch(", "XMLHttpRequest", "9100", "BrowserPrint", ".send("].forEach(function (bad) {

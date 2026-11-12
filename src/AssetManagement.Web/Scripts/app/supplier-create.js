@@ -471,6 +471,9 @@
             state.pageSize = pageSizeSelect ? parseInt(pageSizeSelect.value, 10) || 10 : 10;
         }
 
+        // 2026-11-12 14:12 EAT (Allan): live search; only the newest response is shown.
+        var liveSeq = 0;
+
         function loadAssets() {
             if (!searchUrl) {
                 showError("Asset search is not configured.");
@@ -479,6 +482,7 @@
 
             showError("");
             setLoading(true);
+            var seq = ++liveSeq;
 
             fetch(searchUrl + "?" + buildCatalogAssetQuery(state), {
                 credentials: "same-origin",
@@ -491,12 +495,18 @@
                     return response.json();
                 })
                 .then(function (data) {
+                    if (seq !== liveSeq) {
+                        return;
+                    }
                     setLoading(false);
                     renderRows(data.items || []);
                     updatePagination(data);
                     updateSortIndicators();
                 })
                 .catch(function () {
+                    if (seq !== liveSeq) {
+                        return;
+                    }
                     setLoading(false);
                     renderRows([]);
                     showError("Could not load assets. Try again.");
@@ -515,6 +525,31 @@
                 readFiltersFromForm();
                 state.page = 1;
                 loadAssets();
+            });
+            // 2026-11-12 14:12 EAT (Allan): live as you type (300 ms after the last key), no Search click needed;
+            // the department / status / page-size selects reload at once. Tags match with or without hyphens (server side).
+            var liveInput = byId("catalog-asset-picker-search");
+            var liveTimer = null;
+            var liveReload = function () {
+                readFiltersFromForm();
+                state.page = 1;
+                loadAssets();
+            };
+            if (liveInput) {
+                liveInput.addEventListener("input", function () {
+                    if (liveTimer) {
+                        clearTimeout(liveTimer);
+                    }
+                    liveTimer = setTimeout(function () {
+                        liveTimer = null;
+                        liveReload();
+                    }, 300);
+                });
+            }
+            filterForm.addEventListener("change", function (event) {
+                if (event.target !== liveInput) {
+                    liveReload();
+                }
             });
         }
 

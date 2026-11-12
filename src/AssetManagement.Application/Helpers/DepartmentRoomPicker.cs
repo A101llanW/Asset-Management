@@ -14,10 +14,19 @@ namespace AssetManagement.Application.Helpers
     /// for a department matches the rooms that "Room empty = whole department" covers.
     /// Built from the caller's company- and scope-filtered departments only; inactive units (and units under an inactive
     /// parent) are left out by <see cref="DepartmentTreeHelper.BuildTreeOptions"/>.
+    /// 2026-11-12 14:05 EAT (Allan): classes are rooms. Years behave like departments (Department box) and classes like
+    /// rooms (Room box): <see cref="IsRoomLike"/> = DepartmentKind.Room or DepartmentKind.Class. Picking a class first fills
+    /// its Year; Room empty on a Year = the Year and everything under it.
     /// </summary>
     public static class DepartmentRoomPicker
     {
         private const int MaxDepth = 32;
+
+        /// <summary>Room box units: rooms and classes (2026-11-12: "classes are rooms").</summary>
+        public static bool IsRoomLike(DepartmentKind kind)
+        {
+            return kind == DepartmentKind.Room || kind == DepartmentKind.Class;
+        }
 
         public static DepartmentRoomOptionsVm Build(IEnumerable<DepartmentVm> visibleDepartments)
         {
@@ -37,11 +46,12 @@ namespace AssetManagement.Application.Helpers
                 }
 
                 var displayChain = DisplayAncestors(unit, byId, aliasMap).Where(shownIds.Contains).ToList();
+                var departmentChain = displayChain.Where(id => !IsRoomLike(byId[id].DepartmentKind)).ToList();
                 var name = GradeDisplay.ToYear(unit.Name ?? string.Empty);
                 var path = GradeDisplay.ToYear(pair.Value ?? string.Empty);
-                if (unit.DepartmentKind == DepartmentKind.Room)
+                if (IsRoomLike(unit.DepartmentKind))
                 {
-                    var departmentId = displayChain.FirstOrDefault(id => byId[id].DepartmentKind != DepartmentKind.Room);
+                    var departmentId = departmentChain.FirstOrDefault();
                     result.Rooms.Add(new DepartmentRoomOptionVm
                     {
                         Id = unit.Id,
@@ -60,8 +70,8 @@ namespace AssetManagement.Application.Helpers
                         Name = name,
                         Path = path,
                         Kind = AssetUnitFilter.KindLabel(unit.DepartmentKind),
-                        Depth = displayChain.Count,
-                        ParentId = displayChain.Count > 0 ? displayChain[0] : (int?)null
+                        Depth = departmentChain.Count,
+                        ParentId = departmentChain.Count > 0 ? departmentChain[0] : (int?)null
                     });
                 }
             }
@@ -70,7 +80,7 @@ namespace AssetManagement.Application.Helpers
         }
 
         /// <summary>
-        /// True when <paramref name="roomId"/> is a room the caller can see and <paramref name="departmentId"/> is one of its
+        /// True when <paramref name="roomId"/> is a room or class the caller can see and <paramref name="departmentId"/> is one of its
         /// ancestors (stored or displayed tree). Both ids must be in <paramref name="visibleDepartments"/>.
         /// </summary>
         public static bool IsRoomUnder(int roomId, int departmentId, IEnumerable<DepartmentVm> visibleDepartments)
@@ -78,7 +88,7 @@ namespace AssetManagement.Application.Helpers
             var list = Distinct(visibleDepartments);
             var byId = list.ToDictionary(x => x.Id);
             DepartmentVm room;
-            if (!byId.TryGetValue(roomId, out room) || room.DepartmentKind != DepartmentKind.Room || !byId.ContainsKey(departmentId))
+            if (!byId.TryGetValue(roomId, out room) || !IsRoomLike(room.DepartmentKind) || !byId.ContainsKey(departmentId))
             {
                 return false;
             }
@@ -86,10 +96,10 @@ namespace AssetManagement.Application.Helpers
             return AllAncestors(room, byId, HomeroomYearAlias.BuildMap(list)).Contains(departmentId);
         }
 
-        /// <summary>True when <paramref name="roomId"/> is a Room among <paramref name="visibleDepartments"/>.</summary>
+        /// <summary>True when <paramref name="roomId"/> is a Room or Class among <paramref name="visibleDepartments"/>.</summary>
         public static bool IsVisibleRoom(int roomId, IEnumerable<DepartmentVm> visibleDepartments)
         {
-            return Distinct(visibleDepartments).Any(x => x.Id == roomId && x.DepartmentKind == DepartmentKind.Room);
+            return Distinct(visibleDepartments).Any(x => x.Id == roomId && IsRoomLike(x.DepartmentKind));
         }
 
         /// <summary>
@@ -189,13 +199,13 @@ namespace AssetManagement.Application.Helpers
         /// <summary>Department, Sub-department, Year, Class or Room.</summary>
         public string Kind { get; set; }
 
-        /// <summary>Department box: indent level (0 = top). Rooms: 0.</summary>
+        /// <summary>Department box: indent level (0 = top; rooms and classes above it are not counted). Rooms: 0.</summary>
         public int Depth { get; set; }
 
         /// <summary>Department box: displayed parent (null = top level).</summary>
         public int? ParentId { get; set; }
 
-        /// <summary>Room box: the department a room-first pick fills in (nearest displayed non-room parent).</summary>
+        /// <summary>Room box: the department a room-first pick fills in (nearest displayed parent that is not a room or class).</summary>
         public int? DepartmentId { get; set; }
 
         /// <summary>Room box: every department the room counts under (stored and displayed tree).</summary>
