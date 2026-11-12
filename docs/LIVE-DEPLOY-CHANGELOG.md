@@ -1885,3 +1885,22 @@ Every change must be recorded here so it can be applied to live later. **One ent
 - **Smoke:** 4 login pages 200; 8 protected pages 302 to Login (root and /A46138179).
 - **Note:** earlier attempt 18:18 EAT auto-rolled back due to a smoke-harness bug (not an app failure).
 
+
+## 2026-11-12 16:03 EAT: PUBLISHED feature/labelprint-layout 3f8573f to localhost:8080 (Bulk Label Print + Asset register filter layout)
+
+- Request: Allan 15:28 EAT ("Still so messy and un-organised"); publish go: Allan 16:00 EAT (t866u, "update to local").
+- Branch feature/labelprint-layout (local only, not pushed) off release/merge-20261112 095c398; code commit 3f8573f.
+- Layout: Search (full width) / Where (Department | Room + "Include sub-departments and rooms") / What (Category | Type | Sub-type) /
+  More filters (collapsed, count badge, auto-open when set). Bulk Label Print: separate Print panel (Label template + Check printer
+  status pill: green Connected / red Not found / amber Offline / grey Not set up); Queue group left, Print group right (only print buttons primary).
+  Register: same structure, new Category/Type/Sub-type filters, include-sub checkbox, View/Per page action bar.
+- Tests: Release build 0 errors; vstest 1941 total / 1933 passed / 8 skipped / 0 failed; node 3+18+6+12 passed, 0 failed.
+- STAGED: Desktop\Staged_3f8573f, 324 files, no root Web.config, secret scan 0 hits, precompile OK.
+  Web.dll F38C85A579EBF288ED5658AB614C5BE7305A851BEA32E19E1E163A7165EDF0F5.
+- PUBLISHED (one UAC prompt, accepted 16:04:01 EAT): PUBLISHED_AT 2026-11-12 16:03:34 EAT.
+  Web.dll 3FD1B8967CC2CC2FCFF125CDBF30EE01DC1B0FF70E4CE0D949AE2B0676CAE76D -> F38C85A579EBF288ED5658AB614C5BE7305A851BEA32E19E1E163A7165EDF0F5.
+  Web.config 27426D6E91024DEC055C07EE1D54ACB35A97317BE49F7A281B4D2DA39CF7D4D3 unchanged; Views web.configs and smtp.secrets unchanged.
+  Backup C:\inetpub\_backups\AssetManagement_root_pre_3f8573f_20261112_160317 (902 files). 322 files hash-checked, 0 mismatches.
+  Smoke: logins 200, anon redirects, scripts match package, 0 app event errors, 0 IIS 5xx; signed-in Test-WF Finance Officer smoke OK
+  (printer ports blocked, Print / Check printer never clicked; pill states faked with a stub). Desktop\publish / Desktop\Publish untouched.
+- Rollback: stop pool AssetManagement, robocopy the backup back (excluding Web.config, secrets, App_Data), start pool.
