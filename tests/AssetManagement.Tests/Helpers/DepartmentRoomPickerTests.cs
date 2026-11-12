@@ -392,6 +392,22 @@ namespace AssetManagement.Tests.Helpers
         }
 
         [Test]
+        public void LiveFilterLayout_ConsumesScriptsAndModalsSections_SoLiveRequestsDoNotFail()
+        {
+            // The register (and other list pages) define @section scripts / modals; the chrome-free live layout must consume
+            // them or every X-Live-Filter request fails with HTTP 500 and the page falls back to a full reload.
+            var layout = Read("src", "AssetManagement.Web", "Views", "Shared", "_LiveFilterLayout.cshtml");
+            StringAssert.Contains("IsSectionDefined(section)", layout);
+            StringAssert.Contains("RenderSection(section, false).WriteTo(System.IO.TextWriter.Null);", layout);
+            StringAssert.Contains("\"scripts\", \"modals\"", layout);
+            StringAssert.Contains("@RenderBody()", layout);
+            StringAssert.DoesNotContain("@RenderSection", layout, "section output is never written into the live response");
+
+            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            StringAssert.Contains("@section scripts", view, "the register defines a scripts section");
+        }
+
+        [Test]
         public void NewScripts_NeverContactAPrinter()
         {
             foreach (var file in new[] { "dept-room-picker.js", "asset-dept-room-filter.js" })
