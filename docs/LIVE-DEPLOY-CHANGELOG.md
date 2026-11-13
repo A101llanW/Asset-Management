@@ -1,5 +1,17 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-13 07:05 EAT - Scan/Lookup keeps the scanned code (selected) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Branch feature/labelprint-layout (local, not pushed): 68a1ee1 (keep tag) + 298d866 (suggest list cancel), on top of published e06dad6 / 1a559b0.
+- Bug (QA on e06dad6): ENT-ART-023 + Enter found the asset in place but cleared the box.
+- Now: the looked-up code stays in the box, focused and fully selected, so the next scan or typing replaces it; "Asset found - scan next code" still shows. Not-found codes stay selected too ("No match - scan again"). If the next scan has already started, focus stays and nothing is selected; a late answer to an older lookup is ignored. Touch / details-first layout still does not pop the keyboard.
+- Follow-up 298d866: Enter or Look up cancels a waiting suggestion request and empties the list (it would otherwise open over the status line now that the code is kept).
+- Unchanged: Enter on a word search ('chair') opens the full results; public QR page limit; room/class-first search still HELD (dept-room-picker.js untouched).
+- Tests: Release build 0 errors; vstest 1976 total / 1968 passed / 8 skipped / 0 failed; node asset-scan-keep-tag 8/8 (new), asset-search-suggest 7/7 (+4), dept-room-picker 18/18, filter-layout 6/6, label-print-typeahead 12/12.
+- Staged: C:\Users\allan\Desktop\Staged_298d866 (324 files, no root Web.config, secret scan 0, precompile OK), Web.dll SHA256 52A17977AB451204CE7FF097A19F9891B6709B674C4200489B518C26EB9C9429. (Desktop\Staged_68a1ee1 is superseded.)
+- Smoke on temp :8095 (Test-WF Finance Officer, printer ports blocked, no printing): typed tag kept + selected; scanner-speed second scan replaced it; not-found kept + selected; 'chair' + Enter full results; suggestion list closed. Screens CodexAsset-artifacts\labeltype\screens\Lookup_*_keeptag_8095.png.
+- :8080 still A8B0F53D...D798 (e06dad6); Desktop\Publish untouched; no UAC; no push.
+
 ## 2026-11-13 06:36 EAT - PUBLISHED to localhost:8080: Desktop\Staged_e06dad6 (feature/labelprint-layout e06dad6) (Allan, 2026-11-13 06:33-06:34 EAT, "Push", relayed by the project manager; one UAC prompt, accepted) - LOCAL IIS ONLY, LIVE NOT TOUCHED
 
 - Elevated step fired once (lock file publishe06d\uac_fire_once.lock, 06:35:44 EAT); script CodexAsset-artifacts\publishe06d\pub-iis-publish.ps1, log pub-iis-publish.log.
