@@ -38,6 +38,18 @@ namespace AssetManagement.Application.Contracts
         /// <summary>Tag-to-register phase 1: is this tag free (not on any asset ever, active or retired, nor an active alias)?</summary>
         AssetManagement.Application.Helpers.AssetTagReuseRules.Result CheckAssetTag(string assetTag, int? ignoreAssetId);
 
+        /// <summary>Create similar (2026-11-13): the form pre-filled from a source asset (classification, name, description, depreciation, salvage value, warranty length).</summary>
+        CreateSimilarVm GetCreateSimilarForm(int sourceAssetId);
+
+        /// <summary>Create similar: every problem with the posted batch (row-numbered). Empty = valid.</summary>
+        IList<CreateSimilarErrorVm> ValidateCreateSimilar(CreateSimilarVm model);
+
+        /// <summary>Create similar: creates every row in one transaction through Create (all or nothing).</summary>
+        CreateSimilarResultVm CreateSimilar(CreateSimilarVm model);
+
+        /// <summary>Create similar: next-tag preview per room (no number reserved).</summary>
+        IList<CreateSimilarTagPreviewVm> GetCreateSimilarTagPreview(IEnumerable<int> departmentIds);
+
         /// <summary>
         /// Receiving only (ReceivingService): same as Create, except a blank sub-type is accepted when, and only when, the
         /// asset type has no active sub-types defined. There is no view-model flag for this, so model binding cannot reach it.

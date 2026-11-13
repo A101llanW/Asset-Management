@@ -19,6 +19,8 @@
     var canCreateIncident = assetActionsAllowed && Html.HasPermission("Incidents.Create");
     var canCreateClaim = assetActionsAllowed && Html.HasPermission("Claims.Create");
     var canRequestDisposal = assetActionsAllowed && Html.HasPermission("Assets.Dispose");
+    // 2026-11-13 Create similar: needs Assets.Create; shown for retired assets too (copies are new, active assets).
+    var canCreateSimilar = assetActionsAllowed && Html.HasPermission("Assets.Create");
     var transferApprovalSummary = ViewBag.TransferApprovalSummary as string;
     var disposalApprovalSummary = ViewBag.DisposalApprovalSummary as string;
     var labelVm = ViewBag.AssetLabelPrint as AssetLabelPrintVm
@@ -126,6 +128,10 @@
         @if (canEditAsset)
         {
             <a class="btn btn-outline-secondary py-1.5 px-3" href="@Url.Action("Edit", new { id = Model.Id })">Edit</a>
+        }
+        @if (canCreateSimilar)
+        {
+            <a class="btn btn-outline-secondary py-1.5 px-3" id="asset-create-similar" href="@Url.Action("CreateSimilar", new { id = Model.Id })" title="Create 1-100 copies of this asset with their own room, date, cost and serial">Create similar</a>
         }
         @if (canAssignAsset)
         {

@@ -120,6 +120,10 @@
             if (data.CanViewAssetDetails && data.DetailsUrl) {
                 actions += '<a class="btn btn-primary btn-lg w-100" href="' + escapeHtml(data.DetailsUrl) + '" data-am-scan-details-link="1">View full details</a>';
             }
+            if (data.CanCreateSimilar && data.CreateSimilarUrl) {
+                // 2026-11-13 Create similar (Assets.Create).
+                actions += '<a class="btn btn-outline-secondary w-100 mt-2" href="' + escapeHtml(data.CreateSimilarUrl) + '" data-am-scan-create-similar="1">Create similar</a>';
+            }
             if (data.CanOpenQuickActions && data.QuickActionsUrl) {
                 actions += '<a class="btn ' + (data.CanViewAssetDetails ? "btn-outline-secondary w-100 mt-2" : "btn-primary btn-lg w-100") +
                     '" href="' + escapeHtml(data.QuickActionsUrl) + '">Quick actions</a>';
@@ -167,6 +171,9 @@
                         '<a class="' + detailsClass + '" href="' + escapeHtml(data.DetailsUrl) + '">' +
                         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:0.4rem;vertical-align:-2px;" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' +
                         "Full details</a>";
+                }
+                if (data.CanCreateSimilar && data.CreateSimilarUrl) {
+                    actions += '<a class="btn btn-outline-secondary w-100 mt-2" href="' + escapeHtml(data.CreateSimilarUrl) + '" data-am-scan-create-similar="1">Create similar</a>';
                 }
                 actions += "</div>";
             }

@@ -234,6 +234,9 @@ namespace AssetManagement.Application.ViewModels
 
         public AssetStatus CurrentStatus { get; set; }
 
+        /// <summary>Create similar (2026-11-13): the batch condition. Null = New (the Create form does not post it).</summary>
+        public AssetCondition? Condition { get; set; }
+
         public bool CanManageDepreciationSettings { get; set; }
 
         public IList<ApprovalProcessSettingsVm> ApprovalProcesses { get; set; } = new List<ApprovalProcessSettingsVm>();

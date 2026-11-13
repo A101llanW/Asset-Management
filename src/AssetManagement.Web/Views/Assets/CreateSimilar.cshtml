@@ -1,0 +1,261 @@
+@using System.Globalization
+@using System.Linq
+@using System.Web.Script.Serialization
+@using AssetManagement.Application.ViewModels
+@using AssetManagement.Web.Helpers
+@using AssetManagement.Web.ViewModels
+@model CreateSimilarVm
+@{
+    // 2026-11-13 (Allan, approved 12:56 EAT): Create similar - copies of one asset, each with its own room, date, cost and serial.
+    ViewBag.Title = "Create similar";
+    var groups = ViewBag.DepartmentGroups as IList<DepartmentSelectGroupVm>;
+    var canManageDepreciation = Model.CanManageDepreciationSettings;
+    var currency = ViewBag.OrganizationCurrency as string ?? "KES";
+    var errors = ViewBag.CreateSimilarErrors as IList<CreateSimilarErrorVm> ?? new List<CreateSimilarErrorVm>();
+    var rowErrors = errors.Where(e => e.Row.HasValue)
+        .GroupBy(e => e.Row.Value.ToString(CultureInfo.InvariantCulture))
+        .ToDictionary(g => g.Key, g => g.Select(e => e.Message).Distinct().ToList());
+    var serializer = new JavaScriptSerializer();
+    var pageData = new
+    {
+        sourceDepartmentId = Model.SourceDepartmentId.HasValue ? Model.SourceDepartmentId.Value.ToString(CultureInfo.InvariantCulture) : "",
+        rows = (Model.Rows ?? new List<CreateSimilarRowVm>()).Select(r => new
+        {
+            departmentId = r.DepartmentId,
+            purchaseDate = r.PurchaseDate.HasValue ? r.PurchaseDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
+            cost = r.AcquisitionCost.HasValue ? r.AcquisitionCost.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
+            serial = r.SerialNumber,
+            warrantyLength = r.WarrantyLength,
+            warrantyUnit = r.WarrantyUnit
+        }),
+        rowErrors = rowErrors
+    };
+    var classification = new AssetCreateVm
+    {
+        CategoryId = Model.CategoryId,
+        AssetTypeId = Model.AssetTypeId,
+        AssetSubTypeId = Model.AssetSubTypeId,
+        AssetSubTypeName = Model.AssetSubTypeName,
+        SupplierId = Model.SupplierId
+    };
+    var defaultDate = Model.DefaultPurchaseDate.HasValue ? Model.DefaultPurchaseDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+    var defaultCost = Model.DefaultAcquisitionCost.HasValue ? Model.DefaultAcquisitionCost.Value.ToString("0.##", CultureInfo.InvariantCulture) : "0";
+    var condition = Model.Condition == 0 ? AssetManagement.Domain.Enums.AssetCondition.New : Model.Condition;
+    var method = Model.DepreciationMethod == 0 ? AssetManagement.Domain.Enums.DepreciationMethod.StraightLine : Model.DepreciationMethod;
+    var sourceLabel = Model.SourceAssetName + (string.IsNullOrWhiteSpace(Model.SourceAssetTag) ? "" : " (" + Model.SourceAssetTag + ")");
+    var warrantyUnit = string.IsNullOrWhiteSpace(Model.WarrantyUnit) ? "months" : Model.WarrantyUnit;
+    var deprSummary = method == AssetManagement.Domain.Enums.DepreciationMethod.ReducingBalance ? "Reducing balance" : "Straight line";
+    if (Model.DepreciationLifeMonths.HasValue) { deprSummary += ", " + Model.DepreciationLifeMonths.Value + " months"; }
+    if (Model.DepreciationRatePercent.HasValue) { deprSummary += ", " + Model.DepreciationRatePercent.Value.ToString("0.##", CultureInfo.InvariantCulture) + "% a year"; }
+    if (!Model.DepreciationLifeMonths.HasValue && !Model.DepreciationRatePercent.HasValue) { deprSummary += ", life and rate from the type/category defaults"; }
+    var salvageText = Model.SalvageValue > 0 ? currency + " " + Model.SalvageValue.ToString("N2", CultureInfo.GetCultureInfo("en-KE")) : "none";
+    var conditions = new[]
+    {
+        AssetManagement.Domain.Enums.AssetCondition.New,
+        AssetManagement.Domain.Enums.AssetCondition.Good,
+        AssetManagement.Domain.Enums.AssetCondition.Fair,
+        AssetManagement.Domain.Enums.AssetCondition.Damaged,
+        AssetManagement.Domain.Enums.AssetCondition.RepairNeeded,
+        AssetManagement.Domain.Enums.AssetCondition.BeyondRepair
+    };
+}
+
+@Html.Partial("_PageHeader", new PageHeaderViewModel
+{
+    Title = "Create similar",
+    Subtitle = "Copy " + sourceLabel + " up to 100 times. Each copy gets its own tag, department/room, purchase date and cost. Tag numbers are given when you save.",
+    BackUrl = Url.Action("Details", new { id = Model.SourceAssetId }),
+    BackLabel = "Back to the asset"
+})
+
+<form method="post" action="@Url.Action("CreateSimilar", new { id = Model.SourceAssetId })" id="cs-form" data-am-preview-url="@ViewBag.TagPreviewUrl" novalidate>
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="SourceAssetId" value="@Model.SourceAssetId" />
+    <input type="hidden" name="BatchId" value="@Model.BatchId" />
+    <input type="hidden" name="DepreciationSubTypeId" id="DepreciationSubTypeId" value="@Model.DepreciationSubTypeId" />
+    @Html.ValidationSummary(false, "Nothing was saved. Please fix the following:", new { @class = "alert alert-danger rounded-3 mb-4 am-form-validation-summary" })
+
+    @if (Model.SourceIsRetired)
+    {
+        <div class="alert alert-info rounded-3 mb-4" id="cs-retired-note">
+            You are copying a retired asset. The copies are new, active assets with new tags; @Model.SourceAssetTag is never reused.
+        </div>
+    }
+
+    <div class="card card-kpi border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h6 class="text-uppercase fw-bold text-muted mb-3" style="font-size:.78rem;letter-spacing:.08em;">What you are creating</h6>
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label" for="AssetName">Asset name</label>
+                    <input type="text" class="form-control" id="AssetName" name="AssetName" value="@Model.AssetName" maxlength="@AssetManagement.Application.Helpers.AssetNameRules.MaxLength" />
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label" for="Description">Description</label>
+                    <textarea class="form-control" id="Description" name="Description" rows="2">@Model.Description</textarea>
+                </div>
+            </div>
+            <div class="mt-3">
+                @Html.Partial("_AssetClassificationFields", classification)
+            </div>
+            <p class="form-text mb-0">Changing the type means picking one of its active sub-types. Brand and model come from the chosen sub-type, the same as receiving.</p>
+        </div>
+    </div>
+
+    <div class="card card-kpi border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h6 class="text-uppercase fw-bold text-muted mb-3" style="font-size:.78rem;letter-spacing:.08em;">Batch defaults</h6>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="DefaultPurchaseDate">Purchase date</label>
+                    <div class="input-group">
+                        <input type="date" class="form-control" id="DefaultPurchaseDate" name="DefaultPurchaseDate" value="@defaultDate" />
+                        <button type="button" class="btn btn-outline-secondary" id="cs-setall-date-btn" title="Set all rows to this date">Set all</button>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="DefaultAcquisitionCost">Cost (@currency)</label>
+                    <div class="input-group">
+                        <input type="number" min="0" step="0.01" class="form-control" id="DefaultAcquisitionCost" name="DefaultAcquisitionCost" value="@defaultCost" />
+                        <button type="button" class="btn btn-outline-secondary" id="cs-setall-cost-btn" title="Set all rows to this cost">Set all</button>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="Condition">Condition</label>
+                    <select class="form-select" id="Condition" name="Condition">
+                        @foreach (var c in conditions)
+                        {
+                            <option value="@((int)c)" @(c == condition ? "selected" : "")>@c</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="cs-setall-room">Department/room</label>
+                    <div class="input-group">
+                        @Html.GroupedDepartmentDropDown("cs-setall-room", groups, "-- Pick a department/room --", new { @class = "form-select", id = "cs-setall-room", form = "cs-no-post" })
+                        <button type="button" class="btn btn-outline-secondary" id="cs-setall-room-btn" title="Set all rows to this room">Set all</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label" for="WarrantyLength">Warranty length</label>
+                    <div class="input-group">
+                        <input type="number" min="0" class="form-control" id="WarrantyLength" name="WarrantyLength" value="@Model.WarrantyLength" placeholder="none" />
+                        <select class="form-select" id="WarrantyUnit" name="WarrantyUnit" style="max-width:9rem">
+                            <option value="months" @(warrantyUnit != "days" ? "selected" : "")>months</option>
+                            <option value="days" @(warrantyUnit == "days" ? "selected" : "")>days</option>
+                        </select>
+                        <button type="button" class="btn btn-outline-secondary" id="cs-warranty-clear">Clear</button>
+                    </div>
+                    <p class="form-text mb-0">Each copy's warranty starts on its own purchase date and ends length minus one day later (1 Jan + 12 months ends 31 Dec).
+                        @if (!string.IsNullOrWhiteSpace(Model.SourceWarrantyNote)) { <span id="cs-warranty-note">@Model.SourceWarrantyNote</span> }</p>
+                </div>
+                <div class="col-md-6 d-flex align-items-center">
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" id="WarrantyPerRow" name="WarrantyPerRow" value="true" @(Model.WarrantyPerRow ? "checked" : "") />
+                        <label class="form-check-label" for="WarrantyPerRow">Different warranty per row</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-kpi border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h6 class="text-uppercase fw-bold text-muted mb-3" style="font-size:.78rem;letter-spacing:.08em;">Depreciation</h6>
+            <div class="alert alert-warning py-2 small d-none" id="cs-depr-note"></div>
+            @if (canManageDepreciation)
+            {
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label" for="DepreciationMethod">Method</label>
+                        <select class="form-select" id="DepreciationMethod" name="DepreciationMethod">
+                            <option value="1" @(method == AssetManagement.Domain.Enums.DepreciationMethod.StraightLine ? "selected" : "")>Straight line</option>
+                            <option value="2" @(method == AssetManagement.Domain.Enums.DepreciationMethod.ReducingBalance ? "selected" : "")>Reducing balance</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="UseCustomDepreciationLife" name="UseCustomDepreciationLife" value="true" @(Model.UseCustomDepreciationLife ? "checked" : "") />
+                            <label class="form-check-label" for="UseCustomDepreciationLife">Useful life (months)</label>
+                        </div>
+                        <input type="number" min="1" class="form-control" id="DepreciationLifeMonths" name="DepreciationLifeMonths" value="@Model.DepreciationLifeMonths" placeholder="default" />
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="UseCustomDepreciationRate" name="UseCustomDepreciationRate" value="true" @(Model.UseCustomDepreciationRate ? "checked" : "") />
+                            <label class="form-check-label" for="UseCustomDepreciationRate">Rate (% a year)</label>
+                        </div>
+                        <input type="number" min="0" max="100" step="0.01" class="form-control" id="DepreciationRatePercent" name="DepreciationRatePercent" value="@(Model.DepreciationRatePercent.HasValue ? Model.DepreciationRatePercent.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")" placeholder="default" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="SalvageValue">Salvage value (@currency)</label>
+                        <input type="number" min="0" step="0.01" class="form-control" id="SalvageValue" name="SalvageValue" value="@Model.SalvageValue.ToString("0.##", CultureInfo.InvariantCulture)" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p class="mb-0" id="cs-depr-readonly">Copied from the source: @deprSummary. Salvage value: @salvageText. If you change the type or sub-type, the new sub-type's defaults apply.</p>
+            }
+        </div>
+    </div>
+
+    <div class="card card-kpi border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+                <h6 class="text-uppercase fw-bold text-muted mb-0 me-auto" style="font-size:.78rem;letter-spacing:.08em;">Copies</h6>
+                <div>
+                    <label class="form-label mb-1" for="Quantity">How many (1-100)</label>
+                    <div class="input-group input-group-sm" style="width:12rem">
+                        <input type="number" min="1" max="100" class="form-control" id="Quantity" name="Quantity" value="@Model.Quantity" />
+                        <button type="button" class="btn btn-outline-secondary" id="cs-apply-qty">Update rows</button>
+                    </div>
+                </div>
+            </div>
+            <p class="form-text">Tags shown are a preview from each room's tag initials; the real numbers are given when you save. Serials are optional; press Enter after scanning to move to the next row.</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="cs-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tag (preview)</th>
+                            <th style="min-width:14rem">Department/room</th>
+                            <th>Purchase date</th>
+                            <th>Cost (@currency)</th>
+                            <th>Serial</th>
+                            <th id="cs-perrow-head" class="d-none">Warranty</th>
+                            <th>Warranty</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cs-rows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-5">
+        <button type="submit" class="btn btn-primary" id="cs-submit">Create @Model.Quantity assets</button>
+        <a class="btn btn-outline-secondary" href="@Url.Action("Details", new { id = Model.SourceAssetId })">Cancel</a>
+    </div>
+</form>
+
+<template id="cs-room-template">
+    @Html.GroupedDepartmentDropDown("cs-room-template-select", groups, "-- Pick a department/room --", new { @class = "form-select form-select-sm" })
+</template>
+<script type="application/json" id="cs-data">@Html.Raw(serializer.Serialize(pageData).Replace("<", "\\u003c"))</script>
+
+@Html.Partial("_AssetClassificationPickerModal")
+
+<script src="@Url.Content("~/Scripts/app/asset-classification-picker.js")"></script>
+<script src="@Url.Content("~/Scripts/app/create-similar.js")"></script>
+<script>
+    (function () {
+        var room = document.getElementById("cs-setall-room");
+        var data = JSON.parse(document.getElementById("cs-data").textContent || "{}");
+        if (room && !room.value && data.sourceDepartmentId) { room.value = data.sourceDepartmentId; }
+    })();
+</script>

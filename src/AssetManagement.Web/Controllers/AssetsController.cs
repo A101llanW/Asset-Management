@@ -21,7 +21,7 @@ namespace AssetManagement.Web.Controllers
 {
     [PermissionAuthorize("Assets.View")]
     [ModuleAccess(ModulePermissionCatalog.Assets)]
-    public class AssetsController : BaseController
+    public partial class AssetsController : BaseController
     {
         private readonly IAssetService _assetService;
         private readonly IAssetBulkService _assetBulkService;

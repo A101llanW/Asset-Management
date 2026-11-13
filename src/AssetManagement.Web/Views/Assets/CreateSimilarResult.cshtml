@@ -1,0 +1,27 @@
+@using AssetManagement.Web.ViewModels
+@model AssetManagement.Application.ViewModels.CreateSimilarResultVm
+@{
+    ViewBag.Title = "Similar assets created";
+    var sourceLabel = Model.SourceAssetName + (string.IsNullOrWhiteSpace(Model.SourceAssetTag) ? "" : " (" + Model.SourceAssetTag + ")");
+}
+
+@Html.Partial("_PageHeader", new PageHeaderViewModel
+{
+    Title = "Similar assets created",
+    Subtitle = "Copied from " + sourceLabel + ".",
+    BackUrl = Url.Action("Details", new { id = Model.SourceAssetId }),
+    BackLabel = "Back to the source asset"
+})
+
+<div class="alert alert-success rounded-3 mb-4" id="cs-result-message">@ViewBag.Message</div>
+
+<div class="card card-kpi border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        @Html.Partial("_CreatedAssetsList", Model.Created)
+    </div>
+</div>
+
+<div class="d-flex gap-2 mb-5">
+    <a class="btn btn-primary" href="@Url.Action("CreateSimilar", new { id = Model.SourceAssetId })">Create more like this</a>
+    <a class="btn btn-outline-secondary" href="@Url.Action("Index")">Go to Assets</a>
+</div>

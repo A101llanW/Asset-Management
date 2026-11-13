@@ -1,0 +1,34 @@
+@using System.Globalization
+@model IList<AssetManagement.Application.ViewModels.CreatedAssetRowVm>
+@* 2026-11-13: list of assets just created (Create similar). No print button here (Q18): print labels from each asset or the label tools. *@
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0" id="cs-created">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Tag</th>
+                <th>Name</th>
+                <th>Department/room</th>
+                <th>Purchase date</th>
+                <th class="text-end">Cost</th>
+                <th>Serial</th>
+                <th>Warranty ends</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model)
+            {
+                <tr>
+                    <td class="text-muted">@row.Row</td>
+                    <td><a href="@Url.Action("Details", "Assets", new { id = row.AssetId })"><code>@row.AssetTag</code></a></td>
+                    <td>@row.AssetName</td>
+                    <td>@row.DepartmentName</td>
+                    <td>@row.PurchaseDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@(row.AcquisitionCost.HasValue ? row.AcquisitionCost.Value.ToString("N2", CultureInfo.GetCultureInfo("en-KE")) : "")</td>
+                    <td>@row.SerialNumber</td>
+                    <td>@(row.WarrantyEndDate.HasValue ? row.WarrantyEndDate.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "none")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

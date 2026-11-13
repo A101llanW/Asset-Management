@@ -12,7 +12,7 @@ using AssetManagement.Domain.Enums;
 
 namespace AssetManagement.Application.Services
 {
-    public class AssetService : IAssetService
+    public partial class AssetService : IAssetService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditWriter _auditWriter;
@@ -552,7 +552,7 @@ namespace AssetManagement.Application.Services
                 WarrantyStartDate = model.WarrantyStartDate,
                 WarrantyEndDate = model.WarrantyEndDate,
                 CurrentStatus = model.CurrentStatus == 0 ? AssetStatus.InStore : model.CurrentStatus,
-                Condition = AssetCondition.New,
+                Condition = model.Condition ?? AssetCondition.New,
                 CreatedAt = DateTime.UtcNow,
                 IsActive = true
             };

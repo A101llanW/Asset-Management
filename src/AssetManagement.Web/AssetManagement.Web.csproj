@@ -169,6 +169,7 @@
     <Compile Include="Controllers\AssetLabelsController.cs" />
     <Compile Include="Controllers\AssetScanController.cs" />
     <Compile Include="Controllers\AssetsController.cs" />
+    <Compile Include="Controllers\AssetsController.CreateSimilar.cs" />
     <Compile Include="Controllers\InsurancePoliciesController.cs" />
     <Compile Include="Controllers\AssignmentsController.cs" />
     <Compile Include="Controllers\CustodianController.cs" />
@@ -393,6 +394,7 @@
     <Content Include="Scripts\app\workflow-forms.js" />
     <Content Include="Scripts\app\workflow-wizard.js" />
     <Content Include="Scripts\app\asset-classification-picker.js" />
+    <Content Include="Scripts\app\create-similar.js" />
     <Content Include="Scripts\app\asset-price-apply.js" />
     <Content Include="Scripts\app\asset-label-zebra-loader.js" />
     <Content Include="Scripts\app\asset-scan-batch-print.js" />
@@ -442,6 +444,9 @@
     <Content Include="Views\AssetTypes\Index.cshtml" />
     <Content Include="Views\Assets\Import.cshtml" />
     <Content Include="Views\Assets\Create.cshtml" />
+    <Content Include="Views\Assets\CreateSimilar.cshtml" />
+    <Content Include="Views\Assets\CreateSimilarResult.cshtml" />
+    <Content Include="Views\Assets\_CreatedAssetsList.cshtml" />
     <Content Include="Views\Assets\_AssetClassificationFields.cshtml" />
     <Content Include="Views\Assets\Details.cshtml" />
     <Content Include="Views\Assets\PrintLabel.cshtml" />

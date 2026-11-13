@@ -440,6 +440,14 @@ namespace AssetManagement.Web.Controllers
                 pageModel.StatusBadgeClass = StatusHtmlHelpers.ToBadgeClass(lookup.CurrentStatus);
                 pageModel.BrandModelDisplay = BuildBrandModelDisplay(lookup);
                 pageModel.DetailsUrl = TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = lookup.AssetId });
+                // 2026-11-13 Create similar from the Scan & Search result (needs Assets.Create).
+                pageModel.CanCreateSimilar = isAuthenticated
+                    && _authorizationService != null
+                    && _authorizationService.HasPermission(userId, "Assets.Create");
+                if (pageModel.CanCreateSimilar)
+                {
+                    pageModel.CreateSimilarUrl = TenantUrlHelper.TenantRouteUrl(Url, "CreateSimilar", "Assets", new { id = lookup.AssetId });
+                }
             }
 
             if (pageModel.CanOpenQuickActions)
@@ -560,6 +568,8 @@ namespace AssetManagement.Web.Controllers
                 CanViewAssetDetails = page.CanViewAssetDetails,
                 CanOpenQuickActions = page.CanOpenQuickActions,
                 DetailsUrl = page.DetailsUrl,
+                CanCreateSimilar = page.CanCreateSimilar,
+                CreateSimilarUrl = page.CreateSimilarUrl,
                 QuickActionsUrl = page.QuickActionsUrl,
                 EmptyDisplay = DisplayText.Empty,
                 Card = ToCardPayload(page.Card),

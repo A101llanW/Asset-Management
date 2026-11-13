@@ -94,11 +94,15 @@
 <script type="application/json" id="am-classification-data">@Html.Raw(serializer.Serialize(classificationData))</script>
 
 <div class="row g-3 mt-1">
+    @* Create similar (2026-11-13) sets ViewData["AmHideClassificationDepartment"]: each row picks its own room there. *@
+    @if (!(ViewData["AmHideClassificationDepartment"] is bool && (bool)ViewData["AmHideClassificationDepartment"]))
+    {
     <div class="col-md-6">
         <label class="form-label" for="DepartmentId">Department <span class="text-muted fw-normal">(optional)</span></label>
         @Html.GroupedDepartmentDropDown("DepartmentId", ViewBag.DepartmentGroups as IList<DepartmentSelectGroupVm>, "-- No department (organization custody) --", new { @class = "form-select" })
         <p class="form-text mb-0">Leave blank to register the asset under organization custody until a department is assigned.</p>
     </div>
+    }
     <div class="col-md-6">
         <label class="form-label" for="SupplierId">Supplier <span class="text-muted fw-normal">(optional)</span></label>
         @{

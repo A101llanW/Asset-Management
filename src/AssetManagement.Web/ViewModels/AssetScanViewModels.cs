@@ -29,6 +29,11 @@ namespace AssetManagement.Web.ViewModels
 
         public string DetailsUrl { get; set; }
 
+        /// <summary>2026-11-13 Create similar: signed in with Assets.View in scope plus Assets.Create (retired assets too).</summary>
+        public bool CanCreateSimilar { get; set; }
+
+        public string CreateSimilarUrl { get; set; }
+
         public string QuickActionsUrl { get; set; }
 
         public string BrandModelDisplay { get; set; }
