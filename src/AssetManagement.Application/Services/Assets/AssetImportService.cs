@@ -511,8 +511,9 @@ namespace AssetManagement.Application.Services
                 }
                 catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
                 {
+                    // Never show SQL text: a tag clash gets the shared tag message, anything else a plain duplicate note.
                     result.SkippedCount++;
-                    result.Messages.Add("Row " + prepared.RowNumber + ": " + ex.Message);
+                    result.Messages.Add("Row " + prepared.RowNumber + ": " + DescribeDuplicate(ex, prepared));
                 }
                 catch (Exception)
                 {
@@ -655,6 +656,30 @@ namespace AssetManagement.Application.Services
             return entity;
         }
 
+        public static string DescribeDuplicate(Exception ex, object prepared)
+        {
+            if (AssetTagReuseRules.IsAssetTagUniqueViolation(ex))
+            {
+                return AssetTagReuseRules.UnknownHolderMessage(ExtractDuplicateTag(ex));
+            }
+
+            return "Duplicate asset tag or serial number; the row was skipped.";
+        }
+
+        /// <summary>The value in "The duplicate key value is (13, ENT-ART-023)." (last part), or "this tag".</summary>
+        public static string ExtractDuplicateTag(Exception ex)
+        {
+            var message = ex == null ? null : ex.Message;
+            var match = message == null ? null : System.Text.RegularExpressions.Regex.Match(message, @"duplicate key value is \(([^)]*)\)");
+            if (match == null || !match.Success)
+            {
+                return "this tag";
+            }
+
+            var parts = match.Groups[1].Value.Split(',');
+            return parts[parts.Length - 1].Trim();
+        }
+
         private string ResolveAssetTagForImport(AssetCreateVm model)
         {
             var importOrganizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
@@ -666,8 +691,9 @@ namespace AssetManagement.Application.Services
                     return structured;
                 }
             }
+            // Tag-to-register phase 1: tags of deleted / retired assets are never reused, so every asset counts.
             var takenTags = _unitOfWork.Repository<Asset>().Query()
-                .Where(x => x.IsActive && x.AssetTag != null)
+                .Where(x => x.AssetTag != null)
                 .Select(x => x.AssetTag);
             var tag = AssetTagHelper.GenerateUniqueRandomTag(takenTags, _reservedImportTags);
             if (_reservedImportTags != null)
@@ -682,7 +708,7 @@ namespace AssetManagement.Application.Services
         {
             var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var asset in _unitOfWork.Repository<Asset>().Query()
-                .Where(x => x.IsActive && x.OrganizationId == organizationId && x.AssetTag != null))
+                .Where(x => x.OrganizationId == organizationId && x.AssetTag != null)) // active or not (phase 1)
             {
                 tags.Add(asset.AssetTag);
             }

@@ -373,6 +373,7 @@ namespace AssetManagement.Web.Controllers
 
             ViewBag.ReturnUrl = BuildUnitReturnUrl(model.Id, returnUrl);
             IgnoreCodeErrorsWhenCodeUnchanged(model);
+            var initialsToSave = ResolveTagInitialsChange(model);
             var flowConfigurable = DepartmentHierarchyRules.CanConfigureRequisitionFlow(model.DepartmentKind);
             if (flowConfigurable)
             {
@@ -400,6 +401,17 @@ namespace AssetManagement.Web.Controllers
                         ? "Department"
                         : DepartmentOrgHierarchyDisplay.FormatDepartmentKind(model.DepartmentKind)) + " updated. Requisition flow saved."
                     : "Department updated.";
+                if (initialsToSave != null)
+                {
+                    var saved = _departmentService.SaveTagInitials(model.Id, initialsToSave.Value.Value, HasPermission("Settings.Manage"));
+                    TempData["Message"] = TempData["Message"] + " Tag initials " + (saved.Normalized == null ? "cleared (inherit)" : "set to " + saved.Normalized)
+                        + ". " + AssetTagInitialsRules.NewTagsOnlyHint;
+                    if (!string.IsNullOrWhiteSpace(saved.Warning))
+                    {
+                        TempData["Guidance"] = saved.Warning;
+                    }
+                }
+
                 return Redirect((string)ViewBag.ReturnUrl);
             }
             catch (BusinessException ex)
@@ -408,6 +420,38 @@ namespace AssetManagement.Web.Controllers
                 ApplyEditViewBag(model);
                 return View(model);
             }
+        }
+
+        /// <summary>
+        /// Tag-to-register phase 2: Tag initials (Department.AssetTagPrefix) are saved only for Settings.Manage. For anyone
+        /// else the posted value is ignored (the box is read-only for them). An unchanged value is never re-validated, so an
+        /// older override that predates the stricter rules does not block other edits. Returns the value to save, or null.
+        /// </summary>
+        private KeyValuePair<int, string>? ResolveTagInitialsChange(DepartmentVm model)
+        {
+            var stored = _departmentService.GetById(model.Id);
+            var storedInitials = stored == null ? null : AssetTagPrefixResolver.NormalizePrefix(stored.TagInitials);
+            if (!HasPermission("Settings.Manage"))
+            {
+                model.TagInitials = storedInitials;
+                ModelState.Remove(nameof(DepartmentVm.TagInitials));
+                return null;
+            }
+
+            var posted = string.IsNullOrWhiteSpace(model.TagInitials) ? null : model.TagInitials.Trim().ToUpperInvariant();
+            if (string.Equals(posted, storedInitials, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var check = _departmentService.CheckTagInitials(model.Id, model.TagInitials);
+            if (!check.IsValid)
+            {
+                ModelState.AddModelError(nameof(DepartmentVm.TagInitials), check.Error);
+                return null;
+            }
+
+            return new KeyValuePair<int, string>(model.Id, model.TagInitials);
         }
 
         /// <summary>
@@ -852,6 +896,8 @@ namespace AssetManagement.Web.Controllers
                 model.ParentDepartmentId);
             ViewBag.DepartmentKindSelectList = BuildDepartmentKindSelectList(model.DepartmentKind);
             ViewBag.SectionOptions = BuildSectionSelectList(model.Section);
+            ViewBag.TagInitialsInfo = model.Id > 0 ? _departmentService.GetTagInitialsInfo(model.Id) : null;
+            ViewBag.CanEditTagInitials = HasPermission("Settings.Manage");
             var stored = model.Id > 0 ? _departmentService.GetById(model.Id) : null;
             ViewBag.OriginalDepartmentKind = DepartmentKindSelectListBuilder.ToOptionValue(
                 stored != null ? stored.DepartmentKind : model.DepartmentKind);

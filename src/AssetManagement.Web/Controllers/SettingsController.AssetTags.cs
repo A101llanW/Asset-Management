@@ -93,6 +93,8 @@ namespace AssetManagement.Web.Controllers
                 }
             }
 
+            ValidateChangedTagInitials(posted, departments);
+
             if (!ModelState.IsValid)
             {
                 var invalid = BuildAssetTagSettings(postedRows);
@@ -341,6 +343,53 @@ namespace AssetManagement.Web.Controllers
             };
             walk(null, null, 0);
             return model;
+        }
+
+        /// <summary>
+        /// Tag-to-register phase 2: the overrides table uses the same rules as the department Edit screen
+        /// (AssetTagInitialsRules) for every row whose value CHANGES: A-Z / 0-9 / single hyphens, 2-20 characters, no trailing
+        /// number group, and no two active units of the company with the same initials. Unchanged rows are left alone, so
+        /// older values never block a save.
+        /// </summary>
+        private void ValidateChangedTagInitials(IDictionary<int, string> posted, IDictionary<int, Department> departments)
+        {
+            var finalPrefixes = departments.Values.ToDictionary(x => x.Id, x => AssetTagPrefixResolver.NormalizePrefix(x.AssetTagPrefix));
+            var changed = new List<KeyValuePair<int, string>>();
+            foreach (var pair in posted)
+            {
+                var department = departments[pair.Key];
+                var current = AssetTagPrefixResolver.NormalizePrefix(department.AssetTagPrefix);
+                var raw = string.IsNullOrWhiteSpace(pair.Value) ? null : pair.Value.Trim().ToUpperInvariant();
+                if (string.Equals(raw, current, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var check = AssetTagInitialsRules.ValidateFormat(pair.Value);
+                if (!check.IsValid)
+                {
+                    ModelState.AddModelError(string.Empty, "Override for " + department.Name + ": " + check.Error);
+                    continue;
+                }
+
+                finalPrefixes[pair.Key] = check.Normalized;
+                if (check.Normalized != null)
+                {
+                    changed.Add(new KeyValuePair<int, string>(pair.Key, check.Normalized));
+                }
+            }
+
+            foreach (var pair in changed)
+            {
+                var department = departments[pair.Key];
+                var clash = departments.Values.FirstOrDefault(x => x.Id != pair.Key
+                    && x.IsActive
+                    && string.Equals(finalPrefixes[x.Id], pair.Value, StringComparison.Ordinal));
+                if (clash != null && department.IsActive)
+                {
+                    ModelState.AddModelError(string.Empty, "Override for " + department.Name + ": " + AssetTagInitialsRules.DuplicateMessage(pair.Value, clash));
+                }
+            }
         }
     }
 }

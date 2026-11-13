@@ -27,6 +27,10 @@ namespace AssetManagement.Application.ViewModels
 
         public int? ParentDepartmentId { get; set; }
 
+        /// <summary>Tag-to-register phase 2: Department.AssetTagPrefix ("Tag initials"); blank = inherit. Saved only for Settings.Manage.</summary>
+        [StringLength(40)]
+        public string TagInitials { get; set; }
+
         public string ParentDepartmentName { get; set; }
 
         public DepartmentKind DepartmentKind { get; set; }
@@ -307,5 +311,24 @@ namespace AssetManagement.Application.ViewModels
         public int AssetCategoryId { get; set; }
 
         public bool IsActive { get; set; }
+    }
+
+    /// <summary>Tag-to-register phase 2: what the department Edit screen shows next to the Tag initials box.</summary>
+    public class DepartmentTagInitialsVm
+    {
+        public int DepartmentId { get; set; }
+
+        /// <summary>Stored override (null = inherit).</summary>
+        public string Initials { get; set; }
+
+        /// <summary>Prefix new tags here get today (override, inherited, section or derived).</summary>
+        public string EffectivePrefix { get; set; }
+
+        public string EffectiveSource { get; set; }
+
+        /// <summary>e.g. ACADEM-EXAMINAT-063, or null when structured tags are off.</summary>
+        public string NextTagPreview { get; set; }
+
+        public bool StructuredTagsEnabled { get; set; }
     }
 }

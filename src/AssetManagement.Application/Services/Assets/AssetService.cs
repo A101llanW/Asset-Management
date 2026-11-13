@@ -564,7 +564,7 @@ namespace AssetManagement.Application.Services
             ApplySubType(entity, model, allowBlankSubTypeWhenTypeHasNone);
 
             _unitOfWork.Repository<Asset>().Add(entity);
-            _unitOfWork.SaveChanges();
+            SaveChangesTranslatingTagClash(entity, null);
             _auditWriter.Write("Assets.Create", nameof(Asset), entity.Id.ToString(), null, entity.AssetTag);
             return entity.Id;
         }
@@ -986,7 +986,7 @@ namespace AssetManagement.Application.Services
             }
 
             _unitOfWork.Repository<Asset>().Update(entity);
-            _unitOfWork.SaveChanges();
+            SaveChangesTranslatingTagClash(entity, entity.Id);
             _auditWriter.Write("Assets.Edit", nameof(Asset), entity.Id.ToString(), oldSnapshot, entity.AssetName + "|" + entity.AssetTag + "|" + entity.CurrentStatus);
             if (departmentChanged)
             {
@@ -1674,7 +1674,8 @@ namespace AssetManagement.Application.Services
                 var candidate = AssetTagHelper.GenerateUniqueRandomTag(null, tried);
                 tried.Add(candidate);
                 var taken = candidate;
-                if (repository.Count(x => x.IsActive && x.AssetTag == taken) == 0)
+                // Tag-to-register phase 1: deleted / retired tags are never reused, so count every asset, active or not.
+                if (repository.Count(x => x.AssetTag == taken) == 0)
                 {
                     return candidate;
                 }
@@ -1698,28 +1699,7 @@ namespace AssetManagement.Application.Services
 
         private void ValidateUniqueness(string assetTag, string serialNumber, int? ignoreId)
         {
-            var tagQuery = _unitOfWork.Repository<Asset>().Query()
-                .Where(x => x.IsActive && x.AssetTag == assetTag);
-            if (ignoreId.HasValue)
-            {
-                tagQuery = tagQuery.Where(x => x.Id != ignoreId.Value);
-            }
-
-            if (tagQuery.Any())
-            {
-                throw new BusinessException("AssetTag must be unique.");
-            }
-
-            // rel1013b: an old tag kept as an alias by the rename tool still identifies its asset (scans, search),
-            // so it cannot be given to an asset again while the alias is active.
-            if (_tagRenameStore != null && !string.IsNullOrWhiteSpace(assetTag))
-            {
-                var aliasOrgId = _organizationScope.GetCurrentOrganizationId();
-                if (aliasOrgId.HasValue && _tagRenameStore.AliasExists(aliasOrgId.Value, assetTag.Trim()))
-                {
-                    throw new BusinessException("AssetTag '" + assetTag.Trim() + "' is an old tag that still points to a renamed asset. Choose another tag.");
-                }
-            }
+            EnsureAssetTagAvailable(assetTag, ignoreId);
 
             if (!string.IsNullOrWhiteSpace(serialNumber))
             {
@@ -1736,6 +1716,100 @@ namespace AssetManagement.Application.Services
                 {
                     throw new BusinessException("Serial number '" + serialNumber.Trim() + "' already exists.");
                 }
+            }
+        }
+
+        /// <summary>
+        /// 2026-11-13 (tag-to-register phase 1): the shared tag check (AssetTagReuseRules). Looks at ALL assets of the company
+        /// with this tag, active or not (deleted, Retired and Disposed tags are never reused), then at active rename aliases.
+        /// The holder's name is shown only when the current user may see that asset.
+        /// </summary>
+        public AssetTagReuseRules.Result CheckAssetTag(string assetTag, int? ignoreAssetId)
+        {
+            return CheckAssetTag(assetTag, ignoreAssetId, null);
+        }
+
+        /// <param name="pending">An entity this save tried to insert (never counts as the holder of its own tag).</param>
+        private AssetTagReuseRules.Result CheckAssetTag(string assetTag, int? ignoreAssetId, Asset pending)
+        {
+            if (string.IsNullOrWhiteSpace(assetTag))
+            {
+                return new AssetTagReuseRules.Result { Outcome = AssetTagReuseRules.Outcome.Available };
+            }
+
+            var tag = assetTag.Trim().ToUpperInvariant();
+            var organizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
+            var query = _unitOfWork.Repository<Asset>().Query().Where(x => x.AssetTag == tag);
+            if (organizationId.HasValue)
+            {
+                var org = organizationId.Value;
+                query = query.Where(x => x.OrganizationId == org);
+            }
+
+            var holders = query.ToList()
+                .Where(x => pending == null || (!ReferenceEquals(x, pending) && (pending.Id <= 0 || x.Id != pending.Id)))
+                .ToList();
+            var aliasExists = _tagRenameStore != null && organizationId.HasValue && _tagRenameStore.AliasExists(organizationId.Value, tag);
+            return AssetTagReuseRules.Check(tag, ignoreAssetId, holders, aliasExists, CanCurrentUserSeeAsset);
+        }
+
+        private void EnsureAssetTagAvailable(string assetTag, int? ignoreAssetId)
+        {
+            var result = CheckAssetTag(assetTag, ignoreAssetId);
+            if (!result.IsAvailable)
+            {
+                throw new BusinessException(result.Message);
+            }
+        }
+
+        private bool CanCurrentUserSeeAsset(Asset asset)
+        {
+            var userId = _currentUser == null ? null : _currentUser.UserId;
+            if (asset == null || string.IsNullOrWhiteSpace(userId)
+                || _authorizationService == null || !_authorizationService.HasPermission(userId, "Assets.View"))
+            {
+                return false;
+            }
+
+            if (_departmentScope == null)
+            {
+                return true;
+            }
+
+            try
+            {
+                _departmentScope.EnsureCanAccessAsset(asset);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Saves, turning a duplicate-key error on the asset tag index into the same message as the check (never SQL text).</summary>
+        private void SaveChangesTranslatingTagClash(Asset entity, int? ignoreAssetId)
+        {
+            var assetTag = entity == null ? null : entity.AssetTag;
+            var pending = ignoreAssetId.HasValue ? null : entity;
+            try
+            {
+                _unitOfWork.SaveChanges();
+            }
+            catch (Exception ex) when (AssetTagReuseRules.IsAssetTagUniqueViolation(ex))
+            {
+                string message;
+                try
+                {
+                    var result = CheckAssetTag(assetTag, ignoreAssetId, pending);
+                    message = result.IsAvailable ? AssetTagReuseRules.UnknownHolderMessage(assetTag) : result.Message;
+                }
+                catch (Exception)
+                {
+                    message = AssetTagReuseRules.UnknownHolderMessage(assetTag);
+                }
+
+                throw new BusinessException(message);
             }
         }
 

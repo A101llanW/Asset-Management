@@ -35,6 +35,9 @@ namespace AssetManagement.Application.Contracts
 
         int Create(AssetCreateVm model);
 
+        /// <summary>Tag-to-register phase 1: is this tag free (not on any asset ever, active or retired, nor an active alias)?</summary>
+        AssetManagement.Application.Helpers.AssetTagReuseRules.Result CheckAssetTag(string assetTag, int? ignoreAssetId);
+
         /// <summary>
         /// Receiving only (ReceivingService): same as Create, except a blank sub-type is accepted when, and only when, the
         /// asset type has no active sub-types defined. There is no view-model flag for this, so model binding cannot reach it.

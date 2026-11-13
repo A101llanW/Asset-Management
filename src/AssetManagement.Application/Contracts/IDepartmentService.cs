@@ -21,6 +21,15 @@ namespace AssetManagement.Application.Contracts
 
         void Update(DepartmentVm model);
 
+        /// <summary>Tag-to-register phase 2: current / effective tag initials of a unit and a preview of its next tag.</summary>
+        DepartmentTagInitialsVm GetTagInitialsInfo(int departmentId);
+
+        /// <summary>Format, duplicate (active units of the company) and section-clash warning, without saving.</summary>
+        AssetManagement.Application.Helpers.AssetTagInitialsRules.Check CheckTagInitials(int departmentId, string rawInitials);
+
+        /// <summary>Saves Department.AssetTagPrefix (Settings.Manage only) and audits old/new. Never touches existing asset tags.</summary>
+        AssetManagement.Application.Helpers.AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings);
+
         /// <summary>Active children that a Kind/Parent change would make invalid, with valid new-parent candidates.</summary>
         DepartmentKindChangeImpactVm GetKindChangeImpact(int id, AssetManagement.Domain.Enums.DepartmentKind newKind, int? newParentId);
 

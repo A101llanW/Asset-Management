@@ -27,14 +27,17 @@ namespace AssetManagement.Application.Services
         private readonly IReferenceDataCache _referenceDataCache;
         private readonly IOrganizationScopeService _organizationScope;
         private readonly IAuditWriter _auditWriter;
+        private readonly IAssetTagSequenceStore _tagSequenceStore;
 
         public DepartmentService(
             IUnitOfWork unitOfWork,
             IDepartmentScopeService departmentScope,
             IReferenceDataCache referenceDataCache,
             IOrganizationScopeService organizationScope,
-            IAuditWriter auditWriter = null)
+            IAuditWriter auditWriter = null,
+            IAssetTagSequenceStore tagSequenceStore = null)
         {
+            _tagSequenceStore = tagSequenceStore;
             _unitOfWork = unitOfWork;
             _departmentScope = departmentScope;
             _referenceDataCache = referenceDataCache;
@@ -278,6 +281,115 @@ namespace AssetManagement.Application.Services
             {
                 throw new BusinessException("Parent department cannot be changed for this create flow.");
             }
+        }
+
+        // ---- Tag-to-register phase 2: Tag initials (Department.AssetTagPrefix, migration 102; no schema change) ----
+
+        public DepartmentTagInitialsVm GetTagInitialsInfo(int departmentId)
+        {
+            var departments = _unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
+            Department entity;
+            if (!departments.TryGetValue(departmentId, out entity))
+            {
+                return null;
+            }
+
+            var settings = LoadSettings();
+            var info = new DepartmentTagInitialsVm
+            {
+                DepartmentId = departmentId,
+                Initials = AssetTagPrefixResolver.NormalizePrefix(entity.AssetTagPrefix),
+                StructuredTagsEnabled = AssetTagPrefixResolver.IsEnabled(settings)
+            };
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings));
+            if (resolution != null)
+            {
+                info.EffectivePrefix = resolution.Prefix;
+                info.EffectiveSource = resolution.Source
+                    + (string.IsNullOrWhiteSpace(resolution.SourceDepartmentName) || resolution.SourceDepartmentId == departmentId
+                        ? string.Empty
+                        : " (" + resolution.SourceDepartmentName + ")");
+                if (info.StructuredTagsEnabled && !string.IsNullOrWhiteSpace(resolution.Prefix))
+                {
+                    var organizationId = entity.OrganizationId ?? (_organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId());
+                    var next = _tagSequenceStore != null && organizationId.HasValue ? _tagSequenceStore.PeekNext(organizationId.Value, resolution.Prefix) : 1;
+                    info.NextTagPreview = AssetTagPrefixResolver.FormatTag(resolution.Prefix, next);
+                }
+            }
+
+            return info;
+        }
+
+        public AssetTagInitialsRules.Check CheckTagInitials(int departmentId, string rawInitials)
+        {
+            var departments = _unitOfWork.Repository<Department>().GetAll().ToList();
+            var entity = departments.FirstOrDefault(x => x.Id == departmentId);
+            var organizationId = entity == null ? null : entity.OrganizationId
+                ?? (_organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId());
+            var settings = LoadSettings();
+            return AssetTagInitialsRules.Evaluate(
+                departmentId,
+                organizationId,
+                rawInitials,
+                departments,
+                AssetTagPrefixResolver.GetTenantPrefix(settings),
+                AssetTagPrefixResolver.GetSectionPrefixes(settings));
+        }
+
+        public AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings)
+        {
+            if (!callerCanManageSettings)
+            {
+                throw new BusinessException("Only administrators (Settings.Manage) can change tag initials.");
+            }
+
+            var repository = _unitOfWork.Repository<Department>();
+            var entity = repository.GetById(departmentId);
+            if (entity == null)
+            {
+                throw new BusinessException("Department not found.");
+            }
+
+            _departmentScope.EnsureCanAccessDepartment(entity);
+            var check = CheckTagInitials(departmentId, rawInitials);
+            if (!check.IsValid)
+            {
+                throw new BusinessException(check.Error);
+            }
+
+            var current = AssetTagPrefixResolver.NormalizePrefix(entity.AssetTagPrefix);
+            if (string.Equals(current, check.Normalized, StringComparison.Ordinal))
+            {
+                return check; // unchanged: no write, no audit
+            }
+
+            var before = GetTagInitialsInfo(departmentId);
+            entity.AssetTagPrefix = check.Normalized;
+            entity.UpdatedAt = DateTime.UtcNow;
+            repository.Update(entity);
+            _unitOfWork.SaveChanges();
+            var after = GetTagInitialsInfo(departmentId);
+            if (_auditWriter != null)
+            {
+                // Actor and time are recorded by the audit writer; old/new values here. Asset rows are never touched.
+                _auditWriter.Write(
+                    "Departments.TagInitialsChanged",
+                    nameof(Department),
+                    entity.Id.ToString(),
+                    "initials=" + (current ?? "(inherit)") + "; effective=" + (before == null ? "?" : before.EffectivePrefix ?? "-"),
+                    "initials=" + (check.Normalized ?? "(inherit)") + "; effective=" + (after == null ? "?" : after.EffectivePrefix ?? "-")
+                        + (check.Warning == null ? string.Empty : "; warning=" + check.Warning));
+            }
+
+            return check;
+        }
+
+        private IDictionary<string, string> LoadSettings()
+        {
+            return _unitOfWork.Repository<SystemSetting>().GetAll()
+                .Where(x => x.SettingKey != null)
+                .GroupBy(x => x.SettingKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().SettingValue, StringComparer.OrdinalIgnoreCase);
         }
 
         public void Update(DepartmentVm model)
@@ -1269,6 +1381,7 @@ namespace AssetManagement.Application.Services
                 Code = entity.Code,
                 Description = entity.Description,
                 ParentDepartmentId = entity.ParentDepartmentId,
+                TagInitials = entity.AssetTagPrefix,
                 DepartmentKind = entity.DepartmentKind,
                 IsRequisitionTarget = entity.IsRequisitionTarget,
                 RequisitionFlowMode = mode,

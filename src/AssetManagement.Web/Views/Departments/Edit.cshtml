@@ -145,6 +145,45 @@
         @Html.TextBoxFor(m => m.Code, new { @class = "form-control" })
         @Html.ValidationMessageFor(m => m.Code, "", new { @class = "text-danger small" })
     </div>
+    @{
+        // Tag-to-register phase 2 (2026-11-13): Tag initials = Department.AssetTagPrefix. Editable for Settings.Manage only.
+        var tagInfo = ViewBag.TagInitialsInfo as DepartmentTagInitialsVm;
+        var canEditTagInitials = ViewBag.CanEditTagInitials is bool && (bool)ViewBag.CanEditTagInitials;
+        var inheritedText = tagInfo == null || string.IsNullOrWhiteSpace(tagInfo.EffectivePrefix)
+            ? "inherit"
+            : tagInfo.EffectivePrefix;
+    }
+    <div class="mb-3" data-am-tag-initials>
+        <label class="form-label" for="TagInitials">Tag initials</label>
+        @if (canEditTagInitials)
+        {
+            @Html.TextBoxFor(m => m.TagInitials, new { @class = "form-control text-uppercase", maxlength = "20", autocomplete = "off", placeholder = "Blank = inherit (" + inheritedText + ")", data_am_tag_initials_input = "1" })
+            @Html.ValidationMessageFor(m => m.TagInitials, "", new { @class = "text-danger small" })
+        }
+        else
+        {
+            <input type="text" id="TagInitials" class="form-control" value="@(string.IsNullOrWhiteSpace(Model.TagInitials) ? inheritedText + " (inherited)" : Model.TagInitials)" readonly="readonly" aria-readonly="true" data-am-tag-initials-readonly="1" />
+        }
+        <div class="form-text" data-am-tag-initials-hint>
+            @AssetManagement.Application.Helpers.AssetTagInitialsRules.NewTagsOnlyHint
+            @if (tagInfo != null && tagInfo.StructuredTagsEnabled && !string.IsNullOrWhiteSpace(tagInfo.NextTagPreview))
+            {
+                <span>Next new tag here: <code data-am-tag-initials-next>@tagInfo.NextTagPreview</code>@(string.IsNullOrWhiteSpace(tagInfo.EffectiveSource) ? "" : " (from " + tagInfo.EffectiveSource + ")").</span>
+            }
+            else if (tagInfo != null && !tagInfo.StructuredTagsEnabled)
+            {
+                <span>Not used while random tags are on (Settings › Asset tags).</span>
+            }
+            @if (canEditTagInitials)
+            {
+                <span>Letters A-Z, digits 0-9 and single hyphens, 2-20 characters, not ending in a number group. Blank = inherit.</span>
+            }
+            else
+            {
+                <span>Only administrators can change tag initials.</span>
+            }
+        </div>
+    </div>
     <div class="mb-3">
         @Html.LabelFor(m => m.Description, new { @class = "form-label" })
         @Html.TextAreaFor(m => m.Description, new { @class = "form-control", rows = "3" })
