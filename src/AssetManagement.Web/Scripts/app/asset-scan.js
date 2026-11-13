@@ -235,15 +235,17 @@
         }
     }
 
-    function refocusInput(clearValue) {
+    // 2026-11-13 06:51 EAT (QA on e06dad6): the box used to be cleared after a found scan. It now keeps the code that was
+    // looked up and leaves it focused and fully selected, so the next scan (or typing) replaces it while the
+    // "Asset found - scan next code" card stays. lookedUpValue: when the box no longer holds that value (the next scan
+    // started while this lookup was running), focus stays but nothing is selected, so the new keystrokes are not lost.
+    function refocusInput(lookedUpValue) {
         var input = document.querySelector(config.inputSelector);
         if (!input) {
             return;
         }
 
-        if (clearValue) {
-            input.value = "";
-        }
+        var stillSame = lookedUpValue == null || input.value === lookedUpValue;
 
         // rel1027: details-first layout (scanned asset at the top, search below). Never scroll down to the search box, and do
         // not pop the phone keyboard; desktop barcode scanners keep focus without the page jumping.
@@ -258,13 +260,19 @@
             } catch (e) {
                 input.focus();
             }
-            input.select();
+            if (stillSame) {
+                input.select();
+            }
             return;
         }
 
         input.focus();
-        input.select();
+        if (stillSame) {
+            input.select();
+        }
     }
+
+    var lookupSequence = 0;
 
     function lookup(rawCode) {
         var lookupKey = toLookupKey(rawCode);
@@ -274,6 +282,8 @@
         }
 
         setStatus("Looking up asset\u2026", "busy");
+        // A fast second scan can start before the first answer arrives; only the latest lookup updates the page.
+        var sequence = ++lookupSequence;
 
         var url = config.lookupJsonUrl + "?code=" + encodeURIComponent(rawCode.trim());
         fetch(url, {
@@ -288,6 +298,9 @@
                 return response.json();
             })
             .then(function (data) {
+                if (sequence !== lookupSequence) {
+                    return;
+                }
                 // 2026-11-12 16:15 EAT (QA): Enter on a search (not one exact asset) opens the full results page, like
                 // "Press Enter to see all results" says. An exact scan stays on this page so a scanner can scan the next code.
                 if (!data.Found && config.fullResultsUrl && data.SearchResults && data.SearchResults.Assets && data.SearchResults.Assets.length) {
@@ -302,7 +315,7 @@
                     }
                 }
 
-                refocusInput(!!data.Found);
+                refocusInput(rawCode);
 
                 if (data.Found) {
                     setStatus("Asset found \u2014 scan next code", "success");
@@ -315,6 +328,9 @@
                 }
             })
             .catch(function () {
+                if (sequence !== lookupSequence) {
+                    return;
+                }
                 if (config.fullResultsUrl) {
                     openFullResults(rawCode);
                     return;
@@ -373,7 +389,7 @@
         });
 
         if (config.hasInitialResult) {
-            refocusInput(true);
+            refocusInput(null);
             setStatus("Asset loaded \u2014 scan next code", "success");
         } else {
             var preferManualFocus = !window.matchMedia("(max-width: 767.98px)").matches

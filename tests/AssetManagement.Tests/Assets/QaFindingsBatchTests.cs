@@ -111,6 +111,7 @@ namespace AssetManagement.Tests.Assets
         }
 
         [TestCase("filter-layout.test.js")]
+        [TestCase("asset-scan-keep-tag.test.js")]
         public void JsTests(string file)
         {
             var script = RepoFile("tests", "js", file);
