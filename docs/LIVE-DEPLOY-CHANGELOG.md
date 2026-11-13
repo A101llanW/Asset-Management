@@ -1,5 +1,16 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-13 07:45 EAT - Tag rules phases 1+2 (retired-tag fix + editable Tag initials) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Branch `feature/tag-rules` (off `feature/labelprint-layout` 317d370, so it carries the unpublished keep-tag fix). Commits: fcc697d (phases 1+2), d912384 (Edit view Razor fix found by precompile).
+- Phase 1 - retired tags can never be reused: one shared check (`AssetTagReuseRules`) used by create, edit-tag, import and the random fallback. It checks ALL company assets (active, inactive, retired, disposed) plus active old-tag aliases. Message: "Tag X belonged to a retired asset (name) and can't be reused. Use another label." (name hidden when the user can't see that asset); a tag on an active asset says "Tag X is already used by NAME". A SQL unique-index clash is turned into the same plain message (no SQL text). Import duplicate rows no longer show SQL text.
+- Phase 2 - editable "Tag initials" (existing `Department.AssetTagPrefix`, migration 102) on department / sub-department / room Edit screens. Only Settings.Manage can change it; others see it read-only. Rules: A-Z, 0-9, single hyphens, 2-20 chars, upper-cased, must not end in a number group; no duplicate among active units of the company (section-prefix match only warns). Affects NEW tags only (hint on screen); existing tags are never rewritten. Audit row `Departments.TagInitialsChanged` with old/new. Settings > Asset tags editor uses the same validation.
+- No DB schema change, no migration.
+- Tests: Release build OK; vstest 2010 total / 2002 passed / 8 skipped / 0 failed (new RetiredTagReuseTests, TagInitialsTests); node tests all green.
+- Staged: `Desktop\Staged_d912384` - Web.dll SHA256 E2A077F06D8BCA807D28333B9FB0336871AC9FFDC7127F01F913A9EEB8ECB1C2; 324 files, no root Web.config, secret scan 0 hits, precompile OK.
+- Smoke: temp IIS Express :8095 on a throw-away COPY of the local DB (dropped afterwards); Test-WF Finance Officer; printer ports 9100/9101 blocked, nothing printed. Retired / disposed / in-use messages, read-only initials, valid save, invalid (ART-12, X), duplicate (ADMN), new asset in room picked up ARTX-001, Settings page, clear back to inherit - all passed. Real local DB Test-WF checksums identical before/after.
+- NOT published to :8080 / IIS, Desktop\Publish untouched, no push, no PR.
+
 ## 2026-11-13 07:05 EAT - Scan/Lookup keeps the scanned code (selected) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Branch feature/labelprint-layout (local, not pushed): 68a1ee1 (keep tag) + 298d866 (suggest list cancel), on top of published e06dad6 / 1a559b0.
