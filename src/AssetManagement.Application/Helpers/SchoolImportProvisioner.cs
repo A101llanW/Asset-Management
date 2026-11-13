@@ -505,21 +505,10 @@ namespace AssetManagement.Application.Helpers
                 return;
             }
 
-            var entity = new Department
-            {
-                Name = roomName.Trim(),
-                Code = roomCode,
-                Description = roomName.Trim() + " (" + parent.Name + ")",
-                OrganizationId = organizationId,
-                ParentDepartmentId = parent.Id,
-                DepartmentKind = DepartmentKind.Room,
-                IsRequisitionTarget = true,
-                CreatedAt = now,
-                IsActive = true
-            };
-            _unitOfWork.Repository<Department>().Add(entity);
-            departments.Add(entity);
-            result.DepartmentsCreated++;
+            throw new BusinessException(
+                "A room tag code is required when creating a room. Create '"
+                + roomName.Trim()
+                + "' first on Departments and Classes and enter unique Tag initials, then run the import. Import will not create a new room without a tag code.");
         }
 
         private void EnsureCategory(

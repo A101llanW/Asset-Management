@@ -20,6 +20,10 @@ namespace AssetManagement.Application.Helpers
 
         public const string NewTagsOnlyHint = "Changing the initials only affects new tags. Existing tags never change.";
 
+        public const string RequiredOnCreateMessage = "Tag initials are required when creating a room. They must be unique in the company.";
+
+        public const string CannotClearMessage = "Tag initials can't be cleared once a room has them. Existing tags stay the same; only new tags use these initials.";
+
         private static readonly Regex AllowedChars = new Regex("^[A-Z0-9-]+$", RegexOptions.Compiled);
         private static readonly Regex TrailingNumberGroup = new Regex("(^|-)[0-9]+$", RegexOptions.Compiled);
 
@@ -132,6 +136,59 @@ namespace AssetManagement.Application.Helpers
             IDictionary<DepartmentSection, string> sectionPrefixes)
         {
             var check = ValidateFormat(raw);
+            if (!check.IsValid || check.Normalized == null)
+            {
+                return check;
+            }
+
+            var duplicate = FindDuplicate(departmentId, organizationId, check.Normalized, departments);
+            if (duplicate != null)
+            {
+                check.Error = DuplicateMessage(check.Normalized, duplicate);
+                return check;
+            }
+
+            check.Warning = SectionClashWarning(check.Normalized, tenantPrefix, sectionPrefixes);
+            return check;
+        }
+
+        /// <summary>Create room or class: blank is an error (not inherit). Same format and uniqueness as Evaluate.</summary>
+        public static Check EvaluateRequiredOnCreate(
+            int? organizationId,
+            string raw,
+            IEnumerable<Department> departments,
+            string tenantPrefix,
+            IDictionary<DepartmentSection, string> sectionPrefixes)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new Check { Error = RequiredOnCreateMessage };
+            }
+
+            return Evaluate(0, organizationId, raw, departments, tenantPrefix, sectionPrefixes);
+        }
+
+        /// <summary>
+        /// Edit/save. If this is a room or class that already has initials, blank is refused. Otherwise same as Evaluate
+        /// (blank still means inherit for departments, sub-departments, and rooms that never had initials).
+        /// </summary>
+        public static Check EvaluateSave(
+            int departmentId,
+            int? organizationId,
+            string raw,
+            IEnumerable<Department> departments,
+            string tenantPrefix,
+            IDictionary<DepartmentSection, string> sectionPrefixes,
+            bool isRoomKind,
+            string currentNormalized)
+        {
+            var check = ValidateFormat(raw);
+            if (isRoomKind && !string.IsNullOrWhiteSpace(currentNormalized) && check.IsValid && check.Normalized == null)
+            {
+                check.Error = CannotClearMessage;
+                return check;
+            }
+
             if (!check.IsValid || check.Normalized == null)
             {
                 return check;

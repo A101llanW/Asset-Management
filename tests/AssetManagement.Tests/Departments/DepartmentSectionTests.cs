@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.DTOs;
@@ -333,7 +333,8 @@ namespace AssetManagement.Tests.Departments
             {
                 SetupMode = DepartmentSetupModes.Class,
                 ParentDepartmentId = 2,
-                Name = "Red"
+                Name = "Red",
+                TagInitials = "PP-RED"
             });
 
             var created = unitOfWork.Repository<Department>().GetById(id);
@@ -341,6 +342,7 @@ namespace AssetManagement.Tests.Departments
             Assert.AreEqual(2, created.ParentDepartmentId);
             Assert.AreEqual(DepartmentSection.Prep, created.Section);
             Assert.AreEqual("G00RED", created.Code);
+            Assert.AreEqual("PP-RED", created.AssetTagPrefix);
             Assert.IsTrue(created.IsActive);
         }
 
@@ -352,7 +354,7 @@ namespace AssetManagement.Tests.Departments
             unitOfWork.Seed(new Department { Id = 10, Name = "3C", Code = "G03C", ParentDepartmentId = 1, DepartmentKind = DepartmentKind.Class, IsActive = true });
             var service = CreateService(unitOfWork);
 
-            var id = service.CreateFromWizard(new DepartmentCreateVm { SetupMode = DepartmentSetupModes.Class, ParentDepartmentId = 1, Name = "C!" });
+            var id = service.CreateFromWizard(new DepartmentCreateVm { SetupMode = DepartmentSetupModes.Class, ParentDepartmentId = 1, Name = "C!", TagInitials = "YR3-CX" });
             var code = unitOfWork.Repository<Department>().GetById(id).Code;
             Assert.AreNotEqual("G03C", code);
             Assert.IsTrue(code.StartsWith("G03C"));
@@ -394,6 +396,7 @@ namespace AssetManagement.Tests.Departments
                 SetupMode = DepartmentSetupModes.Room,
                 Name = "Prep Gala",
                 Code = "GALA",
+                TagInitials = "PP-GALA",
                 Section = DepartmentSection.Prep
             });
             var deptId = service.CreateFromWizard(new DepartmentCreateVm
@@ -426,7 +429,8 @@ namespace AssetManagement.Tests.Departments
                 SetupMode = DepartmentSetupModes.Room,
                 ParentDepartmentId = 5,
                 LockedParentDepartmentId = 5,
-                Name = "Store"
+                Name = "Store",
+                TagInitials = "PP-STORE"
             });
 
             Assert.AreEqual(DepartmentSection.Prep, unitOfWork.Repository<Department>().GetById(subId).Section);

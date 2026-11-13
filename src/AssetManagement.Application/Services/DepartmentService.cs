@@ -233,6 +233,10 @@ namespace AssetManagement.Application.Services
 
             var entity = BuildEntity(model);
             entity.CreatedAt = DateTime.UtcNow;
+            if (AssetTagPrefixResolver.IsRoomKind(model.DepartmentKind))
+            {
+                entity.AssetTagPrefix = RequireRoomTagInitials(model.TagInitials, _unitOfWork.Repository<Department>().GetAll().ToList());
+            }
             _unitOfWork.Repository<Department>().Add(entity);
             _unitOfWork.SaveChanges();
             InvalidateDepartmentCache();
@@ -327,13 +331,49 @@ namespace AssetManagement.Application.Services
             var organizationId = entity == null ? null : entity.OrganizationId
                 ?? (_organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId());
             var settings = LoadSettings();
-            return AssetTagInitialsRules.Evaluate(
+            var current = entity == null ? null : AssetTagPrefixResolver.NormalizePrefix(entity.AssetTagPrefix);
+            var isRoomKind = entity != null && AssetTagPrefixResolver.IsRoomKind(entity.DepartmentKind);
+            return AssetTagInitialsRules.EvaluateSave(
                 departmentId,
                 organizationId,
                 rawInitials,
                 departments,
                 AssetTagPrefixResolver.GetTenantPrefix(settings),
+                AssetTagPrefixResolver.GetSectionPrefixes(settings),
+                isRoomKind,
+                current);
+        }
+
+        /// <summary>Create room or class: Tag initials are required and unique in the company.</summary>
+        public AssetTagInitialsRules.Check CheckTagInitialsForCreate(string rawInitials)
+        {
+            var departments = _unitOfWork.Repository<Department>().GetAll().ToList();
+            var organizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
+            var settings = LoadSettings();
+            return AssetTagInitialsRules.EvaluateRequiredOnCreate(
+                organizationId,
+                rawInitials,
+                departments,
+                AssetTagPrefixResolver.GetTenantPrefix(settings),
                 AssetTagPrefixResolver.GetSectionPrefixes(settings));
+        }
+
+        private string RequireRoomTagInitials(string rawInitials, IList<Department> departments)
+        {
+            var organizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
+            var settings = LoadSettings();
+            var check = AssetTagInitialsRules.EvaluateRequiredOnCreate(
+                organizationId,
+                rawInitials,
+                departments,
+                AssetTagPrefixResolver.GetTenantPrefix(settings),
+                AssetTagPrefixResolver.GetSectionPrefixes(settings));
+            if (!check.IsValid)
+            {
+                throw new BusinessException(check.Error);
+            }
+
+            return check.Normalized;
         }
 
         public AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings)
@@ -925,18 +965,21 @@ namespace AssetManagement.Application.Services
             if (!model.ParentDepartmentId.HasValue || model.ParentDepartmentId.Value <= 0)
             {
                 ValidateRequiredNameAndCode(model);
+                var independentDepartments = _unitOfWork.Repository<Department>().GetAll().ToList();
                 var independentCode = model.Code.Trim().ToUpperInvariant();
-                if (_unitOfWork.Repository<Department>().GetAll().Any(x =>
+                if (independentDepartments.Any(x =>
                         x.IsActive && string.Equals(x.Code, independentCode, StringComparison.OrdinalIgnoreCase)))
                 {
                     throw new BusinessException("A room with code '" + independentCode + "' already exists.");
                 }
 
+                var independentTagInitials = RequireRoomTagInitials(model.TagInitials, independentDepartments);
                 var independentEntity = new Department
                 {
                     Name = model.Name.Trim(),
                     Code = independentCode,
                     Description = model.Description,
+                    AssetTagPrefix = independentTagInitials,
                     DepartmentKind = DepartmentKind.Room,
                     IsRequisitionTarget = model.IsRequisitionTarget,
                     Section = DepartmentSectionHelper.Normalize(model.Section),
@@ -975,6 +1018,7 @@ namespace AssetManagement.Application.Services
                 SchoolDepartmentCodeHelper.BuildRoomCode(parent.Code, roomName),
                 code => orgDepartments.Any(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase)));
 
+            var roomTagInitials = RequireRoomTagInitials(model.TagInitials, orgDepartments);
             var entity = new Department
             {
                 Name = model.Name.Trim(),
@@ -983,6 +1027,7 @@ namespace AssetManagement.Application.Services
                     ? model.Name.Trim() + " (" + parent.Name + ")"
                     : model.Description.Trim(),
                 ParentDepartmentId = parent.Id,
+                AssetTagPrefix = roomTagInitials,
                 DepartmentKind = DepartmentKind.Room,
                 IsRequisitionTarget = true,
                 Section = model.Section ?? parent.Section,
@@ -1165,12 +1210,14 @@ namespace AssetManagement.Application.Services
                 }
             }
 
+            var classTagInitials = RequireRoomTagInitials(model.TagInitials, existing);
             var entity = new Department
             {
                 Name = name,
                 Code = code,
                 Description = string.IsNullOrWhiteSpace(model.Description) ? name + " (" + grade.Name + ")" : model.Description.Trim(),
                 ParentDepartmentId = grade.Id,
+                AssetTagPrefix = classTagInitials,
                 DepartmentKind = DepartmentKind.Class,
                 IsRequisitionTarget = true,
                 Section = model.Section ?? grade.Section,

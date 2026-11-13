@@ -29,7 +29,7 @@ namespace AssetManagement.Application.Helpers
             "School / class columns",
             "• Department — Classroom for class assets; Administration / Academics / Support / Boarding / Information Technology for admin pillars; or a room name (Art room, Biology Lab) to create/resolve a Room.",
             "• Class — required when Department = Classroom (examples: 2A, 3B, 6B). For admin pillar rows, enter a sub-unit name (Reception, Entertainment) or a room name (Music Room, Meet Room) to provision SubDepartment or Room under that parent.",
-            "• Rooms — names matching room/lab/studio/office/meet/AV (or Reception Area / Library Room) become DepartmentKind=Room (not Administrative). Prefer Department=<Admin or Sub>, Class=<room name>. Bare Reception/Library under an admin pillar remain SubDepartments.",
+            "• Rooms — names matching room/lab/studio/office/meet/AV (or Reception Area / Library Room) become DepartmentKind=Room (not Administrative). Prefer Department=<Admin or Sub>, Class=<room name>. Import will not create a new room; create the room first on Departments and Classes and enter unique Tag initials. Bare Reception/Library under an admin pillar remain SubDepartments.",
             "• Quantity — optional explicit unit count. If blank, the importer parses counts from Description (example: 12 units).",
             "",
             "Plain-text columns",

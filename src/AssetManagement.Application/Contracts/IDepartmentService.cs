@@ -24,8 +24,11 @@ namespace AssetManagement.Application.Contracts
         /// <summary>Tag-to-register phase 2: current / effective tag initials of a unit and a preview of its next tag.</summary>
         DepartmentTagInitialsVm GetTagInitialsInfo(int departmentId);
 
-        /// <summary>Format, duplicate (active units of the company) and section-clash warning, without saving.</summary>
+        /// <summary>Format, duplicate (active units of the company) and section-clash warning, without saving. Rooms that already have initials cannot be cleared.</summary>
         AssetManagement.Application.Helpers.AssetTagInitialsRules.Check CheckTagInitials(int departmentId, string rawInitials);
+
+        /// <summary>Create room or class: Tag initials are required and unique in the company.</summary>
+        AssetManagement.Application.Helpers.AssetTagInitialsRules.Check CheckTagInitialsForCreate(string rawInitials);
 
         /// <summary>Saves Department.AssetTagPrefix (Settings.Manage only) and audits old/new. Never touches existing asset tags.</summary>
         AssetManagement.Application.Helpers.AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings);

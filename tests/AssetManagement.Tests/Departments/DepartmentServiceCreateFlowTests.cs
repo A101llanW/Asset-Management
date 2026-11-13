@@ -54,6 +54,7 @@ namespace AssetManagement.Tests.Departments
                 SetupMode = DepartmentService.SetupModeRoom,
                 Name = "Visitor Room",
                 Code = "VISITOR",
+                TagInitials = "VIS-ROOM",
                 IsRequisitionTarget = true
             });
 
@@ -61,6 +62,7 @@ namespace AssetManagement.Tests.Departments
             Assert.AreEqual(DepartmentKind.Room, created.DepartmentKind);
             Assert.IsFalse(created.ParentDepartmentId.HasValue);
             Assert.AreEqual("VISITOR", created.Code);
+            Assert.AreEqual("VIS-ROOM", created.AssetTagPrefix);
         }
 
         [Test]
@@ -83,13 +85,15 @@ namespace AssetManagement.Tests.Departments
                 SetupMode = DepartmentService.SetupModeRoom,
                 ParentDepartmentId = 8,
                 LockedParentDepartmentId = 8,
-                Name = "Lab 1"
+                Name = "Lab 1",
+                TagInitials = "IT-LAB1"
             });
 
             var created = unitOfWork.Repository<Department>().GetById(id);
             Assert.AreEqual(DepartmentKind.Room, created.DepartmentKind);
             Assert.AreEqual(8, created.ParentDepartmentId);
             Assert.AreEqual("ITCOMPLABS-LAB1", created.Code);
+            Assert.AreEqual("IT-LAB1", created.AssetTagPrefix);
         }
 
         [Test]
@@ -112,13 +116,15 @@ namespace AssetManagement.Tests.Departments
                 SetupMode = DepartmentService.SetupModeRoom,
                 ParentDepartmentId = 5,
                 LockedParentDepartmentId = 5,
-                Name = "Store Room"
+                Name = "Store Room",
+                TagInitials = "fac store"
             });
 
             var created = unitOfWork.Repository<Department>().GetById(id);
             Assert.AreEqual(DepartmentKind.Room, created.DepartmentKind);
             Assert.AreEqual(5, created.ParentDepartmentId);
             Assert.AreEqual("FAC-STOREROOM", created.Code);
+            Assert.AreEqual("FAC-STORE", created.AssetTagPrefix);
         }
 
         [Test]
@@ -142,6 +148,57 @@ namespace AssetManagement.Tests.Departments
                 LockedParentDepartmentId = 5,
                 Name = "Should Fail"
             }));
+        }
+
+        [Test]
+        public void CreateFromWizard_RoomWithoutTagInitials_IsRefused()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            var service = CreateService(unitOfWork);
+            var ex = Assert.Throws<BusinessException>(() => service.CreateFromWizard(new DepartmentCreateVm
+            {
+                SetupMode = DepartmentService.SetupModeRoom,
+                Name = "Visitor Room",
+                Code = "VISITOR"
+            }));
+            StringAssert.Contains("required when creating a room", ex.Message);
+            Assert.AreEqual(0, unitOfWork.Repository<Department>().GetAll().Count());
+        }
+
+        [Test]
+        public void CreateFromWizard_RoomRejectsInvalidOrDuplicateTagInitials()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            unitOfWork.Seed(new Department
+            {
+                Id = 5,
+                Name = "Art room",
+                Code = "ARTROOM",
+                IsActive = true,
+                DepartmentKind = DepartmentKind.Room,
+                AssetTagPrefix = "ENT-ART",
+                OrganizationId = 1
+            });
+            var service = CreateService(unitOfWork);
+
+            var invalid = Assert.Throws<BusinessException>(() => service.CreateFromWizard(new DepartmentCreateVm
+            {
+                SetupMode = DepartmentService.SetupModeRoom,
+                Name = "Store",
+                Code = "STORE",
+                TagInitials = "ART-12"
+            }));
+            StringAssert.Contains("number group", invalid.Message);
+
+            var dup = Assert.Throws<BusinessException>(() => service.CreateFromWizard(new DepartmentCreateVm
+            {
+                SetupMode = DepartmentService.SetupModeRoom,
+                Name = "Store",
+                Code = "STORE",
+                TagInitials = "ent-art"
+            }));
+            StringAssert.Contains("already used by room Art room", dup.Message);
+            Assert.IsNull(unitOfWork.Repository<Department>().GetAll().FirstOrDefault(x => x.Name == "Store"));
         }
 
         [Test]

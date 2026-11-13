@@ -133,9 +133,16 @@ namespace AssetManagement.Tests.Departments
             service.SaveTagInitials(11, "SCI-LAB", callerCanManageSettings: true);
             Assert.AreEqual(1, audit.Rows.Count);
 
-            // clearing back to inherit is audited too
-            service.SaveTagInitials(11, "", callerCanManageSettings: true);
-            Assert.IsNull(uow.Repository<Department>().GetById(11).AssetTagPrefix);
+            // a room that already has initials cannot be cleared
+            var clearRoom = Assert.Throws<BusinessException>(() => service.SaveTagInitials(11, "", callerCanManageSettings: true));
+            StringAssert.Contains("can't be cleared", clearRoom.Message);
+            Assert.AreEqual("SCI-LAB", uow.Repository<Department>().GetById(11).AssetTagPrefix);
+            Assert.AreEqual(1, audit.Rows.Count);
+
+            // a department (not a room) can still be cleared back to inherit
+            uow.Seed(Unit(20, "Facilities", DepartmentKind.Administrative, "FAC", org: 1));
+            service.SaveTagInitials(20, "", callerCanManageSettings: true);
+            Assert.IsNull(uow.Repository<Department>().GetById(20).AssetTagPrefix);
             Assert.AreEqual(2, audit.Rows.Count);
             StringAssert.StartsWith("initials=(inherit)", audit.Rows[1].NewValues);
         }
@@ -188,6 +195,43 @@ namespace AssetManagement.Tests.Departments
             StringAssert.Contains("AssetTagInitialsRules.DuplicateMessage(", settings);
 
             Assert.AreEqual("Changing the initials only affects new tags. Existing tags never change.", AssetTagInitialsRules.NewTagsOnlyHint);
+
+            var createView = ReadSource("src", "AssetManagement.Web", "Views", "Departments", "Create.cshtml");
+            StringAssert.Contains("shared-tag-initials-row", createView);
+            StringAssert.Contains("Required and unique in the company", createView);
+            StringAssert.Contains("isRoom || isClassOne", createView);
+            StringAssert.Contains("CheckTagInitialsForCreate(model.TagInitials)", controller);
+        }
+
+        [Test]
+        public void RoomWithoutInitials_CanBeEditedWithoutAddingACode_ButCreateRequiresOne()
+        {
+            var uow = Seed();
+            var service = CreateService(uow, new CapturingAuditWriter());
+
+            var blankEdit = service.CheckTagInitials(11, "  ");
+            Assert.IsTrue(blankEdit.IsValid, "existing room with no initials can be saved without adding a code");
+            Assert.IsNull(blankEdit.Normalized);
+            service.SaveTagInitials(11, "", true);
+            Assert.IsNull(uow.Repository<Department>().GetById(11).AssetTagPrefix);
+
+            var required = service.CheckTagInitialsForCreate(null);
+            Assert.IsFalse(required.IsValid);
+            Assert.AreEqual(AssetTagInitialsRules.RequiredOnCreateMessage, required.Error);
+        }
+
+        [Test]
+        public void EvaluateRequiredOnCreate_UsesSameFormatRules()
+        {
+            var units = new List<Department> { Unit(12, "Art room", DepartmentKind.Room, "ENT-ART", org: 1) };
+            Assert.AreEqual(AssetTagInitialsRules.RequiredOnCreateMessage,
+                AssetTagInitialsRules.EvaluateRequiredOnCreate(1, "  ", units, null, null).Error);
+            StringAssert.Contains("number group", AssetTagInitialsRules.EvaluateRequiredOnCreate(1, "ART-12", units, null, null).Error);
+            StringAssert.Contains("already used by room Art room", AssetTagInitialsRules.EvaluateRequiredOnCreate(1, "ent-art", units, null, null).Error);
+
+            var ok = AssetTagInitialsRules.EvaluateRequiredOnCreate(1, " mus room ", units, null, null);
+            Assert.IsTrue(ok.IsValid, ok.Error);
+            Assert.AreEqual("MUS-ROOM", ok.Normalized);
         }
 
         // ---- helpers ----

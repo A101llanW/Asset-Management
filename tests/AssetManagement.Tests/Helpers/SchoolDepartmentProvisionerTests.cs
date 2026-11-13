@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Enums;
@@ -209,6 +210,31 @@ namespace AssetManagement.Tests.Helpers
                 Row("Keyboard", "Music Equipment", "Keyboard", "Entertainment", "Music Room")
             };
 
+            var ex = Assert.Throws<BusinessException>(() => provisioner.ProvisionFromRows(rows, GetValue));
+            StringAssert.Contains("room tag code is required", ex.Message);
+            StringAssert.Contains("Art room", ex.Message);
+
+            // Import may still use a room that already exists (with or without initials).
+            unitOfWork.Seed(new Department
+            {
+                Id = 50,
+                Name = "Art room",
+                Code = "ENT-ARTROOM",
+                DepartmentKind = DepartmentKind.Room,
+                IsActive = true,
+                AssetTagPrefix = "ENT-ART",
+                OrganizationId = 1
+            });
+            unitOfWork.Seed(new Department
+            {
+                Id = 51,
+                Name = "Music Room",
+                Code = "ENT-MUSIC",
+                DepartmentKind = DepartmentKind.Room,
+                IsActive = true,
+                ParentDepartmentId = 52,
+                OrganizationId = 1
+            });
             provisioner.ProvisionFromRows(rows, GetValue);
 
             var departments = unitOfWork.Repository<Department>().GetAll();

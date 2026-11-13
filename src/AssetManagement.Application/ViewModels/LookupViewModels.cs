@@ -188,6 +188,11 @@ namespace AssetManagement.Application.ViewModels
         [StringLength(20)]
         public string Code { get; set; }
 
+        /// <summary>Required when creating a room or class. Maps to Department.AssetTagPrefix. Same format rules as Edit.</summary>
+        [StringLength(40)]
+        [Display(Name = "Tag initials")]
+        public string TagInitials { get; set; }
+
         [StringLength(500)]
         public string Description { get; set; }
 

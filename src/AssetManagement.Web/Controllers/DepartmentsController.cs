@@ -332,6 +332,17 @@ namespace AssetManagement.Web.Controllers
                 model.SetupMode = createContext.SetupMode;
             }
 
+            if (string.Equals(model.SetupMode, DepartmentService.SetupModeRoom, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(model.SetupMode, DepartmentService.SetupModeClass, StringComparison.OrdinalIgnoreCase))
+            {
+                var initialsCheck = _departmentService.CheckTagInitialsForCreate(model.TagInitials);
+                if (!initialsCheck.IsValid)
+                {
+                    ModelState.AddModelError(nameof(DepartmentCreateVm.TagInitials), initialsCheck.Error);
+                    return View(model);
+                }
+            }
+
             try
             {
                 var departmentId = _departmentService.CreateFromWizard(model);

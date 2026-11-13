@@ -372,6 +372,14 @@ namespace AssetManagement.Web.Controllers
                     continue;
                 }
 
+                if (AssetTagPrefixResolver.IsRoomKind(department.DepartmentKind)
+                    && !string.IsNullOrWhiteSpace(current)
+                    && check.Normalized == null)
+                {
+                    ModelState.AddModelError(string.Empty, "Override for " + department.Name + ": " + AssetTagInitialsRules.CannotClearMessage);
+                    continue;
+                }
+
                 finalPrefixes[pair.Key] = check.Normalized;
                 if (check.Normalized != null)
                 {
