@@ -145,14 +145,13 @@
         @Html.TextBoxFor(m => m.Code, new { @class = "form-control" })
         @Html.ValidationMessageFor(m => m.Code, "", new { @class = "text-danger small" })
     </div>
-    @{
-        // Tag-to-register phase 2 (2026-11-13): Tag initials = Department.AssetTagPrefix. Editable for Settings.Manage only.
-        var tagInfo = ViewBag.TagInitialsInfo as DepartmentTagInitialsVm;
-        var canEditTagInitials = ViewBag.CanEditTagInitials is bool && (bool)ViewBag.CanEditTagInitials;
-        var inheritedText = tagInfo == null || string.IsNullOrWhiteSpace(tagInfo.EffectivePrefix)
-            ? "inherit"
-            : tagInfo.EffectivePrefix;
-    }
+    // Tag-to-register phase 2 (2026-11-13): Tag initials = Department.AssetTagPrefix. Editable for Settings.Manage only.
+    // (Plain statements: this is inside the BeginForm code block, where a nested @{ } block does not compile.)
+    var tagInfo = ViewBag.TagInitialsInfo as DepartmentTagInitialsVm;
+    var canEditTagInitials = ViewBag.CanEditTagInitials is bool && (bool)ViewBag.CanEditTagInitials;
+    var inheritedText = tagInfo == null || string.IsNullOrWhiteSpace(tagInfo.EffectivePrefix)
+        ? "inherit"
+        : tagInfo.EffectivePrefix;
     <div class="mb-3" data-am-tag-initials>
         <label class="form-label" for="TagInitials">Tag initials</label>
         @if (canEditTagInitials)
