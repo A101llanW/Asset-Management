@@ -2,7 +2,7 @@
    300 ms after the last key a GET to Search/Suggest lists up to 8 matching assets under the box (current company and
    the user's department scope, tag / serial / name / department / custodian; tags match with or without hyphens, so
    ACADEMEXAMINAT154 or EXAMINAT15 finds ACADEM-EXAMINAT-154). Enter without picking a suggestion still submits the form
-   as before (scanners keep working); Esc closes the list. Only the newest response is shown. Read only. */
+   as before (scanners keep working) and cancels a waiting suggestion request; Esc closes the list. Only the newest response is shown. Read only. */
 (function (root, factory) {
     "use strict";
     var api = factory();
@@ -112,11 +112,32 @@
             }
             timer = setTimeout(function () { timer = null; run(); }, DEBOUNCE_MS);
         });
+        // 2026-11-13 07:05 EAT (QA keep-tag): Lookup now keeps the scanned code in the box, so a suggestion request still
+        // waiting when Enter is pressed (scanners type and press Enter within the 300 ms pause) used to open the list over
+        // the "Asset found - scan next code" line. Enter or submitting the form cancels the waiting request and empties the
+        // list, so focusing the box again does not bring back a list for an older code.
+        function cancel() {
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            seq++;
+            while (menu.firstChild) {
+                menu.removeChild(menu.firstChild);
+            }
+            hide();
+        }
+
         input.addEventListener("keydown", function (event) {
             if (event.key === "Escape") {
                 hide();
+            } else if (event.key === "Enter") {
+                cancel();
             }
         });
+        if (input.form && input.form.addEventListener) {
+            input.form.addEventListener("submit", cancel);
+        }
         input.addEventListener("focus", function () {
             if (menu.firstChild && shouldSearch(input.value)) {
                 menu.classList.remove("d-none");
