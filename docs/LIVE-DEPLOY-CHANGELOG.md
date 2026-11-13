@@ -1,5 +1,20 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-13 13:45 EAT - Create similar (tag-to-register phase 3): copy an asset 1-100 times - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Allan approved the design 2026-11-13 12:56 EAT (docs/design/tag-to-register.md revision 5, commit 8cbf0a8 on design/tag-to-register; Q20 depreciation switches to the new sub-type's defaults on a type/sub-type change, Q21 brand/model from the chosen sub-type).
+- Branch `feature/create-similar` (off `feature/tag-rules` f7ad033, so it carries phases 1+2 and the keep-tag fix). Commit 04ae89e. Backup bundle CodexAsset-backups\CodexAsset_createsimilar_pre_f7ad033_20261113_1257.bundle.
+- "Create similar" button on the asset page (Action Console) and on the Scan & Search result; needs Assets.Create; shown for retired / deleted sources too (they get a note; the source tag is never reused).
+- Copies category, type, sub-type, name, description, depreciation method / rate / useful life, salvage value and the warranty LENGTH (derived from the source's dates). Supplier starts blank, condition New. Type can be changed (sub-type re-picked from active ones, category follows; depreciation resets to the new sub-type's defaults; brand/model come from the sub-type, as in receiving).
+- Rows table like Receive: quantity 1-100, per-row department/room, purchase date, cost and optional serial (Enter jumps to the next serial), tag preview per room (nothing reserved), "Set all" for room / date / cost, per-row warranty option. Each row's warranty starts on its own purchase date; end = start + length - 1 day (1 Jan + 12 months = 31 Dec; 31 Jan + 1 month = 28 Feb).
+- Saves all-or-nothing in one transaction through AssetService.Create (retired-tag check, same-company guard, serial check, tag numbers allocated on save); one `Asset.CreatedSimilar` audit row per new asset naming the source (plus the normal Assets.Create row). Double submit of the same form creates once.
+- Validation: quantity, room required / active / same company / in the user's department scope, date, cost >= 0, duplicate serials in the table ("Rows 1 and 3 have the same serial X."), serial already on another asset, type and sub-type active, warranty 0-120 months / 0-3650 days, depreciation values. No print button (Q18). Room picker unchanged (dept-room-picker.js identical; room/class-first search still HELD). Receive Assets untouched.
+- No DB schema change, no migration.
+- Tests: Release build 0 errors; vstest 2070 total / 2062 passed / 8 skipped / 0 failed (new CreateSimilarTests, WarrantyTermRulesTests; existing Receive tests green); node 6 files 0 failed (new create-similar.test.js 12/12).
+- Staged: `Desktop\Staged_04ae89e` - Web.dll SHA256 837B3F44884F302A20D4D4C7290F8E95A4905D260C2CA9A7215E4D9689F89896 (Application 046E46E2...E4C7); 328 files, no root Web.config, secret scan 0 hits, precompile OK.
+- Smoke: temp IIS Express :8095 on a throw-away COPY of the local DB (Assets.Create granted to the Test-WF Finance Officer in the copy only; copy dropped afterwards); printer ports 9100/9101 blocked, nothing printed. Buttons on Details and Scan; 3 copies with different rooms / dates / costs / serials; type change Chair -> Laptop; duplicate serials and an existing serial blocked (nothing saved); retired source QA-SD-20261008; 100-item run (4.6 s); double submit (2 parallel posts + 1 repeat + UI resubmit: created once). 106 assets / 106 audit rows / no duplicate tags in the copy. Real local DB Test-WF checksums identical before/after. Screens CodexAsset-artifacts\createsimilar\screens\CS_*_createsimilar_8095.png.
+- NOT published to :8080 / IIS (Web.dll still A8B0F53D...D798), Desktop\Publish untouched, no UAC, no push, no PR, no Grade/Year renames.
+
 ## 2026-11-13 07:45 EAT - Tag rules phases 1+2 (retired-tag fix + editable Tag initials) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Branch `feature/tag-rules` (off `feature/labelprint-layout` 317d370, so it carries the unpublished keep-tag fix). Commits: fcc697d (phases 1+2), d912384 (Edit view Razor fix found by precompile).
