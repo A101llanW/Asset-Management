@@ -1,5 +1,19 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-13 17:15 EAT - Room tag code required on create: feature/room-code-required cece3b3, Desktop\Staged_cece3b3 (Allan, 2026-11-13 16:47 EAT, relayed by the project manager; STAGE ONLY) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No :8080 publish (IIS Web.dll still 837B3F44884F302A20D4D4C7290F8E95A4905D260C2CA9A7215E4D9689F89896, read only), no UAC prompt, Desktop\Publish not touched (Web.dll 837B3F44...9896, read only), no Web.config change, nothing pushed, no PR, nanosoft.africa and the live DB not touched, nothing printed.
+- Backup: CodexAsset-backups\CodexAsset_roomcode_pre_31c74b5_20261113.bundle (feature/create-similar at 31c74b5, verified). Worked in a new worktree CodexAsset-wt-roomcode-req; CodexAsset-wt-createsimilar was not touched.
+- Branch `feature/room-code-required` (off `feature/create-similar` 31c74b5). Commit cece3b3 (code + tests); this changelog entry follows in a docs commit.
+- Create room and create class: Tag initials (`Department.AssetTagPrefix`) are required, use the existing format rules (A-Z, 0-9, single hyphens, 2-20 characters, not ending in a number group), and must be unique among active units of the company (case-insensitive, trimmed). Anyone with Departments.Create can enter them on create (Settings.Manage is not required for that). The Create form shows a required Tag initials box and a field error; the service also refuses a missing, invalid or duplicate code.
+- Edit rule chosen: existing rooms and classes that have no code can still be saved without adding one (unrelated edits are not blocked). A room or class that already has initials cannot have them cleared (department Edit, `SaveTagInitials`, and Settings › Asset tags). Departments and sub-departments can still clear initials back to inherit. Changing initials still only affects new tags.
+- Paths checked: Departments / rooms screen (Create room and Create class). There is no room quick-create on the requisition or receiving screens (those only have inline classification create). Import will not create a new room without a tag code — create the room first on Departments and Classes and enter unique Tag initials, then import; an existing room can still be matched by name. Bulk year-with-streams / bulk years still do not set tag initials (those classes can have a code added later; it is not forced on unrelated edits).
+- No DB schema change, no migration. A unique database index on the prefix would need a migration, so uniqueness is enforced in the application only (same as the existing Tag initials rules).
+- Tests: Release build 0 errors; vstest 2074 total / 2066 passed / 8 skipped / 0 failed (updated DepartmentServiceCreateFlowTests, DepartmentSectionTests, TagInitialsTests, SchoolDepartmentProvisionerTests); node 6 files 0 failed.
+- Staged: `Desktop\Staged_cece3b3` - Web.dll SHA256 2D75ABB9A7476014F4E473AE67B8946FF3C1F9FA4FD244A653F6F651542874B2 (Application 77FF565B...CB67); 328 files, no root Web.config, Views\Web.config kept, secret scan 0 hits, aspnet_compiler precompile OK.
+- Proposed existing-room codes (read only, no codes saved): `C:\Users\allan\Documents\Examples\CodexAsset-artifacts\roomcodes\proposed_room_codes_20261113.csv` and `.md`. Source: local `DESKTOP-V47PGAM\SQLEXPRESS` / `AssetManagementModuleDb` only (not live).
+- NOT published to :8080 / IIS, Desktop\Publish untouched, no UAC, no push, no PR.
+
 ## 2026-11-13 15:56 EAT - PUBLISHED to localhost:8080: Desktop\Staged_04ae89e (feature/create-similar 04ae89e, Create similar) (Allan, 2026-11-13 15:53 EAT, "Publish 04ae89e to localhost:8080", relayed by the project manager; one UAC prompt, accepted) - LOCAL IIS ONLY, LIVE NOT TOUCHED
 
 - Elevated step fired once (lock file publish04ae\uac_fire_once.lock, 15:55:28 EAT); script CodexAsset-artifacts\publish04ae\pub-iis-publish.ps1, log pub-iis-publish.log; launcher log "UAC accepted; elevated process exit: 0".
