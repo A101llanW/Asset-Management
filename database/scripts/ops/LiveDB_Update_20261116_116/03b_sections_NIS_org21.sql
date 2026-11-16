@@ -92,6 +92,8 @@ DECLARE @delCode NVARCHAR(80) = N'G00';
 DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (1616, N'GALAXYA'), (1617, N'GALAXYB'), (1618, N'GALAXYC'), (1619, N'JUNGLEA'), (1620, N'JUNGLEB'), (1621, N'FARMA'), (1622, N'FARMB'), (1623, N'RAINBOW');
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
 DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
@@ -191,7 +193,7 @@ WITH seeds AS (
     FROM [dbo].[Department] c JOIN tree t ON c.[ParentDepartmentId] = t.[Id]
     WHERE c.[OrganizationId] = @org AND c.[Id] <> ISNULL(@delId, -1) AND t.[Depth] < 12
 )
-INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT [Id], [SectionCode], [Source] FROM tree;
+INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT t.[Id], t.[SectionCode], t.[Source] FROM tree t JOIN [dbo].[Department] d ON d.[Id] = t.[Id] WHERE NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]);
 INSERT INTO @problems
 SELECT N'Unit ' + CAST([DeptId] AS NVARCHAR(10)) + N' falls in two sections' FROM @planRaw GROUP BY [DeptId] HAVING COUNT(DISTINCT [SectionCode]) > 1;
 INSERT INTO @plan ([DeptId], [SectionCode], [Source]) SELECT [DeptId], MIN([SectionCode]), MIN([Source]) FROM @planRaw GROUP BY [DeptId];
@@ -292,6 +294,11 @@ END
 --    remain, delete it.
 IF @delId IS NOT NULL
 BEGIN
+    -- Only the configured unit of THIS company (live: NIS org 21 'Prep' G00, top-level Year): never anything else
+    -- (for example the local Test-WF class 1614 'ZZ-QA3-Class-1Q').
+    IF NOT EXISTS (SELECT 1 FROM [dbo].[Department] WHERE [Id] = @delId AND [OrganizationId] = @org AND [Code] = @delCode AND [Name] = @delName
+                   AND [DepartmentKind] = 1 AND [ParentDepartmentId] IS NULL)
+        THROW 51170, N'03b: the unit to delete is not the expected unit of this company (nothing kept).', 1;
     -- 3a. Bak_ snapshot rows that point at the unit (only columns the precount found; nullable updates run first).
     SET @bakSql = (SELECT STRING_AGG(CAST(
         CASE WHEN rc.[Nullable] = 1
@@ -377,7 +384,7 @@ WITH seeds AS (
     FROM [dbo].[Department] c JOIN tree t ON c.[ParentDepartmentId] = t.[Id]
     WHERE c.[OrganizationId] = @org AND c.[Id] <> ISNULL(@delId, -1) AND t.[Depth] < 12
 )
-INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT [Id], [SectionCode], [Source] FROM tree;
+INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT t.[Id], t.[SectionCode], t.[Source] FROM tree t JOIN [dbo].[Department] d ON d.[Id] = t.[Id] WHERE NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]);
 INSERT INTO @problems
 SELECT N'Unit ' + CAST([DeptId] AS NVARCHAR(10)) + N' falls in two sections' FROM @planRaw GROUP BY [DeptId] HAVING COUNT(DISTINCT [SectionCode]) > 1;
 INSERT INTO @plan ([DeptId], [SectionCode], [Source]) SELECT [DeptId], MIN([SectionCode]), MIN([Source]) FROM @planRaw GROUP BY [DeptId];
@@ -406,22 +413,22 @@ SELECT @actor, N'Departments.Section', N'Department', CAST(p.[DeptId] AS NVARCHA
     N'SectionId=' + CAST(s.[Id] AS NVARCHAR(20)) + N';Section=' + s.[Name] + N';Reason=migration 116 (' + p.[Source] + N')', @now, @now, 1, @org
 FROM @plan p JOIN [dbo].[OrganizationSection] s ON s.[OrganizationId] = @org AND s.[Code] = p.[SectionCode];
 
--- 5. Stored Grade names -> Year (codes unchanged).
+-- 5. Stored Grade names -> Year (codes unchanged). Never the kept Test-WF QA units (@keep: 1613 and its children).
 INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
 SELECT @actor, N'Departments.Edit', N'Department', CAST(d.[Id] AS NVARCHAR(20)), N'Name=' + d.[Name], N'Name=Year ' + SUBSTRING(d.[Name], 7, 400) + N';Reason=migration 116 (no Grade in the UI)', @now, @now, 1, @org
 FROM [dbo].[Department] d
-WHERE d.[OrganizationId] = @org AND (
+WHERE d.[OrganizationId] = @org AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AND (
     (d.[DepartmentKind] = 1 AND (d.[Name] LIKE N'Grade [0-9]' OR d.[Name] LIKE N'Grade [0-9][0-9]'))
     OR (d.[DepartmentKind] = 3 AND (d.[Name] LIKE N'Grade [0-9] homerooms' OR d.[Name] LIKE N'Grade [0-9][0-9] homerooms')));
 UPDATE [dbo].[Department] SET [Name] = N'Year ' + SUBSTRING([Name], 7, 400), [UpdatedAt] = @now
-WHERE [OrganizationId] = @org AND (
+WHERE [OrganizationId] = @org AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = [dbo].[Department].[Id] AND k.[OrganizationId] = [dbo].[Department].[OrganizationId] AND k.[Name] = [dbo].[Department].[Name]) AND (
     ([DepartmentKind] = 1 AND ([Name] LIKE N'Grade [0-9]' OR [Name] LIKE N'Grade [0-9][0-9]'))
     OR ([DepartmentKind] = 3 AND ([Name] LIKE N'Grade [0-9] homerooms' OR [Name] LIKE N'Grade [0-9][0-9] homerooms')));
 SET @renamed = @@ROWCOUNT;
 UPDATE [dbo].[Department] SET [Description] = N'Year ' + SUBSTRING([Description], 7, 1000)
-WHERE [OrganizationId] = @org AND ([Description] LIKE N'Grade [0-9] container' OR [Description] LIKE N'Grade [0-9][0-9] container');
+WHERE [OrganizationId] = @org AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = [dbo].[Department].[Id] AND k.[OrganizationId] = [dbo].[Department].[OrganizationId] AND k.[Name] = [dbo].[Department].[Name]) AND ([Description] LIKE N'Grade [0-9] container' OR [Description] LIKE N'Grade [0-9][0-9] container');
 UPDATE [dbo].[Department] SET [Description] = REPLACE([Description], N'under Grade ', N'under Year ')
-WHERE [OrganizationId] = @org AND [Description] LIKE N'%under Grade [0-9]%';
+WHERE [OrganizationId] = @org AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = [dbo].[Department].[Id] AND k.[OrganizationId] = [dbo].[Department].[OrganizationId] AND k.[Name] = [dbo].[Department].[Name]) AND [Description] LIKE N'%under Grade [0-9]%';
 
 -- 6. Section Head stage roles (picked on the approval setup; never assigned to users).
 INSERT INTO [dbo].[Roles] ([Name], [Description], [IsSystemRole], [CreatedAt], [IsActive], [OrganizationId], [DepartmentId])

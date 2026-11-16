@@ -7,6 +7,9 @@
 -- Rename rules (all companies, every unit kind; codes unchanged):
 --   Name        LIKE 'Grade [0-9]%'   ->  'Year' + the rest      ('Grade 10A' -> 'Year 10A', 'Grade 7 homerooms' -> 'Year 7 homerooms')
 --   Description LIKE '%Grade [0-9]%'  ->  every 'Grade ' becomes 'Year ' in that description
+-- Never touched (Allan 2026-11-16 13:53 EAT "IGNORE"; matched by Id + company + exact name, @keep):
+--   Test-WF (org 13) 1613 'ZZ-QA3-Grade-1' and its classes 1611, 1614, 1615 keep their names and descriptions and are
+--   not counted as leftover 'Grade' text in 02c / 04c.
 -- Refuses unless a verified COPY_ONLY pre_116 backup finished in the last 2 hours and every 02c check passes again.
 -- Writes one AuditLog row per changed name (Migration116.UnitNames.Name) and description (.Description) with the
 -- exact old and new text (used by rollback/99c), and one Migration116.UnitNames row per company with its unit
@@ -32,6 +35,8 @@ BEGIN
     RAISERROR(N'03c NOT RUN: no verified COPY_ONLY pre_116 backup of this database finished in the last 2 hours. Run 01_backup and 01b_backup_check first.', 16, 1);
     RETURN;
 END
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @rn TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [ParentId] INT NULL,
     [OldName] NVARCHAR(400) NOT NULL, [NewName] NVARCHAR(400) NOT NULL, [OldDesc] NVARCHAR(1000) NULL, [NewDesc] NVARCHAR(1000) NULL,
     [NameChanges] BIT NOT NULL, [DescChanges] BIT NOT NULL);
@@ -54,7 +59,7 @@ SELECT d.[Id], d.[OrganizationId], d.[ParentDepartmentId], d.[Name],
     CASE WHEN d.[Name] LIKE N'Grade [0-9]%' THEN 1 ELSE 0 END,
     CASE WHEN d.[Description] LIKE N'%Grade [0-9]%' THEN 1 ELSE 0 END
 FROM [dbo].[Department] d
-WHERE d.[OrganizationId] IS NOT NULL AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
+WHERE d.[OrganizationId] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
 INSERT INTO @orgs ([OrganizationId], [Units], [UnitChecksum])
 SELECT d.[OrganizationId], COUNT(*), ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(d.[Id], d.[Code], d.[ParentDepartmentId], d.[DepartmentKind], d.[IsActive], d.[AssetTagPrefix])), 0)
 FROM [dbo].[Department] d WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @rn) GROUP BY d.[OrganizationId];
@@ -73,7 +78,7 @@ INSERT INTO @problems
 SELECT N'Grade text the rules do not fix (company ' + CAST(d.[OrganizationId] AS NVARCHAR(10)) + N', unit ' + CAST(d.[Id] AS NVARCHAR(10)) + N'): '
     + LEFT(ISNULL(r.[NewName], d.[Name]) + N' / ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N''), 300)
 FROM [dbo].[Department] d LEFT JOIN @rn r ON r.[Id] = d.[Id]
-WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs)
+WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs) AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name])
   AND ((N' ' + ISNULL(ISNULL(r.[NewName], d.[Name]), N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(ISNULL(r.[NewName], d.[Name]), N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%') OR (N' ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%'));
 IF EXISTS (SELECT 1 FROM @problems)
 BEGIN
@@ -117,7 +122,7 @@ WHERE r.[DescChanges] = 1 AND d.[OrganizationId] = r.[OrganizationId] AND d.[Des
 SET @descs = @@ROWCOUNT;
 IF @descs <> (SELECT COUNT(*) FROM @rn WHERE [DescChanges] = 1)
     THROW 51172, N'03c: not every planned description was changed exactly once.', 1;
-IF EXISTS (SELECT 1 FROM [dbo].[Department] WHERE [OrganizationId] IN (SELECT [OrganizationId] FROM @orgs)
+IF EXISTS (SELECT 1 FROM [dbo].[Department] d WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs) AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name])
            AND ((N' ' + ISNULL([Name], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL([Name], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%') OR (N' ' + ISNULL([Description], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL([Description], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%')))
     THROW 51173, N'03c: Grade text remains in a company in scope.', 1;
 IF EXISTS (SELECT 1 FROM @orgs o

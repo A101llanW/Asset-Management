@@ -61,6 +61,8 @@ DECLARE @delCode NVARCHAR(80) = N'G00';
 DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (1616, N'GALAXYA'), (1617, N'GALAXYB'), (1618, N'GALAXYC'), (1619, N'JUNGLEA'), (1620, N'JUNGLEB'), (1621, N'FARMA'), (1622, N'FARMB'), (1623, N'RAINBOW');
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
 DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
@@ -157,7 +159,7 @@ WITH seeds AS (
     FROM [dbo].[Department] c JOIN tree t ON c.[ParentDepartmentId] = t.[Id]
     WHERE c.[OrganizationId] = @org AND c.[Id] <> ISNULL(@delId, -1) AND t.[Depth] < 12
 )
-INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT [Id], [SectionCode], [Source] FROM tree;
+INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT t.[Id], t.[SectionCode], t.[Source] FROM tree t JOIN [dbo].[Department] d ON d.[Id] = t.[Id] WHERE NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]);
 INSERT INTO @problems
 SELECT N'Unit ' + CAST([DeptId] AS NVARCHAR(10)) + N' falls in two sections' FROM @planRaw GROUP BY [DeptId] HAVING COUNT(DISTINCT [SectionCode]) > 1;
 INSERT INTO @plan ([DeptId], [SectionCode], [Source]) SELECT [DeptId], MIN([SectionCode]), MIN([Source]) FROM @planRaw GROUP BY [DeptId];

@@ -22,15 +22,17 @@ BEGIN
     RAISERROR(N'99c_rollback NOT RUN: set @confirm to YES first.', 16, 1);
     RETURN;
 END
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @now DATETIME = GETUTCDATE(), @names INT = 0, @descs INT = 0;
 BEGIN TRANSACTION;
 UPDATE d SET d.[Name] = a.[OldValues], d.[UpdatedAt] = @now
 FROM [dbo].[Department] d JOIN [dbo].[AuditLog] a ON a.[Action] = N'Migration116.UnitNames.Name' AND TRY_CAST(a.[EntityId] AS INT) = d.[Id]
-WHERE d.[Name] = a.[NewValues] AND a.[OldValues] IS NOT NULL;
+WHERE d.[Name] = a.[NewValues] AND a.[OldValues] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]);
 SET @names = @@ROWCOUNT;
 UPDATE d SET d.[Description] = a.[OldValues], d.[UpdatedAt] = @now
 FROM [dbo].[Department] d JOIN [dbo].[AuditLog] a ON a.[Action] = N'Migration116.UnitNames.Description' AND TRY_CAST(a.[EntityId] AS INT) = d.[Id]
-WHERE ISNULL(d.[Description], N'') = ISNULL(a.[NewValues], N'');
+WHERE ISNULL(d.[Description], N'') = ISNULL(a.[NewValues], N'') AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]);
 SET @descs = @@ROWCOUNT;
 INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
 VALUES (LEFT(N'migration116:' + SUSER_SNAME(), 256), N'Migration116.UnitNames.Rollback', N'Department', NULL, NULL,

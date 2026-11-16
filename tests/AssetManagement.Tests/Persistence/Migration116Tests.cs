@@ -101,12 +101,13 @@ namespace AssetManagement.Tests.Persistence
                                       "03b_sections_NIS_org21.sql", "SECTIONS_116_OK", "04_verify_NIS_org21.sql", "ALL_PASS", "RESTORE", "BLOCKED",
                                       "02c_precheck_unit_names.sql", "03c_unit_names.sql", "UNIT_NAMES_116_OK", "04c_verify_unit_names.sql",
                                       "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql", "OFF by default", "Only AuditLog history is ignored",
-                                      "02t_precheck_TESTWF_org13_unit_1613.sql", "03t_delete_TESTWF_org13_unit_1613.sql",
-                                      "TESTWF_UNIT_DELETE_OK", "04t_verify_TESTWF_org13_unit_1613.sql", "bak_refs_to_clear_in_03b",
-                                      "Migration116.BakRefsCleared", "YES USE TEST WF" })
+                                      "bak_refs_to_clear_in_03b", "Migration116.BakRefsCleared", "KEPT AS IS", "ZZ-QA3-Grade-1" })
             {
                 StringAssert.Contains(s, readme, s);
             }
+
+            StringAssert.DoesNotContain("03t_", readme, "the Test-WF 1613 delete step was removed (Allan: IGNORE)");
+            StringAssert.DoesNotContain("SIM_01t", readme);
         }
 
         [Test]
@@ -159,37 +160,60 @@ namespace AssetManagement.Tests.Persistence
         }
 
         [Test]
-        public void TestWfUnit1613Delete_IsGuardedByIdCompanyAndName_AndRefusesOnAnyReference()
+        public void KeptTestWfUnits_AreExcludedByIdCompanyAndName_FromEveryRenameAndGradeCheck_AndNoStepDeletesThem()
         {
-            var change = Read("03t_delete_TESTWF_org13_unit_1613.sql");
-            StringAssert.Contains("DECLARE @org INT = 13;", change);
-            StringAssert.Contains("DECLARE @delId INT = 1613;", change);
-            StringAssert.Contains("DECLARE @delName NVARCHAR(400) = N'ZZ-QA3-Grade-1';", change);
-            StringAssert.Contains("is_copy_only", change, "needs the pre_116 backup");
-            StringAssert.Contains("SET XACT_ABORT ON;", change);
-            StringAssert.Contains("t.[name] <> N'AuditLog'", change, "only audit history is ignored");
-            StringAssert.Contains("HAS_REFERENCES", change);
-            StringAssert.Contains("MISMATCH", change);
-            StringAssert.Contains("03t NOT RUN (%s): %s", change);
-            StringAssert.Contains("DELETE FROM [dbo].[Department] WHERE [Id] = @delId AND [OrganizationId] = @org AND [Name] = @delName;", change);
-            StringAssert.Contains("THROW 51176", change);
-            StringAssert.Contains("Migration116.TestWFUnitDelete", change);
-            StringAssert.Contains("FOR JSON PATH", change, "the old row is kept in the audit row");
-            StringAssert.DoesNotContain("SET [ParentDepartmentId]", change, "no reference is moved or cleared for 1613");
-            StringAssert.DoesNotContain("DELETE FROM [dbo].[AuditLog]", change);
-            Assert.Less(change.IndexOf("RAISERROR(N'03t NOT RUN (%s)", StringComparison.Ordinal), change.IndexOf("BEGIN TRANSACTION;", StringComparison.Ordinal), "refuses before the transaction");
+            const string keep = "INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');";
+            const string notKeptD = "NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name])";
+            foreach (var f in new[] { "02c_precheck_unit_names.sql", "03c_unit_names.sql", "04c_verify_unit_names.sql", "03b_sections_NIS_org21.sql" })
+            {
+                StringAssert.Contains(keep, Read(f), f);
+            }
 
-            var pre = Read("02t_precheck_TESTWF_org13_unit_1613.sql");
-            StringAssert.Contains("READY", pre);
-            StringAssert.DoesNotContain("DELETE FROM [dbo]", pre);
-            StringAssert.DoesNotContain("INSERT INTO [dbo]", pre);
-            var verify = Read("04t_verify_TESTWF_org13_unit_1613.sql");
-            StringAssert.Contains("ALL_PASS", verify);
-            StringAssert.DoesNotContain("DELETE FROM [dbo]", verify);
-            StringAssert.DoesNotContain("INSERT INTO [dbo]", verify);
+            StringAssert.Contains(keep, Read("rollback", "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql"));
+            StringAssert.Contains(keep, Read("local_validation_LOCAL_ONLY", "LOCAL_TESTWF_org13_03b_sections.sql"));
 
-            var readme = Read("README_RUN_ORDER.txt");
-            Assert.Less(readme.IndexOf(" 8. 03t_delete_TESTWF_org13_unit_1613.sql", StringComparison.Ordinal), readme.IndexOf("11. 03c_unit_names.sql", StringComparison.Ordinal), "03t runs before 03c");
+            var change = Read("03c_unit_names.sql");
+            StringAssert.Contains("WHERE d.[OrganizationId] IS NOT NULL AND " + notKeptD + " AND (d.[Name] LIKE N'Grade [0-9]%'", change, "never renamed");
+            StringAssert.Contains("FROM @orgs) AND " + notKeptD, change, "not a leftover-Grade problem");
+            StringAssert.Contains("FROM @orgs) AND " + notKeptD, Read("02c_precheck_unit_names.sql"));
+            StringAssert.Contains("kept_units_left_as_is", Read("02c_precheck_unit_names.sql"));
+            var verify = Read("04c_verify_unit_names.sql");
+            StringAssert.Contains("WHERE " + notKeptD + " AND (", verify, "04c skips them in the Grade check");
+            StringAssert.Contains("has a 03c audit row (it must stay untouched)", verify);
+            var rollback = Read("rollback", "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql");
+            StringAssert.Contains("a.[OldValues] IS NOT NULL AND " + notKeptD, rollback);
+
+            var testwf = Read("local_validation_LOCAL_ONLY", "LOCAL_TESTWF_org13_03b_sections.sql");
+            StringAssert.Contains("WHERE [OrganizationId] = @org AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = [dbo].[Department].[Id]", testwf, "03b names / descriptions skip them");
+            StringAssert.Contains("FROM tree t JOIN [dbo].[Department] d ON d.[Id] = t.[Id] WHERE " + notKeptD, testwf, "no section for them");
+            StringAssert.Contains("DECLARE @delId INT = NULL;", testwf, "no delete for Test-WF");
+
+            Assert.IsEmpty(Directory.GetFiles(Kit(), "0?t_*.sql", SearchOption.AllDirectories), "the 1613 delete step was removed");
+            Assert.IsEmpty(Directory.GetFiles(Kit(), "SIM_01t*.sql", SearchOption.AllDirectories));
+            foreach (var f in Directory.GetFiles(Kit(), "*.sql", SearchOption.AllDirectories))
+            {
+                var sql = File.ReadAllText(f);
+                StringAssert.DoesNotContain("@delId INT = 1613", sql, f);
+                StringAssert.DoesNotContain("Migration116.TestWFUnitDelete", sql, f);
+            }
+        }
+
+        [Test]
+        public void Nis1614Delete_ActsOnlyOnNisOrg21PrepG00_ReCheckedInsideTheTransaction()
+        {
+            var change = Read("03b_sections_NIS_org21.sql");
+            StringAssert.Contains("DECLARE @org INT = 21;", change);
+            StringAssert.Contains("DECLARE @delId INT = 1614;", change);
+            StringAssert.Contains("DECLARE @delCode NVARCHAR(80) = N'G00';", change);
+            StringAssert.Contains("DECLARE @delName NVARCHAR(400) = N'Prep';", change);
+            StringAssert.Contains("THROW 51170", change);
+            Assert.Less(change.IndexOf("BEGIN TRANSACTION;", StringComparison.Ordinal), change.IndexOf("THROW 51170", StringComparison.Ordinal));
+            Assert.Less(change.IndexOf("THROW 51170", StringComparison.Ordinal), change.IndexOf("INSERT INTO @bakCleared", StringComparison.Ordinal), "re-checked before the Bak_ clear");
+            StringAssert.Contains("DELETE FROM [dbo].[Department] WHERE [Id] = @delId AND [OrganizationId] = @org AND [Code] = @delCode;", change);
+            foreach (var v in new[] { "LOCAL_TESTWF_org13_03b_sections.sql", "LOCAL_NIS_org21_03b_sections.sql" })
+            {
+                StringAssert.Contains("DECLARE @delId INT = NULL;", Read("local_validation_LOCAL_ONLY", v), v);
+            }
         }
 
         [Test]
@@ -233,7 +257,6 @@ namespace AssetManagement.Tests.Persistence
         {
             StringAssert.Contains("@confirm NVARCHAR(10) = N'NO'", Read("rollback", "99_ROLLBACK_116_schema_DO_NOT_RUN.sql"));
             StringAssert.Contains("AssetManagementModuleDb[_]Scratch116%", Read("local_validation_LOCAL_ONLY", "SIM_00_setup_SCRATCH_ONLY.sql"));
-            StringAssert.Contains("AssetManagementModuleDb[_]Scratch116%", Read("local_validation_LOCAL_ONLY", "SIM_01t_unblock_1613_SCRATCH_ONLY.sql"));
             StringAssert.Contains("Migration116.UnitNames.Name', N'Migration116.UnitNames.Description')", Read("rollback", "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql"), "99c also marks the per-row audit rows");
             Assert.IsEmpty(Directory.GetFiles(Kit(), "SIM_*.sql"), "Scratch-only files must stay in local_validation_LOCAL_ONLY.");
         }

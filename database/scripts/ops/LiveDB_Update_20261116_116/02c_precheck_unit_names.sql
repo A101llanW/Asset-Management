@@ -7,6 +7,9 @@
 -- Rename rules (all companies, every unit kind; codes unchanged):
 --   Name        LIKE 'Grade [0-9]%'   ->  'Year' + the rest      ('Grade 10A' -> 'Year 10A', 'Grade 7 homerooms' -> 'Year 7 homerooms')
 --   Description LIKE '%Grade [0-9]%'  ->  every 'Grade ' becomes 'Year ' in that description
+-- Never touched (Allan 2026-11-16 13:53 EAT "IGNORE"; matched by Id + company + exact name, @keep):
+--   Test-WF (org 13) 1613 'ZZ-QA3-Grade-1' and its classes 1611, 1614, 1615 keep their names and descriptions and are
+--   not counted as leftover 'Grade' text in 02c / 04c.
 -- Lists, per company, how many unit names / descriptions 03c would change, any name collision, and any 'Grade'
 -- text the rules would not fix (04c requires zero 'Grade' in names and descriptions of every company in scope).
 -- Expected RESULT: READY (or ALREADY_APPLIED). FAIL = stop and send the output.
@@ -17,6 +20,8 @@ BEGIN
     RAISERROR(N'02c_precheck NOT RUN: connect to the AssetManagementModuleDb database first (current database: %s).', 16, 1, @currentDb);
     RETURN;
 END
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @rn TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [ParentId] INT NULL,
     [OldName] NVARCHAR(400) NOT NULL, [NewName] NVARCHAR(400) NOT NULL, [OldDesc] NVARCHAR(1000) NULL, [NewDesc] NVARCHAR(1000) NULL,
     [NameChanges] BIT NOT NULL, [DescChanges] BIT NOT NULL);
@@ -38,7 +43,7 @@ SELECT d.[Id], d.[OrganizationId], d.[ParentDepartmentId], d.[Name],
     CASE WHEN d.[Name] LIKE N'Grade [0-9]%' THEN 1 ELSE 0 END,
     CASE WHEN d.[Description] LIKE N'%Grade [0-9]%' THEN 1 ELSE 0 END
 FROM [dbo].[Department] d
-WHERE d.[OrganizationId] IS NOT NULL AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
+WHERE d.[OrganizationId] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
 INSERT INTO @orgs ([OrganizationId], [Units], [UnitChecksum])
 SELECT d.[OrganizationId], COUNT(*), ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(d.[Id], d.[Code], d.[ParentDepartmentId], d.[DepartmentKind], d.[IsActive], d.[AssetTagPrefix])), 0)
 FROM [dbo].[Department] d WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @rn) GROUP BY d.[OrganizationId];
@@ -57,7 +62,7 @@ INSERT INTO @problems
 SELECT N'Grade text the rules do not fix (company ' + CAST(d.[OrganizationId] AS NVARCHAR(10)) + N', unit ' + CAST(d.[Id] AS NVARCHAR(10)) + N'): '
     + LEFT(ISNULL(r.[NewName], d.[Name]) + N' / ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N''), 300)
 FROM [dbo].[Department] d LEFT JOIN @rn r ON r.[Id] = d.[Id]
-WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs)
+WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs) AND NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name])
   AND ((N' ' + ISNULL(ISNULL(r.[NewName], d.[Name]), N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(ISNULL(r.[NewName], d.[Name]), N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%') OR (N' ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%'));
 SELECT @snap = N'Assets=' + CAST(COUNT(*) AS NVARCHAR(20))
     + N';TagChecksum=' + CAST(ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM([Id], [AssetTag])), 0) AS NVARCHAR(20))
@@ -93,4 +98,5 @@ SELECT
         FROM @rn r JOIN [dbo].[Department] d ON d.[Id] = r.[Id] GROUP BY r.[OrganizationId]) x ON x.[OrganizationId] = o.[OrganizationId]) AS per_company,
     (SELECT STRING_AGG(CAST(CAST([Id] AS NVARCHAR(10)) + N' ' + [OldName] + N' -> ' + [NewName] AS NVARCHAR(MAX)), N'; ') WITHIN GROUP (ORDER BY [OrganizationId], [Id])
      FROM (SELECT TOP 15 * FROM @rn WHERE [NameChanges] = 1 ORDER BY [OrganizationId], [Id]) s) AS first_15_renames,
+    (SELECT COUNT(*) FROM [dbo].[Department] d JOIN @keep k ON k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AS kept_units_left_as_is,
     @snap AS snapshot;

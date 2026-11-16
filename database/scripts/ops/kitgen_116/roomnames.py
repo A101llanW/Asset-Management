@@ -1,6 +1,6 @@
 # Step 03c of the 116 kit (Allan 2026-11-16): stored unit names 'Grade nX' -> 'Year nX' (e.g. 'Grade 10A' -> 'Year 10A'),
 # for every company that has them, by Id, set-based. Codes, tags, parents and kinds are never changed.
-from common import HDR, DBGUARD, BACKUPGUARD
+from common import HDR, DBGUARD, BACKUPGUARD, KEEP, KEEP_UNITS, not_kept
 
 def has_grade(expr):
     # 'Grade' / 'Grades' as a word (not 'Upgrade'); a hyphen or digit next to it still counts.
@@ -11,6 +11,9 @@ def has_grade(expr):
 RULES = """-- Rename rules (all companies, every unit kind; codes unchanged):
 --   Name        LIKE 'Grade [0-9]%'   ->  'Year' + the rest      ('Grade 10A' -> 'Year 10A', 'Grade 7 homerooms' -> 'Year 7 homerooms')
 --   Description LIKE '%Grade [0-9]%'  ->  every 'Grade ' becomes 'Year ' in that description
+-- Never touched (Allan 2026-11-16 13:53 EAT "IGNORE"; matched by Id + company + exact name, @keep):
+--   Test-WF (org 13) 1613 'ZZ-QA3-Grade-1' and its classes 1611, 1614, 1615 keep their names and descriptions and are
+--   not counted as leftover 'Grade' text in 02c / 04c.
 """
 
 SNAP_ALL = """SELECT @{V} = N'Assets=' + CAST(COUNT(*) AS NVARCHAR(20))
@@ -29,7 +32,7 @@ SELECT @{V} = @{V} + N';Units=' + CAST(COUNT(*) AS NVARCHAR(20))
 FROM [dbo].[Department];
 """
 
-DECLS = """DECLARE @rn TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [ParentId] INT NULL,
+DECLS = KEEP + """DECLARE @rn TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [ParentId] INT NULL,
     [OldName] NVARCHAR(400) NOT NULL, [NewName] NVARCHAR(400) NOT NULL, [OldDesc] NVARCHAR(1000) NULL, [NewDesc] NVARCHAR(1000) NULL,
     [NameChanges] BIT NOT NULL, [DescChanges] BIT NOT NULL);
 DECLARE @orgs TABLE ([OrganizationId] INT PRIMARY KEY, [Units] INT NOT NULL, [UnitChecksum] INT NOT NULL);
@@ -46,7 +49,7 @@ SELECT d.[Id], d.[OrganizationId], d.[ParentDepartmentId], d.[Name],
     CASE WHEN d.[Name] LIKE N'Grade [0-9]%' THEN 1 ELSE 0 END,
     CASE WHEN d.[Description] LIKE N'%Grade [0-9]%' THEN 1 ELSE 0 END
 FROM [dbo].[Department] d
-WHERE d.[OrganizationId] IS NOT NULL AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
+WHERE d.[OrganizationId] IS NOT NULL AND """ + not_kept('d') + """ AND (d.[Name] LIKE N'Grade [0-9]%' OR d.[Description] LIKE N'%Grade [0-9]%');
 INSERT INTO @orgs ([OrganizationId], [Units], [UnitChecksum])
 SELECT d.[OrganizationId], COUNT(*), ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(d.[Id], d.[Code], d.[ParentDepartmentId], d.[DepartmentKind], d.[IsActive], d.[AssetTagPrefix])), 0)
 FROM [dbo].[Department] d WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @rn) GROUP BY d.[OrganizationId];
@@ -65,7 +68,7 @@ INSERT INTO @problems
 SELECT N'Grade text the rules do not fix (company ' + CAST(d.[OrganizationId] AS NVARCHAR(10)) + N', unit ' + CAST(d.[Id] AS NVARCHAR(10)) + N'): '
     + LEFT(ISNULL(r.[NewName], d.[Name]) + N' / ' + ISNULL(ISNULL(r.[NewDesc], d.[Description]), N''), 300)
 FROM [dbo].[Department] d LEFT JOIN @rn r ON r.[Id] = d.[Id]
-WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs)
+WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs) AND """ + not_kept('d') + """
   AND (""" + has_grade("ISNULL(r.[NewName], d.[Name])") + """ OR """ + has_grade("ISNULL(r.[NewDesc], d.[Description])") + """);
 """
 
@@ -102,6 +105,7 @@ END
         FROM @rn r JOIN [dbo].[Department] d ON d.[Id] = r.[Id] GROUP BY r.[OrganizationId]) x ON x.[OrganizationId] = o.[OrganizationId]) AS per_company,
     (SELECT STRING_AGG(CAST(CAST([Id] AS NVARCHAR(10)) + N' ' + [OldName] + N' -> ' + [NewName] AS NVARCHAR(MAX)), N'; ') WITHIN GROUP (ORDER BY [OrganizationId], [Id])
      FROM (SELECT TOP 15 * FROM @rn WHERE [NameChanges] = 1 ORDER BY [OrganizationId], [Id]) s) AS first_15_renames,
+    (SELECT COUNT(*) FROM [dbo].[Department] d JOIN @keep k ON k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AS kept_units_left_as_is,
     @snap AS snapshot;
 """
 
@@ -152,7 +156,7 @@ WHERE r.[DescChanges] = 1 AND d.[OrganizationId] = r.[OrganizationId] AND d.[Des
 SET @descs = @@ROWCOUNT;
 IF @descs <> (SELECT COUNT(*) FROM @rn WHERE [DescChanges] = 1)
     THROW 51172, N'03c: not every planned description was changed exactly once.', 1;
-IF EXISTS (SELECT 1 FROM [dbo].[Department] WHERE [OrganizationId] IN (SELECT [OrganizationId] FROM @orgs)
+IF EXISTS (SELECT 1 FROM [dbo].[Department] d WHERE d.[OrganizationId] IN (SELECT [OrganizationId] FROM @orgs) AND """ + not_kept('d') + """
            AND (""" + has_grade("[Name]") + """ OR """ + has_grade("[Description]") + """))
     THROW 51173, N'03c: Grade text remains in a company in scope.', 1;
 IF EXISTS (SELECT 1 FROM @orgs o
@@ -187,7 +191,7 @@ def verify():
 --   tag initials) equal to what 03c recorded; every audited name / description still has its new value; and the
 --   whole-database snapshot (assets, tag checksum, print history, open requisitions, units) equal to 03c's.
 SET NOCOUNT ON;
-""" + DBGUARD.replace('{STEP}', '04c_verify') + """DECLARE @snap NVARCHAR(4000), @recorded NVARCHAR(MAX);
+""" + DBGUARD.replace('{STEP}', '04c_verify') + KEEP + """DECLARE @snap NVARCHAR(4000), @recorded NVARCHAR(MAX);
 DECLARE @fail TABLE ([Check] NVARCHAR(600));
 DECLARE @done TABLE ([OrganizationId] INT PRIMARY KEY, [Recorded] NVARCHAR(MAX) NOT NULL);
 INSERT INTO @done ([OrganizationId], [Recorded])
@@ -199,7 +203,11 @@ IF @recorded IS NOT NULL AND RIGHT(@recorded, LEN(N'|Snapshot=' + @snap)) <> N'|
 INSERT INTO @fail
 SELECT N'company ' + CAST(o.[OrganizationId] AS NVARCHAR(10)) + N': Grade text remains: ' + LEFT(d.[Name] + N' / ' + ISNULL(d.[Description], N''), 200)
 FROM @done o JOIN [dbo].[Department] d ON d.[OrganizationId] = o.[OrganizationId]
-WHERE """ + has_grade("d.[Name]") + """ OR """ + has_grade("d.[Description]") + """;
+WHERE """ + not_kept('d') + """ AND (""" + has_grade("d.[Name]") + """ OR """ + has_grade("d.[Description]") + """);
+INSERT INTO @fail
+SELECT N'kept unit ' + CAST(k.[Id] AS NVARCHAR(10)) + N' has a 03c audit row (it must stay untouched)'
+FROM @keep k WHERE EXISTS (SELECT 1 FROM [dbo].[AuditLog] a WHERE a.[Action] IN (N'Migration116.UnitNames.Name', N'Migration116.UnitNames.Description')
+    AND a.[EntityId] = CAST(k.[Id] AS NVARCHAR(20)) AND a.[OrganizationId] = k.[OrganizationId]);
 INSERT INTO @fail
 SELECT N'company ' + CAST(o.[OrganizationId] AS NVARCHAR(10)) + N': unit count or structure changed since 03c'
 FROM @done o
@@ -220,6 +228,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM @fail) THEN N'FAIL' ELSE N'ALL_PASS' END 
     (SELECT COUNT(*) FROM @done) AS companies,
     (SELECT COUNT(*) FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.UnitNames.Name') AS names_renamed,
     (SELECT COUNT(*) FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.UnitNames.Description') AS descriptions_changed,
+    (SELECT COUNT(*) FROM [dbo].[Department] d JOIN @keep k ON k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AS kept_units_left_as_is,
     @snap AS snapshot_now;
 """
 
@@ -237,15 +246,15 @@ BEGIN
     RAISERROR(N'99c_rollback NOT RUN: set @confirm to YES first.', 16, 1);
     RETURN;
 END
-DECLARE @now DATETIME = GETUTCDATE(), @names INT = 0, @descs INT = 0;
+""" + KEEP + """DECLARE @now DATETIME = GETUTCDATE(), @names INT = 0, @descs INT = 0;
 BEGIN TRANSACTION;
 UPDATE d SET d.[Name] = a.[OldValues], d.[UpdatedAt] = @now
 FROM [dbo].[Department] d JOIN [dbo].[AuditLog] a ON a.[Action] = N'Migration116.UnitNames.Name' AND TRY_CAST(a.[EntityId] AS INT) = d.[Id]
-WHERE d.[Name] = a.[NewValues] AND a.[OldValues] IS NOT NULL;
+WHERE d.[Name] = a.[NewValues] AND a.[OldValues] IS NOT NULL AND """ + not_kept('d') + """;
 SET @names = @@ROWCOUNT;
 UPDATE d SET d.[Description] = a.[OldValues], d.[UpdatedAt] = @now
 FROM [dbo].[Department] d JOIN [dbo].[AuditLog] a ON a.[Action] = N'Migration116.UnitNames.Description' AND TRY_CAST(a.[EntityId] AS INT) = d.[Id]
-WHERE ISNULL(d.[Description], N'') = ISNULL(a.[NewValues], N'');
+WHERE ISNULL(d.[Description], N'') = ISNULL(a.[NewValues], N'') AND """ + not_kept('d') + """;
 SET @descs = @@ROWCOUNT;
 INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
 VALUES (LEFT(N'migration116:' + SUSER_SNAME(), 256), N'Migration116.UnitNames.Rollback', N'Department', NULL, NULL,

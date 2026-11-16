@@ -74,6 +74,19 @@ IF @refSql IS NOT NULL AND @{ID} IS NOT NULL
     INSERT INTO @refCounts ([ColumnRef], [Rows]) EXEC sp_executesql @refSql, N'@id INT', @id = @{ID};
 """
 
+# Allan 2026-11-16 13:53 EAT ("IGNORE"): Test-WF (org 13) QA unit 1613 'ZZ-QA3-Grade-1' and its 3 child classes are left
+# completely untouched by every 116 step (names, descriptions, sections, parents, assets, Bak_ rows). Matched by Id AND
+# company AND exact current name, so nothing else is excluded (on a database where they differ, nothing is excluded).
+KEEP_UNITS = [(1611, 13, 'ZZ-QA3-Class-1S'), (1613, 13, 'ZZ-QA3-Grade-1'), (1614, 13, 'ZZ-QA3-Class-1Q'), (1615, 13, 'ZZ-QA3-Class-1R')]
+KEEP = """DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES """ + ', '.join("(%d, %d, N'%s')" % k for k in KEEP_UNITS) + """;
+"""
+
+def not_kept(alias):
+    # SQL predicate: the unit (alias) is NOT one of the kept units (exact Id + company + name).
+    return ("NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = " + alias + ".[Id] AND k.[OrganizationId] = " + alias
+            + ".[OrganizationId] AND k.[Name] = " + alias + ".[Name])")
+
 def check_console(name, sql):
     bad = []
     for i, line in enumerate(sql.split('\n'), 1):

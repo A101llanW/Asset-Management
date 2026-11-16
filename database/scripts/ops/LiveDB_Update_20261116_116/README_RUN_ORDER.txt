@@ -3,14 +3,9 @@ STAGED - NOT RUN ON LIVE
 =====================================================================================
 Branch feature/company-sections. Nothing here has been run on live. Run only when Allan approves the publish window,
 via the app console /Sys/Database (skill live-db-console-script-run).
-16 Nov 2026 13:11-13:14 EAT (Allan 12:59 EAT "YES USE TEST WF"): the full kit was run end to end on two throwaway
-restores of AssetManagementModuleDb_pre_116_20261116_120014.bak (never on the dev DB AssetManagementModuleDb, never on
-live), then both copies and their scratch backups were deleted:
-  * ...Scratch116b: 01, 01b, live 02 (FAIL by id locally, as expected), LOCAL_NIS_org21 02/03a/03b/04, LOCAL_TESTWF_org13
-    02/03b/04, 02t + 03t (REFUSED: 1613 has 3 child classes + 3 Bak_ rows), SIM_01t (scratch only), 02t/03t/04t,
-    02c/03c/04c, 99c (without and with confirm) + 02c/03c/04c again.
-  * ...Scratch116c: SIM_00 (live-shaped 1614 = 3814 with Bak_ rows), 01, 01b, SIM_LIVE_PATH 02/03a/03b/04, re-runs.
-Results: docs/LIVE-DEPLOY-CHANGELOG.md (2026-11-16 13:25 EAT entry).
+16 Nov 2026: validated end to end on throwaway restores of AssetManagementModuleDb_pre_116_20261116_120014.bak only
+(never on the dev DB AssetManagementModuleDb, never on live; the copies were dropped). Results:
+docs/LIVE-DEPLOY-CHANGELOG.md (latest 2026-11-16 entry).
 
 SCOPE
   Sections are not departments. They group units for filters, reports, tag prefixes and ONE optional approval
@@ -53,15 +48,13 @@ SCOPE
        per company, whole-database tag / print / requisition snapshot). One AuditLog row per changed name or
        description keeps the exact old text (used by 99c). Refuses on a name collision (same company + parent)
        or on 'Grade' text the rules would not fix in a company in scope (fix those by hand first).
-  03t  Test-WF (OrganizationId 13) QA unit 'ZZ-QA3-Grade-1', Id 1613 (local id; Allan 2026-11-16 12:59 EAT "DELETE it"):
-       deleted ONLY if Id + company + exact name match and NO reference remains (child units, assets, any FK or
-       ...DepartmentId column, Bak_ rows - Bak_ clearing was approved for 1614 only). Only AuditLog history is ignored.
-       Otherwise 03t stops with the list and deletes nothing. If the unit is not in the database: NOT_PRESENT (no-op).
-       If another org-13 unit has that name, or 1613 is a different unit: FAIL (mismatch). The old row is kept as JSON
-       in AuditLog (Migration116.TestWFUnitDelete). Runs before 02c / 03c (02c FAILs on its 'Grade-1' name otherwise).
-       LOCAL DATA (16 Nov): 1613 has 3 child classes (1611 ZZ-QA3-Class-1S, 1614 ZZ-QA3-Class-1Q with 1 asset, 1615
-       ZZ-QA3-Class-1R; all inactive) and 3 Bak_SmokeDept_20261027 rows, so 03t REFUSES there until Allan decides what
-       happens to them. The live Test-WF id of this unit is not confirmed (read-only check needed before live).
+  KEPT AS IS (Allan 2026-11-16 13:53 EAT "IGNORE"): Test-WF (OrganizationId 13) QA unit 1613 'ZZ-QA3-Grade-1'
+       and its classes 1611 'ZZ-QA3-Class-1S', 1614 'ZZ-QA3-Class-1Q', 1615 'ZZ-QA3-Class-1R' (with their test asset
+       and Bak_SmokeDept_20261027 rows) are never touched by 03b or 03c: no rename, no description change, no
+       section, no delete; 02c / 04c do not count their 'Grade' text. Matched by Id AND company AND exact name
+       (@keep in every file), so nothing else is excluded. The NIS 1614 delete in 03b acts only on NIS org 21
+       'Prep' (G00, a top-level Year): 02 / 03b refuse otherwise and 03b re-checks it (THROW 51170) inside the
+       transaction before the Bak_ clear, so it can never act on the local Test-WF class 1614.
   Heads/deputies, visibility flags, approval mode and tag prefixes are set afterwards
   in the app (Settings > Sections). Nothing is set by default (flags off).
 
@@ -83,20 +76,16 @@ RUN ORDER (one file per console run; each ends in a one-row RESULT)
        KG Year has the 8 classes, no 'Grade N' Year names left, stage roles present, the sub-group check
        constraint is trusted and no sub-group has own head / deputy / flags / prefix. bak_refs_cleared_by_03b
        shows the logged per-table counts.
-  7. 02t_precheck_TESTWF_org13_unit_1613.sql                 -> READY (or NOT_PRESENT / ALREADY_APPLIED)
-       FAIL = mismatch or references remain (listed). STOP on FAIL and ask Allan.
-  8. 03t_delete_TESTWF_org13_unit_1613.sql                   -> TESTWF_UNIT_DELETE_OK (or NOT_PRESENT / ALREADY_APPLIED)
-       Same backup guard. Refuses (RAISERROR, nothing deleted) on mismatch or any remaining reference.
-  9. 04t_verify_TESTWF_org13_unit_1613.sql                   -> ALL_PASS
- 10. 02c_precheck_unit_names.sql                             -> READY (counts per company, first renames)
- 11. 03c_unit_names.sql                                      -> UNIT_NAMES_116_OK (companies, names, descriptions)
+ 7. 02c_precheck_unit_names.sql                              -> READY (counts per company, first renames;
+       kept_units_left_as_is = 4 where the Test-WF QA units exist, else 0)
+ 8. 03c_unit_names.sql                                       -> UNIT_NAMES_116_OK (companies, names, descriptions)
        Same backup guard (pre_116 backup from the last 2 hours). Re-run prints ALREADY_APPLIED.
- 12. 04c_verify_unit_names.sql (right after 11)              -> ALL_PASS
-       Zero 'Grade' in unit names / descriptions of every company in scope, unit counts and structure
-       (codes) unchanged, tag checksum / print history / open requisitions unchanged, every audited
-       name still has its new value.
- 13. Publish the build later (separate step, Allan's approval). Old build ignores the
-     new column/table, so 03a/03b/03c may run before the publish.
+ 9. 04c_verify_unit_names.sql (right after 8)                -> ALL_PASS
+       Zero 'Grade' in unit names / descriptions of every company in scope (except the kept Test-WF QA
+       units), unit counts and structure (codes) unchanged, tag checksum / print history / open requisitions
+       unchanged, every audited name still has its new value, no kept unit has a 03c audit row.
+10. Publish the build later (separate step, Allan's approval). Old build ignores the
+    new column/table, so 03a/03b/03c may run before the publish.
 
 ROLLBACK
   Primary: stop the site, RESTORE the .bak from step 1 (WITH REPLACE), start the site,
@@ -107,8 +96,8 @@ ROLLBACK
   rollback\99c_ROLLBACK_unit_names_DO_NOT_RUN.sql undoes step 03c only: puts back the exact old
   names / descriptions from the 03c audit rows where the unit still has the 03c value (needs @confirm
   = YES). The 03b Year / homeroom renames are undone only by the restore.
-  03b step 3a (Bak_ rows of 1614 set NULL / deleted) and 03t (Test-WF 1613 delete) are undone only by the restore
-  (03t also keeps the full old row as JSON in AuditLog Migration116.TestWFUnitDelete for a manual re-insert).
+  03b step 3a (Bak_ rows of 1614 set NULL / deleted) is undone only by the restore.
+  99c never touches the kept Test-WF units (03c never audits them; 99c also skips them by @keep).
 
 APPROVAL BEHAVIOUR (document for users)
   The Section Head step is OPTIONAL and OFF by default. A flow without a Section Head stage is never
@@ -122,8 +111,6 @@ APPROVAL BEHAVIOUR (document for users)
   School's head / deputy / settings apply to their units, and they share Senior School's tag prefix.
 
 ASSUMPTIONS TO CONFIRM (Allan)
-  - Test-WF 1613 'ZZ-QA3-Grade-1': what to do with its 3 inactive child classes (one holds 1 asset) and 3 Bak_ rows
-    before 03t can delete it (03t refuses while they exist).
   - Middle School (Y7-9) is its own section; Senior holds only O levels/A levels (confirmed by Allan).
   - Legacy setting AssetTag.Prefix.Section.Senior is copied to Senior School only.
   - Rooms/classes 'Grade 10A' -> 'Year 10A' (03c, all companies; the UI still shows the short form 10A).
@@ -135,9 +122,7 @@ The local dev DB AssetManagementModuleDb was migrated before these changes (it h
 LOCAL VALIDATION (local_validation_LOCAL_ONLY\ - NEVER run on live)
   LOCAL_NIS_org21_*, LOCAL_TESTWF_org13_*  : local dev DB, mapped by local ids
   LOCAL run order on a scratch restore: 01, 01b, LOCAL_NIS_org21 02/03a/03b/04, LOCAL_TESTWF_org13 02/03b/04,
-  02t/03t/04t, 02c/03c/04c (03a once; 02t/03t/04t and 02c/03c/04c are the kit-root files).
+  02c/03c/04c (03a once; 02c/03c/04c are the kit-root files).
   SIM_00_setup_SCRATCH_ONLY + SIM_LIVE_PATH_org21_* : scratch restore only (DB name AssetManagementModuleDb_Scratch116*);
   builds a live-shaped 1614 (3814) with 8 classes, references and Bak_ rows (nullable and NOT NULL) and runs the full
-  delete path including the Bak_ clear.
-  SIM_01t_unblock_1613_SCRATCH_ONLY : scratch only, NOT a kit step: detaches 1613's children / Bak_ rows on the scratch
-  copy so the 03t delete path can be exercised after 03t has refused on the real local data.
+  delete path including the Bak_ clear (never a row of the kept Test-WF units).

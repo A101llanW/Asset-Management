@@ -1,6 +1,6 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from common import HDR, DBGUARD, BACKUPGUARD, SNAPSHOT, REFCOLS, COUNTREFS, check_console
+from common import HDR, DBGUARD, BACKUPGUARD, SNAPSHOT, REFCOLS, COUNTREFS, KEEP, not_kept, check_console
 
 SECTIONS = [
     # code, name, parent, order, legacy prefix setting (copied into TagPrefix when the company had it set)
@@ -43,6 +43,9 @@ VARIANTS = {
         delete=dict(id=3814, code='G00', name='Prep', children=[(3815 + n, c) for n, (i, c) in enumerate(LIVE_KG_CLASSES, 1)])),
 }
 
+for _n, _v in VARIANTS.items():
+    assert _v['delete'] is None or _v['org'] == 21, _n + ': a unit delete is only configured for NIS org 21'
+
 def sq(s):
     return "N'" + s.replace("'", "''") + "'"
 
@@ -71,7 +74,7 @@ def config(v):
         o.append('INSERT INTO @delChildren ([Id], [Code]) VALUES ' + ', '.join('(%d, %s)' % (i, sq(c)) for i, c in d['children']) + ';')
     return '\n'.join(o) + '\n'
 
-DECLS = """DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
+DECLS = KEEP + """DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
 DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
 DECLARE @refSql NVARCHAR(MAX), @bakRefs NVARCHAR(MAX);
@@ -166,7 +169,7 @@ WITH seeds AS (
     FROM [dbo].[Department] c JOIN tree t ON c.[ParentDepartmentId] = t.[Id]
     WHERE c.[OrganizationId] = @org AND c.[Id] <> ISNULL(@delId, -1) AND t.[Depth] < 12
 )
-INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT [Id], [SectionCode], [Source] FROM tree;
+INSERT INTO @planRaw ([DeptId], [SectionCode], [Source]) SELECT t.[Id], t.[SectionCode], t.[Source] FROM tree t JOIN [dbo].[Department] d ON d.[Id] = t.[Id] WHERE """ + not_kept('d') + """;
 INSERT INTO @problems
 SELECT N'Unit ' + CAST([DeptId] AS NVARCHAR(10)) + N' falls in two sections' FROM @planRaw GROUP BY [DeptId] HAVING COUNT(DISTINCT [SectionCode]) > 1;
 INSERT INTO @plan ([DeptId], [SectionCode], [Source]) SELECT [DeptId], MIN([SectionCode]), MIN([Source]) FROM @planRaw GROUP BY [DeptId];
@@ -358,6 +361,11 @@ END
 --    remain, delete it.
 IF @delId IS NOT NULL
 BEGIN
+    -- Only the configured unit of THIS company (live: NIS org 21 'Prep' G00, top-level Year): never anything else
+    -- (for example the local Test-WF class 1614 'ZZ-QA3-Class-1Q').
+    IF NOT EXISTS (SELECT 1 FROM [dbo].[Department] WHERE [Id] = @delId AND [OrganizationId] = @org AND [Code] = @delCode AND [Name] = @delName
+                   AND [DepartmentKind] = 1 AND [ParentDepartmentId] IS NULL)
+        THROW 51170, N'03b: the unit to delete is not the expected unit of this company (nothing kept).', 1;
     -- 3a. Bak_ snapshot rows that point at the unit (only columns the precount found; nullable updates run first).
     SET @bakSql = (SELECT STRING_AGG(CAST(
         CASE WHEN rc.[Nullable] = 1
@@ -428,22 +436,22 @@ SELECT @actor, N'Departments.Section', N'Department', CAST(p.[DeptId] AS NVARCHA
     N'SectionId=' + CAST(s.[Id] AS NVARCHAR(20)) + N';Section=' + s.[Name] + N';Reason=migration 116 (' + p.[Source] + N')', @now, @now, 1, @org
 FROM @plan p JOIN [dbo].[OrganizationSection] s ON s.[OrganizationId] = @org AND s.[Code] = p.[SectionCode];
 
--- 5. Stored Grade names -> Year (codes unchanged).
+-- 5. Stored Grade names -> Year (codes unchanged). Never the kept Test-WF QA units (@keep: 1613 and its children).
 INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
 SELECT @actor, N'Departments.Edit', N'Department', CAST(d.[Id] AS NVARCHAR(20)), N'Name=' + d.[Name], N'Name=Year ' + SUBSTRING(d.[Name], 7, 400) + N';Reason=migration 116 (no Grade in the UI)', @now, @now, 1, @org
 FROM [dbo].[Department] d
-WHERE d.[OrganizationId] = @org AND (
+WHERE d.[OrganizationId] = @org AND """ + not_kept('d') + """ AND (
     (d.[DepartmentKind] = 1 AND (d.[Name] LIKE N'Grade [0-9]' OR d.[Name] LIKE N'Grade [0-9][0-9]'))
     OR (d.[DepartmentKind] = 3 AND (d.[Name] LIKE N'Grade [0-9] homerooms' OR d.[Name] LIKE N'Grade [0-9][0-9] homerooms')));
 UPDATE [dbo].[Department] SET [Name] = N'Year ' + SUBSTRING([Name], 7, 400), [UpdatedAt] = @now
-WHERE [OrganizationId] = @org AND (
+WHERE [OrganizationId] = @org AND """ + not_kept('[dbo].[Department]') + """ AND (
     ([DepartmentKind] = 1 AND ([Name] LIKE N'Grade [0-9]' OR [Name] LIKE N'Grade [0-9][0-9]'))
     OR ([DepartmentKind] = 3 AND ([Name] LIKE N'Grade [0-9] homerooms' OR [Name] LIKE N'Grade [0-9][0-9] homerooms')));
 SET @renamed = @@ROWCOUNT;
 UPDATE [dbo].[Department] SET [Description] = N'Year ' + SUBSTRING([Description], 7, 1000)
-WHERE [OrganizationId] = @org AND ([Description] LIKE N'Grade [0-9] container' OR [Description] LIKE N'Grade [0-9][0-9] container');
+WHERE [OrganizationId] = @org AND """ + not_kept('[dbo].[Department]') + """ AND ([Description] LIKE N'Grade [0-9] container' OR [Description] LIKE N'Grade [0-9][0-9] container');
 UPDATE [dbo].[Department] SET [Description] = REPLACE([Description], N'under Grade ', N'under Year ')
-WHERE [OrganizationId] = @org AND [Description] LIKE N'%under Grade [0-9]%';
+WHERE [OrganizationId] = @org AND """ + not_kept('[dbo].[Department]') + """ AND [Description] LIKE N'%under Grade [0-9]%';
 
 -- 6. Section Head stage roles (picked on the approval setup; never assigned to users).
 INSERT INTO [dbo].[Roles] ([Name], [Description], [IsSystemRole], [CreatedAt], [IsActive], [OrganizationId], [DepartmentId])
@@ -659,7 +667,7 @@ SIM_SETUP = HDR + """-- SIM_00_setup  LOCAL SCRATCH COPY ONLY (AssetManagementMo
 --   * references to 3814: one asset, one role, one user, one approval stage, one requisition target;
 --   * Bak_ snapshot rows pointing at 3814 (the live 1614 case Allan approved clearing on 2026-11-16 12:59 EAT): one row each
 --     in Bak_SmokeAsset_20261027.DepartmentId and Bak_SmokeDept_20261027.ParentDepartmentId (nullable -> 03b sets NULL)
---     and a copy of the 3814 approval stage in Bak_QALeftovers_20261027_DepartmentApprovalStage (NOT NULL -> 03b deletes it).
+--     (never a row of the kept Test-WF units 1611 / 1613 / 1614 / 1615) and a copy of the 3814 approval stage in Bak_QALeftovers_20261027_DepartmentApprovalStage (NOT NULL -> 03b deletes it).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 IF DB_NAME() NOT LIKE N'AssetManagementModuleDb[_]Scratch116%'
@@ -684,9 +692,9 @@ INSERT INTO [dbo].[DepartmentApprovalStage] ([DepartmentId], [StageNumber], [Rol
 SELECT 3814, 1, MIN([Id]), GETUTCDATE(), 1, 21 FROM [dbo].[Roles] WHERE [OrganizationId] = 21;
 UPDATE TOP (1) [dbo].[PurchaseRequest] SET [TargetDepartmentId] = 3814 WHERE [OrganizationId] = 21;
 IF OBJECT_ID(N'dbo.Bak_SmokeAsset_20261027', N'U') IS NOT NULL
-    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeAsset_20261027] SET [DepartmentId] = 3814 WHERE [DepartmentId] IS NOT NULL;');
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeAsset_20261027] SET [DepartmentId] = 3814 WHERE [DepartmentId] IS NOT NULL AND [DepartmentId] NOT IN (1611, 1613, 1614, 1615);');
 IF OBJECT_ID(N'dbo.Bak_SmokeDept_20261027', N'U') IS NOT NULL
-    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = 3814 WHERE [ParentDepartmentId] IS NOT NULL;');
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = 3814 WHERE [ParentDepartmentId] IS NOT NULL AND [ParentDepartmentId] NOT IN (1611, 1613, 1614, 1615) AND [Id] NOT IN (1611, 1613, 1614, 1615);');
 IF OBJECT_ID(N'dbo.Bak_QALeftovers_20261027_DepartmentApprovalStage', N'U') IS NOT NULL
 BEGIN
     DECLARE @bakCols NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(QUOTENAME(b.[name]) AS NVARCHAR(MAX)), N', ')
@@ -703,32 +711,6 @@ SELECT N'SIM_SETUP_OK' AS RESULT,
     (SELECT COUNT(*) FROM [dbo].[Users] WHERE [DepartmentId] = 3814) AS users_on_3814,
     (SELECT COUNT(*) FROM [dbo].[DepartmentApprovalStage] WHERE [DepartmentId] = 3814) AS stages_on_3814,
     (SELECT COUNT(*) FROM [dbo].[PurchaseRequest] WHERE [TargetDepartmentId] = 3814) AS requisitions_targeting_3814;
-"""
-
-# Scratch-only helper (NOT part of any run order): lets the 03t delete path be exercised on a scratch restore after 03t
-# has refused on the real local data. It detaches the blockers of Test-WF 1613 on the SCRATCH copy only.
-SIM_UNBLOCK_1613 = HDR + """-- SIM_01t_unblock_1613  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116*). NEVER on live, never on the dev DB.
--- Not a kit step and not approved for any real database. On the scratch copy only, it removes what makes 03t refuse
--- for Test-WF unit 1613 'ZZ-QA3-Grade-1' so the 03t delete path (and 02c / 03c after it) can be exercised:
---   * its child units (ParentDepartmentId = 1613) become top-level (ParentDepartmentId NULL);
---   * Bak_SmokeDept_20261027 rows with ParentDepartmentId = 1613 get NULL.
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-IF DB_NAME() NOT LIKE N'AssetManagementModuleDb[_]Scratch116%'
-BEGIN
-    RAISERROR(N'SIM_01t NOT RUN: scratch database only.', 16, 1);
-    RETURN;
-END
-DECLARE @children INT = 0, @bak INT = 0;
-BEGIN TRANSACTION;
-UPDATE [dbo].[Department] SET [ParentDepartmentId] = NULL WHERE [ParentDepartmentId] = 1613 AND [OrganizationId] = 13;
-SET @children = @@ROWCOUNT;
-IF OBJECT_ID(N'dbo.Bak_SmokeDept_20261027', N'U') IS NOT NULL
-BEGIN
-    EXEC sp_executesql N'UPDATE [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = NULL WHERE [ParentDepartmentId] = 1613; SET @n = @@ROWCOUNT;', N'@n INT OUTPUT', @n = @bak OUTPUT;
-END
-COMMIT TRANSACTION;
-SELECT N'SIM_UNBLOCK_OK' AS RESULT, @children AS child_units_detached, @bak AS bak_rows_set_null;
 """
 
 def write(path, text):
@@ -758,11 +740,6 @@ if __name__ == '__main__':
         write(os.path.join(loc, name + '_03b_sections.sql'), change(name, v))
         write(os.path.join(loc, name + '_04_verify.sql'), verify(name, v))
     write(os.path.join(loc, 'SIM_00_setup_SCRATCH_ONLY.sql'), SIM_SETUP)
-    write(os.path.join(loc, 'SIM_01t_unblock_1613_SCRATCH_ONLY.sql'), SIM_UNBLOCK_1613)
-    import testwf
-    write(os.path.join(kit, '02t_precheck_TESTWF_org13_unit_1613.sql'), testwf.precheck())
-    write(os.path.join(kit, '03t_delete_TESTWF_org13_unit_1613.sql'), testwf.change())
-    write(os.path.join(kit, '04t_verify_TESTWF_org13_unit_1613.sql'), testwf.verify())
     import roomnames
     write(os.path.join(kit, '02c_precheck_unit_names.sql'), roomnames.precheck())
     write(os.path.join(kit, '03c_unit_names.sql'), roomnames.change())

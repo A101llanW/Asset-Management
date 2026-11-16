@@ -15,6 +15,8 @@ BEGIN
     RAISERROR(N'04c_verify NOT RUN: connect to the AssetManagementModuleDb database first (current database: %s).', 16, 1, @currentDb);
     RETURN;
 END
+DECLARE @keep TABLE ([Id] INT PRIMARY KEY, [OrganizationId] INT NOT NULL, [Name] NVARCHAR(400) NOT NULL);
+INSERT INTO @keep ([Id], [OrganizationId], [Name]) VALUES (1611, 13, N'ZZ-QA3-Class-1S'), (1613, 13, N'ZZ-QA3-Grade-1'), (1614, 13, N'ZZ-QA3-Class-1Q'), (1615, 13, N'ZZ-QA3-Class-1R');
 DECLARE @snap NVARCHAR(4000), @recorded NVARCHAR(MAX);
 DECLARE @fail TABLE ([Check] NVARCHAR(600));
 DECLARE @done TABLE ([OrganizationId] INT PRIMARY KEY, [Recorded] NVARCHAR(MAX) NOT NULL);
@@ -41,7 +43,11 @@ IF @recorded IS NOT NULL AND RIGHT(@recorded, LEN(N'|Snapshot=' + @snap)) <> N'|
 INSERT INTO @fail
 SELECT N'company ' + CAST(o.[OrganizationId] AS NVARCHAR(10)) + N': Grade text remains: ' + LEFT(d.[Name] + N' / ' + ISNULL(d.[Description], N''), 200)
 FROM @done o JOIN [dbo].[Department] d ON d.[OrganizationId] = o.[OrganizationId]
-WHERE (N' ' + ISNULL(d.[Name], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(d.[Name], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%') OR (N' ' + ISNULL(d.[Description], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(d.[Description], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%');
+WHERE NOT EXISTS (SELECT 1 FROM @keep k WHERE k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AND ((N' ' + ISNULL(d.[Name], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(d.[Name], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%') OR (N' ' + ISNULL(d.[Description], N'') + N' ' LIKE N'%[^a-z]grade[^a-z]%' OR N' ' + ISNULL(d.[Description], N'') + N' ' LIKE N'%[^a-z]grades[^a-z]%'));
+INSERT INTO @fail
+SELECT N'kept unit ' + CAST(k.[Id] AS NVARCHAR(10)) + N' has a 03c audit row (it must stay untouched)'
+FROM @keep k WHERE EXISTS (SELECT 1 FROM [dbo].[AuditLog] a WHERE a.[Action] IN (N'Migration116.UnitNames.Name', N'Migration116.UnitNames.Description')
+    AND a.[EntityId] = CAST(k.[Id] AS NVARCHAR(20)) AND a.[OrganizationId] = k.[OrganizationId]);
 INSERT INTO @fail
 SELECT N'company ' + CAST(o.[OrganizationId] AS NVARCHAR(10)) + N': unit count or structure changed since 03c'
 FROM @done o
@@ -62,4 +68,5 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM @fail) THEN N'FAIL' ELSE N'ALL_PASS' END 
     (SELECT COUNT(*) FROM @done) AS companies,
     (SELECT COUNT(*) FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.UnitNames.Name') AS names_renamed,
     (SELECT COUNT(*) FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.UnitNames.Description') AS descriptions_changed,
+    (SELECT COUNT(*) FROM [dbo].[Department] d JOIN @keep k ON k.[Id] = d.[Id] AND k.[OrganizationId] = d.[OrganizationId] AND k.[Name] = d.[Name]) AS kept_units_left_as_is,
     @snap AS snapshot_now;
