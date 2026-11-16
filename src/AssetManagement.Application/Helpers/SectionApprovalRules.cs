@@ -15,7 +15,7 @@ namespace AssetManagement.Application.Helpers
             BlockedReason = UserIds.Count == 0 ? (blockedReason ?? "No eligible section approver.") : null;
         }
 
-        /// <summary>The section whose head / deputy was used (a sub-group without a head uses its parent section).</summary>
+        /// <summary>The section whose head / deputy was used (a sub-group always uses its parent section).</summary>
         public int? ApproverSectionId { get; private set; }
 
         public IList<string> UserIds { get; private set; }
@@ -36,7 +36,10 @@ namespace AssetManagement.Application.Helpers
     ///   company the first time it saves a section, and are then picked like any other stage role on the approval setup.
     /// * Only the section's head - or its deputy, when the section allows "deputy approves while the head is away" and
     ///   the head is away, inactive or not set - may approve. Never the HOD, the role holders or anyone else.
-    /// * No eligible approver = the stage stays pending with a visible reason (it is never skipped or handed to others).
+    /// * The stage is optional and off by default: it applies only when a company places one of the two roles as a stage
+    ///   in an approval flow. A flow without it is never held for a section head, even when no head is set.
+    /// * Where it is placed: no eligible approver = the stage stays pending with a visible reason (never skipped or handed on).
+    /// * Sub-groups have no head / deputy / approval settings of their own: the parent section's head / deputy approve.
     /// * At submission a Section Head stage is dropped only when it does not apply: the unit has no section, or the
     ///   request is for a person and the stage role is the rooms-only one. If that would leave no stage at all, it is kept.
     /// </summary>
@@ -68,11 +71,17 @@ namespace AssetManagement.Application.Helpers
                     "Waiting: this unit is not in any section, so the Section Head stage has no approver. Put the unit in a section or remove the stage from the approval setup.");
             }
 
-            // A sub-group with no head of its own is approved by its parent section's head / deputy.
+            // Allan 2026-11-16: a sub-group has no head, deputy or approval settings of its own; its parent section's apply.
             var approverSection = section;
-            var parent = catalog.Get(section.ParentSectionId);
-            if (parent != null && string.IsNullOrWhiteSpace(section.HeadUserId) && string.IsNullOrWhiteSpace(section.DeputyHeadUserId))
+            if (section.ParentSectionId.HasValue)
             {
+                var parent = catalog.Get(section.ParentSectionId);
+                if (parent == null)
+                {
+                    return new SectionApproverResult(null, null,
+                        "Waiting: the sub-group " + section.Name + " has no section above it, so the Section Head stage has no approver.");
+                }
+
                 approverSection = parent;
             }
 

@@ -19,7 +19,8 @@ namespace AssetManagement.Application.Helpers
             }
 
             var id = userId.Trim();
-            foreach (var section in catalog.All.Where(x => x.IsActive))
+            // Allan 2026-11-16: only top-level sections carry head / deputy visibility; a sub-group's own values are ignored.
+            foreach (var section in catalog.All.Where(x => x.IsActive && !x.ParentSectionId.HasValue))
             {
                 var sees = (section.HeadSeesAllAssets && string.Equals((section.HeadUserId ?? string.Empty).Trim(), id, StringComparison.OrdinalIgnoreCase))
                     || (section.DeputySeesAllAssets && string.Equals((section.DeputyHeadUserId ?? string.Empty).Trim(), id, StringComparison.OrdinalIgnoreCase));

@@ -264,8 +264,9 @@ namespace AssetManagement.Web.Controllers
                     var u = headUsers.GetById(uid);
                     return u != null && u.IsActive;
                 });
+                // The Section Head step is optional: this only says who would approve it where a flow places it.
                 ViewBag.SectionApproverText = approver.IsBlocked
-                    ? approver.BlockedReason
+                    ? "Nobody eligible. This only holds requests where a Section Head stage is placed in the approval flow. " + approver.BlockedReason
                     : string.Join(", ", approver.UserIds.Select(uid =>
                     {
                         var u = headUsers.GetById(uid);

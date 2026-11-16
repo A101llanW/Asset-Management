@@ -6,11 +6,13 @@
     ViewBag.Title = isNew ? (Model.ParentSectionId.HasValue ? "Add sub-group" : "Add section") : "Edit section";
     var parentOptions = ViewBag.ParentOptions as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>());
     var hasChildren = (ViewBag.HasChildren as bool?) ?? false;
+    // Allan 2026-11-16: a sub-group is grouping / filtering only (no head, deputy, approval, visibility or tag prefix of its own).
+    var isSubGroup = Model.ParentSectionId.HasValue;
 }
 @Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
 {
     Title = ViewBag.Title,
-    Subtitle = "Name, order, tag prefix and who approves the Section Head step.",
+    Subtitle = isSubGroup ? "A sub-group is for grouping and filtering only; it uses its section's settings." : "Name, order, tag prefix and who approves the optional Section Head step.",
     SecondaryActionUrl = Url.Action("Index"),
     SecondaryActionLabel = "Sections"
 })
@@ -45,10 +47,10 @@
                         @Html.DropDownListFor(m => m.ParentSectionId, parentOptions, "-- None (top-level section) --", new { @class = "form-select" })
                     }
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-3" data-am-section-own-settings @(isSubGroup ? "hidden" : null)>
                     @Html.LabelFor(m => m.TagPrefix, new { @class = "form-label" })
                     @Html.TextBoxFor(m => m.TagPrefix, new { @class = "form-control text-uppercase", maxlength = "20", placeholder = "blank = none" })
-                    <div class="form-text">A sub-group without one uses its section's. Existing tags never change.</div>
+                    <div class="form-text">Its sub-groups use the same prefix. New assets only; existing tags never change.</div>
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
                     <div class="form-check">
@@ -59,8 +61,12 @@
             </div>
         </div>
     </div>
-    <div class="card card-kpi mb-3">
-        <div class="card-header">Section Head approval and visibility</div>
+    <div class="alert alert-info small" data-am-subgroup-note @(isSubGroup ? null : "hidden")>
+        A sub-group is for grouping and filtering only. It has no head, deputy, approval or visibility settings and no tag prefix of its own:
+        the Section Head step, "sees all assets" and the tag prefix of its section apply.
+    </div>
+    <div class="card card-kpi mb-3" data-am-section-own-settings @(isSubGroup ? "hidden" : null)>
+        <div class="card-header">Section Head approval (optional step) and visibility</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-6">
@@ -80,7 +86,7 @@
                         @Html.CheckBoxFor(m => m.HeadIsAway, new { @class = "form-check-input" })
                         @Html.LabelFor(m => m.HeadIsAway, new { @class = "form-check-label" })
                     </div>
-                    <div class="form-text">Off = head only (strict). Nobody else can approve the Section Head step; with nobody eligible the request waits and shows why.</div>
+                    <div class="form-text">Used only when a company places the Section Head stage in an approval flow. Off = head only (strict). Nobody else can approve that step; where it is placed and nobody is eligible, the request waits and shows why.</div>
                 </div>
                 <div class="col-md-6">
                     <div class="form-check">
@@ -98,4 +104,7 @@
     </div>
     <button type="submit" class="btn btn-primary">@(isNew ? "Create" : "Save")</button>
     <a class="btn btn-outline-secondary" href="@Url.Action("Index")">Cancel</a>
+}
+@section Scripts {
+    <script src="@Url.Content("~/Scripts/app/section-edit.js")"></script>
 }

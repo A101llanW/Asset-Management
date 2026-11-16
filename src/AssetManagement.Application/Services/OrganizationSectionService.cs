@@ -154,6 +154,13 @@ namespace AssetManagement.Application.Services
                 HeadIsAway = model.HeadIsAway
             };
 
+            // Allan 2026-11-16: a sub-group is grouping / filtering only; whatever was posted for head, deputy, approval,
+            // visibility or tag prefix is dropped (the parent section's apply).
+            if (candidate.ParentSectionId.HasValue)
+            {
+                SectionRules.ClearOwnSettings(candidate);
+            }
+
             var errors = SectionRules.Validate(candidate, catalog.All).ToList();
             var activeUsers = new HashSet<string>(GetUsers().Where(x => x.IsActive).Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
             if (candidate.HeadUserId != null && !activeUsers.Contains(candidate.HeadUserId) && (existing == null || !string.Equals(existing.HeadUserId, candidate.HeadUserId, StringComparison.OrdinalIgnoreCase)))

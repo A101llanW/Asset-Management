@@ -13,6 +13,42 @@ namespace AssetManagement.Application.Helpers
         public const int MaxNameLength = 100;
         public const int MaxTagPrefixLength = 20;
 
+        public const string SubGroupOwnSettingsMessage =
+            "A sub-group is for grouping and filtering only: it has no head, deputy, approval or visibility settings and no tag prefix of its own. It uses its parent section's.";
+
+        /// <summary>
+        /// Allan 2026-11-16: sub-groups (e.g. O levels / A levels under Senior School) are grouping / filtering only.
+        /// True when the section carries any head, deputy, approval, visibility or tag-prefix setting.
+        /// </summary>
+        public static bool HasOwnSettings(OrganizationSection section)
+        {
+            return section != null
+                && (!string.IsNullOrWhiteSpace(section.HeadUserId)
+                    || !string.IsNullOrWhiteSpace(section.DeputyHeadUserId)
+                    || !string.IsNullOrWhiteSpace(section.TagPrefix)
+                    || section.HeadSeesAllAssets
+                    || section.DeputySeesAllAssets
+                    || section.DeputyMayApproveWhenHeadAway
+                    || section.HeadIsAway);
+        }
+
+        /// <summary>Clears every head / deputy / approval / visibility / tag-prefix setting (used for sub-groups).</summary>
+        public static void ClearOwnSettings(OrganizationSection section)
+        {
+            if (section == null)
+            {
+                return;
+            }
+
+            section.HeadUserId = null;
+            section.DeputyHeadUserId = null;
+            section.TagPrefix = null;
+            section.HeadSeesAllAssets = false;
+            section.DeputySeesAllAssets = false;
+            section.DeputyMayApproveWhenHeadAway = false;
+            section.HeadIsAway = false;
+        }
+
         /// <summary>Upper-cases and keeps A-Z, 0-9 and single hyphens (trimmed). Null when nothing usable is left.</summary>
         public static string NormalizeCode(string raw)
         {
@@ -105,6 +141,11 @@ namespace AssetManagement.Application.Helpers
                 && string.Equals(candidate.HeadUserId.Trim(), (candidate.DeputyHeadUserId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 errors.Add("The deputy must be a different person from the head.");
+            }
+
+            if (candidate.ParentSectionId.HasValue && HasOwnSettings(candidate))
+            {
+                errors.Add(SubGroupOwnSettingsMessage);
             }
 
             return errors;

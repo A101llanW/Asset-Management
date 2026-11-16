@@ -366,6 +366,7 @@
     <Content Include="Scripts\app\asset-details-tabs.js" />
     <Content Include="Scripts\app\asset-documents-tab.js" />
     <Content Include="Scripts\app\incident-create.js" />
+    <Content Include="Scripts\app\section-edit.js" />
     <Content Include="Scripts\app\asset-request-create.js" />
     <Content Include="Scripts\app\supplier-create.js" />
     <Content Include="Scripts\app\purchase-request-details.js" />

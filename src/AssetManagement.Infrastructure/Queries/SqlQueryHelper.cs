@@ -13,14 +13,15 @@ namespace AssetManagement.Infrastructure.Queries
         /// <summary>
         /// Migration 116: a section head / deputy with "sees all of this section's assets" on also sees every asset whose
         /// unit is in that (active) section or one of its sub-groups. @SectionScopeUserId is NULL for everyone else.
+        /// A sub-group's own head / flag columns are ignored (sub-groups are grouping only; the parent section's apply).
         /// </summary>
         public const string SectionScopeSql =
             " OR (@SectionScopeUserId IS NOT NULL AND EXISTS (SELECT 1 FROM [Department] dss" +
             " INNER JOIN [OrganizationSection] ss ON ss.[Id] = dss.[SectionId] AND ss.[OrganizationId] = dss.[OrganizationId] AND ss.[IsActive] = 1" +
             " LEFT JOIN [OrganizationSection] sp ON sp.[Id] = ss.[ParentSectionId] AND sp.[OrganizationId] = ss.[OrganizationId] AND sp.[IsActive] = 1" +
             " WHERE dss.[Id] = {0}.[DepartmentId] AND (" +
-            "(ss.[HeadSeesAllAssets] = 1 AND ss.[HeadUserId] = @SectionScopeUserId) OR (ss.[DeputySeesAllAssets] = 1 AND ss.[DeputyHeadUserId] = @SectionScopeUserId)" +
-            " OR (sp.[HeadSeesAllAssets] = 1 AND sp.[HeadUserId] = @SectionScopeUserId) OR (sp.[DeputySeesAllAssets] = 1 AND sp.[DeputyHeadUserId] = @SectionScopeUserId))))";
+            "(ss.[ParentSectionId] IS NULL AND ((ss.[HeadSeesAllAssets] = 1 AND ss.[HeadUserId] = @SectionScopeUserId) OR (ss.[DeputySeesAllAssets] = 1 AND ss.[DeputyHeadUserId] = @SectionScopeUserId)))" +
+            " OR (sp.[Id] IS NOT NULL AND ((sp.[HeadSeesAllAssets] = 1 AND sp.[HeadUserId] = @SectionScopeUserId) OR (sp.[DeputySeesAllAssets] = 1 AND sp.[DeputyHeadUserId] = @SectionScopeUserId))))))";
 
         public static string FormatAssetDepartmentScopeSql(string tableAlias)
         {

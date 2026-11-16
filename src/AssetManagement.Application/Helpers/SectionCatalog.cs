@@ -116,13 +116,14 @@ namespace AssetManagement.Application.Helpers
                 return null;
             }
 
-            if (!string.IsNullOrWhiteSpace(section.TagPrefix))
+            // Allan 2026-11-16: a sub-group has no prefix of its own; it shares its parent section's.
+            if (section.ParentSectionId.HasValue)
             {
-                return section.TagPrefix.Trim();
+                var parent = Get(section.ParentSectionId);
+                return parent != null && !string.IsNullOrWhiteSpace(parent.TagPrefix) ? parent.TagPrefix.Trim() : null;
             }
 
-            var parent = Get(section.ParentSectionId);
-            return parent != null && !string.IsNullOrWhiteSpace(parent.TagPrefix) ? parent.TagPrefix.Trim() : null;
+            return string.IsNullOrWhiteSpace(section.TagPrefix) ? null : section.TagPrefix.Trim();
         }
 
         /// <summary>

@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 namespace AssetManagement.Application.Helpers
 {
     /// <summary>
-    /// Display-only terminology: stored department names and descriptions keep "Grade" (e.g. "Grade 2", "Grade 2A").
+    /// Display-only terminology. Before migration 116 stored names said "Grade" (e.g. "Grade 2", "Grade 2A"); 116 renames
+    /// them to "Year 2" / "Year 2A" (codes unchanged). Either way the UI shows "Year 2" and a class "2A".
     /// The UI shows a year as "Year 2" and a class (stream) under a year in its short form "2A"
     /// (Allan, 2026-10-29: "Year 6 has classes 6A, 6B etc"). Whole-word, case-preserving; never use the result
     /// for saving, matching or lookups. QA W5.6: a "grade" joined to a code by '-' or '_' (e.g. the code
@@ -12,9 +13,10 @@ namespace AssetManagement.Application.Helpers
     /// </summary>
     public static class GradeDisplay
     {
-        // "Grade 6A" / "grade 10b": a class under a year -> "6A" / "10b".
+        // "Grade 6A" / "grade 10b" / "Year 10A": a class or homeroom under a year -> "6A" / "10b" / "10A".
+        // Migration 116 renames stored "Grade 10A" to "Year 10A"; both keep showing the short form, as before.
         private static readonly Regex GradeClass = new Regex(
-            @"(?<![A-Za-z0-9_\-])grade[ \t\u00A0]+([0-9]{1,2}[A-Za-z])(?![A-Za-z0-9_\-])",
+            @"(?<![A-Za-z0-9_\-])(?:grade|year)[ \t\u00A0]+([0-9]{1,2}[A-Za-z])(?![A-Za-z0-9_\-])",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private static readonly Regex GradeWord = new Regex(
@@ -24,7 +26,8 @@ namespace AssetManagement.Application.Helpers
         /// <summary>"Grade 6" -> "Year 6"; "Grade 6A" (a class) -> "6A"; "Grades" -> "Years".</summary>
         public static string ToYear(string text)
         {
-            if (string.IsNullOrEmpty(text) || text.IndexOf("grade", StringComparison.OrdinalIgnoreCase) < 0)
+            if (string.IsNullOrEmpty(text)
+                || (text.IndexOf("grade", StringComparison.OrdinalIgnoreCase) < 0 && text.IndexOf("year", StringComparison.OrdinalIgnoreCase) < 0))
             {
                 return text;
             }

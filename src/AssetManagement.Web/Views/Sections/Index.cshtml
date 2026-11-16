@@ -39,11 +39,18 @@ else
                             <td>@row.DisplayOrder</td>
                             <td>@(row.IsSubGroup ? "\u2003" : string.Empty)@row.Label</td>
                             <td>@row.Code</td>
-                            <td>@(string.IsNullOrWhiteSpace(row.TagPrefix) ? "\u2014" : row.TagPrefix)</td>
-                            <td>@(row.HeadName ?? "\u2014")@(row.HeadIsAway ? " (away)" : string.Empty)</td>
-                            <td>@(row.DeputyName ?? "\u2014")</td>
-                            <td class="small">@(row.DeputyMayApproveWhenHeadAway ? "Head; deputy while head is away" : "Head only (strict)")</td>
-                            <td class="small">@(row.HeadSeesAllAssets ? "Head" : string.Empty)@(row.HeadSeesAllAssets && row.DeputySeesAllAssets ? ", " : string.Empty)@(row.DeputySeesAllAssets ? "Deputy" : string.Empty)@(!row.HeadSeesAllAssets && !row.DeputySeesAllAssets ? "\u2014" : string.Empty)</td>
+                            @if (row.IsSubGroup)
+                            {
+                                <td colspan="5" class="small text-muted" data-am-subgroup-uses-parent>Grouping and filtering only: uses @(row.ParentName ?? "its section")'s tag prefix, head, deputy, approval and visibility.</td>
+                            }
+                            else
+                            {
+                                <td>@(string.IsNullOrWhiteSpace(row.TagPrefix) ? "\u2014" : row.TagPrefix)</td>
+                                <td>@(row.HeadName ?? "\u2014")@(row.HeadIsAway ? " (away)" : string.Empty)</td>
+                                <td>@(row.DeputyName ?? "\u2014")</td>
+                                <td class="small">@(row.DeputyMayApproveWhenHeadAway ? "Head; deputy while head is away" : "Head only (strict)")</td>
+                                <td class="small">@(row.HeadSeesAllAssets ? "Head" : string.Empty)@(row.HeadSeesAllAssets && row.DeputySeesAllAssets ? ", " : string.Empty)@(row.DeputySeesAllAssets ? "Deputy" : string.Empty)@(!row.HeadSeesAllAssets && !row.DeputySeesAllAssets ? "\u2014" : string.Empty)</td>
+                            }
                             <td>@row.UnitCount</td>
                             <td><span class="badge bg-@(row.IsActive ? "success" : "secondary")">@(row.IsActive ? "Active" : "Inactive")</span></td>
                             <td class="text-end text-nowrap">
@@ -69,10 +76,11 @@ else
     <div class="card-header">How sections work</div>
     <div class="card-body small">
         <ul class="mb-0">
-            <li>A sub-group (one level only) belongs to a section. Filters and reports can pick a section (with its sub-groups) or one sub-group.</li>
-            <li><strong>Section Head approval step</strong>: add the role "Section Head" (room and unit requests) or "Section Head (incl. person requests)" as a stage in an approval flow, where you want it. Only the head of the request's section may approve it, or the deputy while the head is marked away when "Deputy may approve while the head is away" is on. A sub-group without its own head and deputy uses its section's. Nobody else can approve that step: not the HOD, not a Company Admin.</li>
-            <li>If nobody is eligible (no head, head away with no eligible deputy, or the person is inactive) the request waits at that step and shows the reason. It never passes on its own.</li>
-            <li>A request for a unit with no section skips the Section Head step.</li>
+            <li>Sections are not departments: they group units for filters, reports, tag prefixes and (optionally) one approval step.</li>
+            <li>A sub-group (one level only) belongs to a section and is for grouping and filtering only. Filters and reports can pick a section (with its sub-groups) or one sub-group. A sub-group has no head, deputy, approval or visibility settings and no tag prefix of its own: its section's apply.</li>
+            <li><strong>Section Head approval step (optional, off by default)</strong>: it is used only where you add the role "Section Head" (room and unit requests) or "Section Head (incl. person requests)" as a stage in an approval flow. Without that stage, requests are never held for a section head, even when no head is set. Where the stage is placed, only the head of the request's section may approve it, or the deputy while the head is marked away when "Deputy may approve while the head is away" is on. Nobody else can approve that step: not the HOD, not a Company Admin.</li>
+            <li>Only where the stage is placed: if nobody is eligible (no head, head away with no eligible deputy, or the person is inactive) the request waits at that step and shows the reason. It never passes on its own.</li>
+            <li>A request for a unit with no section skips the Section Head step when the flow has other stages.</li>
             <li>"Sees all assets" lets the head or deputy see every asset of the section in Assets, Bulk Label Print, reports and the room picker.</li>
             <li>A tag prefix applies to NEW assets only. Existing tags are never changed, and the Asset tag rename tool never renames a tag that starts with a section prefix.</li>
             <li>A section that still has units, open requests or assets cannot be deactivated. Move its units first.</li>
