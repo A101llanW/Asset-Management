@@ -1,5 +1,16 @@
 # LIVE DEPLOY CHANGELOG
 
+
+
+## 2026-11-16 15:13 EAT - Departments.Edit can change a room or class code; existing tags stay as they are - feature/room-code-tags, STAGED only, not merged to main - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No push, no PR, no :8080 publish, no UAC, nothing on live, no printing, no writes to the real local DB, no secrets. Staged data scripts were not run. feature/room-code-required stayed at 65f04cb. This commit is on feature/room-code-tags only; it is not merged to main. Desktop\Publish was not rebuilt.
+- Allan (14:57 EAT, via the PM): codes do not need changing right now, but in future users should be allowed to do that; room codes can be updated if it does not affect existing tags.
+- Right used: existing `Departments.Edit` (the same right the room or department Edit screen already uses). No new right. The previous Tag initials gate was `Settings.Manage`; the Edit screen, `ResolveTagInitialsChange`, and `SaveTagInitials` now use `Departments.Edit`. The service refuses the change without that right, so the server enforces it and not only the UI. The Settings > Asset tags editor is unchanged and still uses `Settings.Manage`.
+- Saving a changed code never retags existing assets and does not touch existing `AssetTag` values, rename-batch history, or the old prefix's `AssetTagSequence` row. Only tags generated after the save use the new code. Numbering for the new code is max(counter for the new prefix, highest used NNN for that prefix in the company) + 1. A room or class code can be changed but not cleared; departments and sub-departments can still clear back to inherit. Codes stay unique per company among active units (case-insensitive, trimmed). Once a room has a stored code, that stored code beats rename-history fallback. The Edit screen note is: "Changing the code only affects new tags. Existing tags keep their current code." The change is audited as `Departments.TagInitialsChanged`.
+- Tests: Release build 0 errors; vstest 2091 total / 2083 passed / 8 skipped / 0 failed (was 2090 / 2082 / 8 / 0; +1 `SaveChangedRoomCode_DoesNotRetagOrTouchHistoryOrOldSequence_NextAssetUsesNewCodeAtRightNumber_OldCodeNotReusedForThatRoom`, plus TagInitials permission and source updates); node 6 test files passed, 0 failed. Focused TagInitialsTests + RoomCodeTagsTests: 42 passed, 0 failed.
+- Staged: kit path and Web.dll SHA256 will be recorded after this commit in a follow-up docs line if the kit is produced as Desktop\Staged_<shortsha>.
+- NOT published to :8080 / IIS, Desktop\Publish untouched, no push, no PR. NIS / Test-WF data scripts still not run.
 ## 2026-11-16 14:25 EAT - NIS org 21 Allan bare room codes (Optional_NisAllanCodes), STAGED only, not run, not merged to main - LOCAL ONLY - STAGED, NOT RUN, LIVE NOT TOUCHED
 
 - Scope: script prep only. No change script was run on local or live. No :8080 publish, no UAC, no push, no PR, nothing printed, no secrets, no writes to the real local DB or live. feature/room-code-required stayed at 65f04cb. This commit is on feature/room-code-tags only; it is not merged to main.

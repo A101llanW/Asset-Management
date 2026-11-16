@@ -48,6 +48,13 @@ Seams (do not scatter this logic into each add path):
 - **(i) (implemented, recommended)** Music Room gets a code. Staged script (not run) sets Test-WF (local org 13) Music Room id 268 to `ENT-MUSIC` from `proposed_room_codes_20261113.csv`. An optional second script applies the full proposed CSV (still not run).
 - **(ii)** Leave those rooms without a stored code. New assets then follow the resolver fallback above, not a new "always random" mode.
 
+## Editing a stored room or class code
+
+Users with `Departments.Edit` (the same right the room or department Edit screen already uses; no new right) can change Tag initials (`Department.AssetTagPrefix`) on that screen. `SaveTagInitials` also checks this right, so the server enforces it and not only the UI. Users without the right cannot change the code.
+
+Saving a changed code never retags existing assets and does not touch existing `AssetTag` values, rename-batch history, or the old prefix's `AssetTagSequence` row. Only tags generated after the save use the new code. Numbering for the new code is `max(counter for the new prefix, highest used NNN for the new prefix in the company) + 1`. A room or class code can be changed but not cleared; departments and sub-departments can still clear back to inherit. Codes stay unique per company among active units (case-insensitive, trimmed). Once a room has a stored code, that stored code beats rename-history fallback.
+
+The Edit screen shows a short note that changing the code only affects new tags and existing tags keep their current code. The change is audited as `Departments.TagInitialsChanged`.
 ## Numbering
 
 Unchanged rule, now honoured once the prefix is the room's code:

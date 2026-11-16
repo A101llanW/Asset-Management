@@ -376,11 +376,11 @@ namespace AssetManagement.Application.Services
             return check.Normalized;
         }
 
-        public AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings)
+        public AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanEditDepartment)
         {
-            if (!callerCanManageSettings)
+            if (!callerCanEditDepartment)
             {
-                throw new BusinessException("Only administrators (Settings.Manage) can change tag initials.");
+                throw new BusinessException("Only users with Departments.Edit can change tag initials.");
             }
 
             var repository = _unitOfWork.Repository<Department>();

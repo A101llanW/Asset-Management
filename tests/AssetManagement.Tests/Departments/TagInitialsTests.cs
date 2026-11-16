@@ -15,7 +15,7 @@ namespace AssetManagement.Tests.Departments
 {
     /// <summary>
     /// 2026-11-13 (Allan, tag-to-register phase 2): editable "Tag initials" (Department.AssetTagPrefix, migration 102) on
-    /// the department / sub-department / room Edit screen. Settings.Manage only; A-Z, 0-9, single hyphens, 2-20
+    /// the department / sub-department / room Edit screen. Departments.Edit (the same right as that screen) is required; A-Z, 0-9, single hyphens, 2-20
     /// characters, no trailing number group; unique among active units of the company (a section prefix match only warns);
     /// only NEW tags change; every change is audited. The Settings › Asset tags editor uses the same rules.
     /// </summary>
@@ -93,15 +93,15 @@ namespace AssetManagement.Tests.Departments
         }
 
         [Test]
-        public void Save_WithoutSettingsManage_IsRefused_AndNothingChanges()
+        public void Save_WithoutDepartmentsEdit_IsRefused_AndNothingChanges()
         {
             var uow = Seed();
             var audit = new CapturingAuditWriter();
             var service = CreateService(uow, audit);
 
-            var ex = Assert.Throws<BusinessException>(() => service.SaveTagInitials(11, "SCI-LAB", callerCanManageSettings: false));
+            var ex = Assert.Throws<BusinessException>(() => service.SaveTagInitials(11, "SCI-LAB", callerCanEditDepartment: false));
 
-            StringAssert.Contains("Settings.Manage", ex.Message);
+            StringAssert.Contains("Departments.Edit", ex.Message);
             Assert.IsNull(uow.Repository<Department>().GetById(11).AssetTagPrefix);
             Assert.AreEqual(0, audit.Rows.Count);
         }
@@ -114,7 +114,7 @@ namespace AssetManagement.Tests.Departments
             var service = CreateService(uow, audit);
             var tagsBefore = uow.Repository<Asset>().GetAll().Select(x => x.Id + "=" + x.AssetTag).ToList();
 
-            var result = service.SaveTagInitials(11, "sci lab", callerCanManageSettings: true);
+            var result = service.SaveTagInitials(11, "sci lab", callerCanEditDepartment: true);
 
             Assert.AreEqual("SCI-LAB", result.Normalized);
             Assert.AreEqual("SCI-LAB", uow.Repository<Department>().GetById(11).AssetTagPrefix);
@@ -130,18 +130,18 @@ namespace AssetManagement.Tests.Departments
             StringAssert.Contains("effective=SCI-LAB", row.NewValues);
 
             // unchanged value: no write, no audit row
-            service.SaveTagInitials(11, "SCI-LAB", callerCanManageSettings: true);
+            service.SaveTagInitials(11, "SCI-LAB", callerCanEditDepartment: true);
             Assert.AreEqual(1, audit.Rows.Count);
 
             // a room that already has initials cannot be cleared
-            var clearRoom = Assert.Throws<BusinessException>(() => service.SaveTagInitials(11, "", callerCanManageSettings: true));
+            var clearRoom = Assert.Throws<BusinessException>(() => service.SaveTagInitials(11, "", callerCanEditDepartment: true));
             StringAssert.Contains("can't be cleared", clearRoom.Message);
             Assert.AreEqual("SCI-LAB", uow.Repository<Department>().GetById(11).AssetTagPrefix);
             Assert.AreEqual(1, audit.Rows.Count);
 
             // a department (not a room) can still be cleared back to inherit
             uow.Seed(Unit(20, "Facilities", DepartmentKind.Administrative, "FAC", org: 1));
-            service.SaveTagInitials(20, "", callerCanManageSettings: true);
+            service.SaveTagInitials(20, "", callerCanEditDepartment: true);
             Assert.IsNull(uow.Repository<Department>().GetById(20).AssetTagPrefix);
             Assert.AreEqual(2, audit.Rows.Count);
             StringAssert.StartsWith("initials=(inherit)", audit.Rows[1].NewValues);
@@ -177,24 +177,28 @@ namespace AssetManagement.Tests.Departments
         }
 
         [Test]
-        public void Source_EditScreen_GatesOnSettingsManage_AndSettingsEditorUsesSameRules()
+        public void Source_EditScreen_GatesOnDepartmentsEdit_AndSettingsEditorUsesSameRules()
         {
             var controller = ReadSource("src", "AssetManagement.Web", "Controllers", "DepartmentsController.cs");
             StringAssert.Contains("ResolveTagInitialsChange(model)", controller);
-            StringAssert.Contains("if (!HasPermission(\"Settings.Manage\"))", controller);
-            StringAssert.Contains("SaveTagInitials(model.Id, initialsToSave.Value.Value, HasPermission(\"Settings.Manage\"))", controller);
+            StringAssert.Contains("if (!HasPermission(\"Departments.Edit\"))", controller);
+            StringAssert.Contains("SaveTagInitials(model.Id, initialsToSave.Value.Value, HasPermission(\"Departments.Edit\"))", controller);
+            StringAssert.Contains("ViewBag.CanEditTagInitials = HasPermission(\"Departments.Edit\")", controller);
+            StringAssert.DoesNotContain("HasPermission(\"Settings.Manage\")", controller);
 
             var view = ReadSource("src", "AssetManagement.Web", "Views", "Departments", "Edit.cshtml");
             StringAssert.Contains("Tag initials", view);
             StringAssert.Contains("AssetTagInitialsRules.NewTagsOnlyHint", view);
             StringAssert.Contains("readonly=\"readonly\"", view);
+            StringAssert.Contains("Departments.Edit", view);
+            StringAssert.DoesNotContain("Only administrators can change tag initials.", view);
 
             var settings = ReadSource("src", "AssetManagement.Web", "Controllers", "SettingsController.AssetTags.cs");
             StringAssert.Contains("ValidateChangedTagInitials(posted, departments);", settings);
             StringAssert.Contains("AssetTagInitialsRules.ValidateFormat(pair.Value)", settings);
             StringAssert.Contains("AssetTagInitialsRules.DuplicateMessage(", settings);
 
-            Assert.AreEqual("Changing the initials only affects new tags. Existing tags never change.", AssetTagInitialsRules.NewTagsOnlyHint);
+            Assert.AreEqual("Changing the code only affects new tags. Existing tags keep their current code.", AssetTagInitialsRules.NewTagsOnlyHint);
 
             var createView = ReadSource("src", "AssetManagement.Web", "Views", "Departments", "Create.cshtml");
             StringAssert.Contains("shared-tag-initials-row", createView);
