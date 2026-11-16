@@ -25,6 +25,23 @@ namespace AssetManagement.Application.Helpers
             int? departmentId,
             ISet<string> reservedTags)
         {
+            return TryGenerate(unitOfWork, store, organizationId, departmentId, reservedTags, null);
+        }
+
+        /// <summary>
+        /// Same as TryGenerate, with the Q1 C-b rename-history map for the target room (null = no history).
+        /// The TARGET room is departmentId — never a source asset's room. Sequence is still
+        /// max(AssetTagSequence counter, highest used NNN for the prefix in the company) + 1 via the store,
+        /// at least 3 digits, never reused.
+        /// </summary>
+        public static string TryGenerate(
+            IUnitOfWork unitOfWork,
+            IAssetTagSequenceStore store,
+            int organizationId,
+            int? departmentId,
+            ISet<string> reservedTags,
+            IDictionary<int, string> renameHistoryPrefixes)
+        {
             var settings = unitOfWork.Repository<SystemSetting>().GetAll()
                 .Where(x => x.SettingKey != null)
                 .GroupBy(x => x.SettingKey, StringComparer.OrdinalIgnoreCase)
@@ -36,7 +53,9 @@ namespace AssetManagement.Application.Helpers
 
             var departments = unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
             // Section prefix (Prep / Senior school, migration 106) and the per-level segment switches (migration 104) both come from GetOptions.
-            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings));
+            var options = AssetTagPrefixResolver.GetOptions(settings);
+            AssetTagRenameHistoryFallback.ApplyToOptions(options, settings, renameHistoryPrefixes);
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, options);
             var repository = unitOfWork.Repository<Asset>();
             int? fallbackNext = null;
 

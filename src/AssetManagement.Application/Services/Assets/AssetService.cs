@@ -1658,7 +1658,10 @@ namespace AssetManagement.Application.Services
             var tagOrganizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
             if (tagOrganizationId.HasValue)
             {
-                var structured = AssetTagPrefixGenerator.TryGenerate(_unitOfWork, _tagSequenceStore, tagOrganizationId.Value, NormalizeOptionalId(model.DepartmentId), null);
+                var history = _tagRenameStore == null
+                    ? null
+                    : _tagRenameStore.GetLatestAppliedRoomPrefixes(tagOrganizationId.Value);
+                var structured = AssetTagPrefixGenerator.TryGenerate(_unitOfWork, _tagSequenceStore, tagOrganizationId.Value, NormalizeOptionalId(model.DepartmentId), null, history);
                 if (structured != null)
                 {
                     return structured;

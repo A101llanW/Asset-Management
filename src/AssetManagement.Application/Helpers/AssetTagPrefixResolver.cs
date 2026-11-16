@@ -49,6 +49,9 @@ namespace AssetManagement.Application.Helpers
         public const string SourceTenantDefault = "Tenant default prefix";
         public const string SourceDerivedDefault = "Derived default (department + room)";
         public const string SourceFallback = "Fallback (no department)";
+        public const string SourceRenameHistory = AssetTagRenameHistoryFallback.Source;
+        public const string UseRenameHistoryFallbackSettingKey = AssetTagRenameHistoryFallback.SettingKey;
+        public const bool DefaultUseRenameHistoryFallback = AssetTagRenameHistoryFallback.DefaultEnabled;
 
         /// <summary>rel1018b: tenant-level inputs (tenant prefix + segment defaults).</summary>
         public sealed class Options
@@ -60,6 +63,16 @@ namespace AssetManagement.Application.Helpers
 
             /// <summary>Migration 106: optional prefix per school section. Missing section = no section prefix for it.</summary>
             public IDictionary<DepartmentSection, string> SectionPrefixes { get; set; }
+
+            /// <summary>
+            /// Q1 C-b seam (default on): when the asset's own room/class has no stored AssetTagPrefix,
+            /// use RenameHistoryPrefixes for that room before walking to a parent override, section, tenant or derived prefix.
+            /// Set false for Q1 A.
+            /// </summary>
+            public bool UseRenameHistoryFallback { get; set; } = DefaultUseRenameHistoryFallback;
+
+            /// <summary>Room/class id to the prefix from that room's latest applied rename batch. Null or missing = no history for that room.</summary>
+            public IDictionary<int, string> RenameHistoryPrefixes { get; set; }
         }
 
         /// <summary>The three per-level switches after inheritance.</summary>
@@ -78,7 +91,8 @@ namespace AssetManagement.Application.Helpers
                 UseDepartmentSegment = ReadBool(settings, UseDepartmentSegmentSettingKey, DefaultUseDepartmentSegment),
                 UseSubDepartmentSegment = ReadBool(settings, UseSubDepartmentSegmentSettingKey, DefaultUseSubDepartmentSegment),
                 UseRoomSegment = ReadBool(settings, UseRoomSegmentSettingKey, DefaultUseRoomSegment),
-                SectionPrefixes = GetSectionPrefixes(settings)
+                SectionPrefixes = GetSectionPrefixes(settings),
+                UseRenameHistoryFallback = ReadBool(settings, UseRenameHistoryFallbackSettingKey, DefaultUseRenameHistoryFallback)
             };
         }
 
@@ -230,10 +244,12 @@ namespace AssetManagement.Application.Helpers
         }
 
         /// <summary>
-        /// Precedence (rel1018b + migration 106): 1) nearest literal override = whole prefix (switches and section prefix do not
-        /// apply to it); 2) section prefix of the asset's own unit (Prep / Senior school) in place of the department segment,
-        /// followed by the sub-department / room segments switched on for this node; 3) tenant-wide prefix; 4) derived prefix
-        /// from the department / sub-department / room segments switched on for this node.
+        /// Precedence (rel1018b + migration 106 + room-code-tags Q1 C): 1) the asset's own node's stored AssetTagPrefix;
+        /// 2) if that node is a room/class with no stored code and the rename-history fallback is on, the prefix from that
+        /// room's latest applied rename batch; 3) a stored override on a parent (nearest first, whole prefix; switches and
+        /// section prefix do not apply to it); 4) section prefix of the asset's own unit (Prep / Senior school) in place of
+        /// the department segment, followed by the sub-department / room segments switched on for this node; 5) tenant-wide
+        /// prefix; 6) derived prefix from the department / sub-department / room segments switched on for this node.
         /// </summary>
         public static Resolution ResolveWithOptions(int? departmentId, IDictionary<int, Department> departments, Options options)
         {
@@ -241,7 +257,42 @@ namespace AssetManagement.Application.Helpers
             var tenantPrefix = options.TenantPrefix;
             var sectionPrefixes = options.SectionPrefixes;
             var chain = GetChain(departmentId, departments);
-            for (var i = 0; i < chain.Count; i++)
+            if (chain.Count > 0)
+            {
+                var own = chain[0];
+                var ownPrefix = NormalizePrefix(own.AssetTagPrefix);
+                if (ownPrefix != null)
+                {
+                    return new Resolution
+                    {
+                        Prefix = ownPrefix,
+                        Source = OverrideSource(own, 0, chain.Count),
+                        SourceDepartmentId = own.Id,
+                        SourceDepartmentName = own.Name
+                    };
+                }
+
+                string historyPrefix;
+                if (options.UseRenameHistoryFallback
+                    && IsRoomKind(own.DepartmentKind)
+                    && options.RenameHistoryPrefixes != null
+                    && options.RenameHistoryPrefixes.TryGetValue(own.Id, out historyPrefix))
+                {
+                    var normalizedHistory = NormalizePrefix(historyPrefix);
+                    if (normalizedHistory != null)
+                    {
+                        return new Resolution
+                        {
+                            Prefix = normalizedHistory,
+                            Source = SourceRenameHistory,
+                            SourceDepartmentId = own.Id,
+                            SourceDepartmentName = own.Name
+                        };
+                    }
+                }
+            }
+
+            for (var i = 1; i < chain.Count; i++)
             {
                 var node = chain[i];
                 var overridePrefix = NormalizePrefix(node.AssetTagPrefix);
@@ -250,21 +301,7 @@ namespace AssetManagement.Application.Helpers
                     continue;
                 }
 
-                string source;
-                if (IsRoomKind(node.DepartmentKind))
-                {
-                    source = SourceRoomOverride;
-                }
-                else if (i < chain.Count - 1)
-                {
-                    source = SourceSubDepartmentOverride;
-                }
-                else
-                {
-                    source = SourceDepartmentOverride;
-                }
-
-                return new Resolution { Prefix = overridePrefix, Source = source, SourceDepartmentId = node.Id, SourceDepartmentName = node.Name };
+                return new Resolution { Prefix = overridePrefix, Source = OverrideSource(node, i, chain.Count), SourceDepartmentId = node.Id, SourceDepartmentName = node.Name };
             }
 
             string sectionPrefix;
@@ -429,6 +466,48 @@ namespace AssetManagement.Application.Helpers
         public static string FormatTag(string prefix, int sequence)
         {
             return prefix + "-" + Math.Max(1, sequence).ToString("000");
+        }
+
+        /// <summary>PREFIX from a PREFIX-NNN tag, or null when the value is not that shape.</summary>
+        public static string TryGetPrefixFromStructuredTag(string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                return null;
+            }
+
+            var value = tag.Trim();
+            var dash = value.LastIndexOf('-');
+            if (dash <= 0 || dash == value.Length - 1)
+            {
+                return null;
+            }
+
+            var suffix = value.Substring(dash + 1);
+            for (var i = 0; i < suffix.Length; i++)
+            {
+                if (suffix[i] < '0' || suffix[i] > '9')
+                {
+                    return null;
+                }
+            }
+
+            return NormalizePrefix(value.Substring(0, dash));
+        }
+
+        private static string OverrideSource(Department node, int index, int chainCount)
+        {
+            if (IsRoomKind(node.DepartmentKind))
+            {
+                return SourceRoomOverride;
+            }
+
+            if (index < chainCount - 1)
+            {
+                return SourceSubDepartmentOverride;
+            }
+
+            return SourceDepartmentOverride;
         }
 
         private static string Segment(Department department, int maxLength)

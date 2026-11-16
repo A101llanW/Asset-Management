@@ -55,6 +55,8 @@ namespace AssetManagement.Application.Services
         private int? _importOrganizationId;
 
         private readonly IAssetTagSequenceStore _tagSequenceStore;
+        private readonly IAssetTagRenameStore _tagRenameStore;
+        private IDictionary<int, string> _importRenameHistoryPrefixes;
 
         public AssetImportService(
             IUnitOfWork unitOfWork,
@@ -66,9 +68,11 @@ namespace AssetManagement.Application.Services
             IOrganizationScopeService organizationScope,
             IReferenceDataCache referenceDataCache,
             IAssetSubTypeService assetSubTypeService,
-            IAssetTagSequenceStore tagSequenceStore = null)
+            IAssetTagSequenceStore tagSequenceStore = null,
+            IAssetTagRenameStore tagRenameStore = null)
         {
             _tagSequenceStore = tagSequenceStore;
+            _tagRenameStore = tagRenameStore;
             _unitOfWork = unitOfWork;
             _assignmentService = assignmentService;
             _departmentScope = departmentScope;
@@ -685,7 +689,7 @@ namespace AssetManagement.Application.Services
             var importOrganizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
             if (importOrganizationId.HasValue)
             {
-                var structured = AssetTagPrefixGenerator.TryGenerate(_unitOfWork, _tagSequenceStore, importOrganizationId.Value, NormalizeOptionalId(model.DepartmentId), _reservedImportTags);
+                var structured = AssetTagPrefixGenerator.TryGenerate(_unitOfWork, _tagSequenceStore, importOrganizationId.Value, NormalizeOptionalId(model.DepartmentId), _reservedImportTags, _importRenameHistoryPrefixes);
                 if (structured != null)
                 {
                     return structured;
@@ -720,6 +724,9 @@ namespace AssetManagement.Application.Services
         {
             _unitOfWork.ClearTracking();
             _reservedImportTags = LoadExistingAssetTags(organizationId);
+            _importRenameHistoryPrefixes = _tagRenameStore == null
+                ? null
+                : _tagRenameStore.GetLatestAppliedRoomPrefixes(organizationId);
         }
 
         private void ApplyExtendedFieldsInTransaction(int assetId, IDictionary<string, string> row, string actorUserId)

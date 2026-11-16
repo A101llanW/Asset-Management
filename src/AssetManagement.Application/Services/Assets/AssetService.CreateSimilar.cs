@@ -424,6 +424,11 @@ namespace AssetManagement.Application.Services
             var structured = AssetTagPrefixResolver.IsEnabled(settings);
             var departments = _unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
             var options = AssetTagPrefixResolver.GetOptions(settings);
+            if (options.UseRenameHistoryFallback && _tagRenameStore != null)
+            {
+                options.RenameHistoryPrefixes = _tagRenameStore.GetLatestAppliedRoomPrefixes(organizationId.Value);
+            }
+
             foreach (var id in ids)
             {
                 Department department;

@@ -4,6 +4,8 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Application.Helpers;
+using AssetManagement.Domain.Enums;
 using AssetManagement.Infrastructure.Persistence;
 
 namespace AssetManagement.Infrastructure.Queries
@@ -355,6 +357,83 @@ ELSE
         }
 
         // ---- helpers ----
+
+        public IDictionary<int, string> GetLatestAppliedRoomPrefixes(int organizationId)
+        {
+            var rows = new List<HistoryRow>();
+            using (var connection = Open())
+            using (var command = Command(connection, null, @"
+SELECT a.[DepartmentId], b.[Id], b.[AppliedAt], al.[NewTag], d.[DepartmentKind]
+FROM [dbo].[AssetTagRenameBatch] b
+INNER JOIN [dbo].[AssetTagAlias] al ON al.[BatchId] = b.[Id]
+INNER JOIN [dbo].[Asset] a ON a.[Id] = al.[AssetId]
+INNER JOIN [dbo].[Department] d ON d.[Id] = a.[DepartmentId]
+WHERE b.[OrganizationId] = @Org
+  AND b.[Status] = N'Applied'
+  AND b.[UndoneAt] IS NULL
+  AND a.[DepartmentId] IS NOT NULL",
+                P("@Org", SqlDbType.Int, organizationId)))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var prefix = AssetTagPrefixResolver.TryGetPrefixFromStructuredTag(reader.IsDBNull(3) ? null : reader.GetString(3));
+                    if (prefix == null)
+                    {
+                        continue;
+                    }
+
+                    rows.Add(new HistoryRow
+                    {
+                        DepartmentId = reader.GetInt32(0),
+                        BatchId = reader.GetInt32(1),
+                        AppliedAt = reader.GetDateTime(2),
+                        Prefix = prefix,
+                        DepartmentKind = (DepartmentKind)reader.GetInt32(4)
+                    });
+                }
+            }
+
+            var result = new Dictionary<int, string>();
+            foreach (var group in rows.Where(x => AssetTagPrefixResolver.IsRoomKind(x.DepartmentKind)).GroupBy(x => x.DepartmentId))
+            {
+                HistoryRow latest = null;
+                foreach (var row in group)
+                {
+                    if (latest == null
+                        || row.AppliedAt > latest.AppliedAt
+                        || (row.AppliedAt == latest.AppliedAt && row.BatchId > latest.BatchId))
+                    {
+                        latest = row;
+                    }
+                }
+
+                var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var row in group)
+                {
+                    if (row.BatchId == latest.BatchId)
+                    {
+                        prefixes.Add(row.Prefix);
+                    }
+                }
+
+                if (prefixes.Count == 1)
+                {
+                    result[group.Key] = prefixes.First();
+                }
+            }
+
+            return result;
+        }
+
+        private sealed class HistoryRow
+        {
+            public int DepartmentId { get; set; }
+            public int BatchId { get; set; }
+            public DateTime AppliedAt { get; set; }
+            public string Prefix { get; set; }
+            public DepartmentKind DepartmentKind { get; set; }
+        }
 
         private SqlConnection Open()
         {

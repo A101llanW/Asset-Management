@@ -105,12 +105,13 @@ namespace AssetManagement.Web.Controllers
                 return RedirectToAction("AssetTagRename", new { scopeDepartmentId, preview = true, departmentPrefix, subDepartmentPrefix, roomPrefix, excludedCodes });
             }
 
+            var savedPrefixes = TrySaveAppliedRoomPrefixes(organizationId.Value, outcome.Items);
             AuditWriter.Write(
                 "Assets.TagRename.Apply",
                 "AssetTagRenameBatch",
                 outcome.BatchId.ToString(),
                 null,
-                "batch=" + outcome.BatchId + "; scope=" + scopeLabel + "; assets=" + outcome.Items.Count + "; sample=" + Sample(outcome.Items));
+                "batch=" + outcome.BatchId + "; scope=" + scopeLabel + "; assets=" + outcome.Items.Count + "; savedRoomPrefixes=" + savedPrefixes + "; sample=" + Sample(outcome.Items));
             UnitOfWork.SaveChanges();
             TempData["SuccessMessage"] = outcome.Message;
             return RedirectToAction("AssetTagRename", new { scopeDepartmentId, batchId = outcome.BatchId });
@@ -266,6 +267,39 @@ namespace AssetManagement.Web.Controllers
         private static string DepartmentPath(int id, IDictionary<int, Department> byId)
         {
             return string.Join(" > ", AssetTagPrefixResolver.GetChain(id, byId).Reverse().Select(x => x.Name));
+        }
+
+        /// <summary>
+        /// Q1 C-a: persist the prefix the rename tool just used onto each empty room/class, when unique.
+        /// Behind AssetTag.Rename.SaveRoomPrefix (default on). No-op when the setting is off (Q1 B).
+        /// </summary>
+        private int TrySaveAppliedRoomPrefixes(int organizationId, IList<AssetTagRenamePlanItem> items)
+        {
+            var settings = UnitOfWork.Repository<SystemSetting>().GetAll()
+                .Where(x => x.SettingKey != null)
+                .GroupBy(x => x.SettingKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().SettingValue, StringComparer.OrdinalIgnoreCase);
+            if (!AssetTagRenameRoomPrefixSaver.IsEnabled(settings))
+            {
+                return 0;
+            }
+
+            var departments = UnitOfWork.Repository<Department>().GetAll().ToList();
+            var plan = AssetTagRenameRoomPrefixSaver.Plan(items, departments, organizationId);
+            var saves = AssetTagRenameRoomPrefixSaver.Saves(plan);
+            foreach (var assignment in saves)
+            {
+                var room = UnitOfWork.Repository<Department>().GetById(assignment.DepartmentId);
+                if (room == null || AssetTagPrefixResolver.NormalizePrefix(room.AssetTagPrefix) != null)
+                {
+                    continue;
+                }
+
+                room.AssetTagPrefix = assignment.Prefix;
+                UnitOfWork.Repository<Department>().Update(room);
+            }
+
+            return saves.Count;
         }
 
         private static string Fingerprint(IEnumerable<AssetTagRenamePlanItem> plan)

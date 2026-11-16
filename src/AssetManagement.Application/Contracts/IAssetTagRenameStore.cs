@@ -65,5 +65,12 @@ namespace AssetManagement.Application.Contracts
 
         /// <summary>True when the tag is an active alias of some asset in the tenant (used by manual-tag uniqueness).</summary>
         bool AliasExists(int organizationId, string tag);
+
+        /// <summary>
+        /// Q1 C-b seam: prefix used in each room or class's latest Applied (not undone) rename batch
+        /// in this company. Rooms whose latest batch used more than one prefix are omitted.
+        /// Department is the asset's current DepartmentId — historical room was not stored on the batch.
+        /// </summary>
+        IDictionary<int, string> GetLatestAppliedRoomPrefixes(int organizationId);
     }
 }
