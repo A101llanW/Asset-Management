@@ -1,6 +1,6 @@
 # LIVE DEPLOY CHANGELOG
 
-## 2026-11-16 11:01 EAT - new assets use their own room's code: feature/room-code-tags (STAGED, not published) (PM recommended Q1 C and Q2 (i); Allan has not confirmed) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+## 2026-11-16 11:01 EAT - new assets use their own room's code: feature/room-code-tags d004f18, Desktop\Staged_d004f18 (PM recommended Q1 C and Q2 (i); Allan has not confirmed) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No :8080 publish, no UAC prompt, Desktop\Publish not touched, no Web.config change, nothing pushed, no PR, nanosoft.africa and the live DB not touched, nothing printed, no DB writes (local or live). Feature/room-code-required refs were not moved (still 65f04cb).
 - Worked in worktree `CodexAsset-wt-roomcode-tags` on new branch `feature/room-code-tags` off local main `bd081759ce4b78393f664ff692dbdfc3700c58f9`. Bundle backup: `CodexAsset-backups\main_pre_roomcode_tags_bd08175_20261116.bundle`.
@@ -9,7 +9,7 @@
 - Every add path (single Create, Create similar, Import, PO Receive / ReceivingService) uses the TARGET room's code and continues that prefix's sequence: next = max(AssetTagSequence counter, highest used NNN in the company) + 1, at least 3 digits, never reused. Import stays on `AssetTagPrefixGenerator` (already shared; the history map is now passed in).
 - Tests: Release build 0 errors; vstest 2090 total / 2082 passed / 8 skipped / 0 failed (16 new RoomCodeTags tests); node 6 files 0 failed (asset-scan-keep-tag 8/8, asset-search-suggest 7/7, create-similar 12/12, dept-room-picker 18/18, filter-layout 6/6, label-print-typeahead 12/12).
 - Scripts (all NOT RUN): `database/scripts/ops/LiveDB_Update_20261116_RoomCodeTags/` (Backfill_FromRenameBatches, MusicRoom_268_ENT-MUSIC, Optional_ProposedCsvCodes). Also copied to Desktop after this commit as `LiveScripts_<shortsha>_RoomCodeTags`.
-- Staged folder, Web.dll SHA256 and Application.dll SHA256: filled in a follow-up line / docs commit after `Desktop\Staged_<shortsha>` is built.
+- Staged: `C:\Users\allan\Desktop\Staged_d004f18` (328 files, site files only, no root Web.config, Views web.configs kept, no App_Data, no SQL, secret scan 0, aspnet_compiler precompile OK). Microsoft.Web.Infrastructure.dll SHA256 FE18F4259C947C1FD6D74F1827370E72D7AD09AEFB4B720AF227333583E0169F. Web.dll SHA256 F17193C030DB7ABC796FFD828936357974CC535B4924166EAAAEEE0F34786AD7 (Application.dll 46675600C2E7A48A3F2797FE9C5F07BD23F645147A565976D809C1C7F7E50B7D). Desktop\Publish and :8080 / IIS were not touched. Scripts also copied (NOT RUN) to `C:\Users\allan\Desktop\LiveScripts_d004f18_RoomCodeTags` (19 files).
 - :8095 smoke skipped (not cheap: would need a throwaway DB copy, a temp site, and printer ports 9100/9101 blocked).
 - If Allan later picks Q1 A, Q1 B, or Q2 (ii), only the seams and which scripts are run need to change. See the design doc. Existing tags are not rewritten by this work.
 - Not published to :8080 / IIS, no UAC, no push, no PR, live not touched.
