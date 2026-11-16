@@ -85,14 +85,14 @@ namespace AssetManagement.Tests
         }
 
         [Test]
-        public void SubGroupWithoutPrefix_UsesItsSectionsPrefix_AndAClassInheritsItsYearsSection()
+        public void SubGroup_AlwaysUsesItsSectionsPrefix_AndAClassInheritsItsYearsSection()
         {
             var options = AssetTagPrefixResolver.GetOptions(new Dictionary<string, string>(), Catalog("PP", "SS"));
             Assert.AreEqual("SS", options.SectionPrefixes[OLevels], "O levels has no prefix of its own: Senior School's applies");
             Assert.AreEqual("SS-G10A", AssetTagPrefixResolver.ResolveWithOptions(21, Tree(), options).Prefix);
 
             var own = AssetTagPrefixResolver.GetOptions(null, Catalog("PP", "SS", "OL"));
-            Assert.AreEqual("OL-G10A", AssetTagPrefixResolver.ResolveWithOptions(21, Tree(), own).Prefix);
+            Assert.AreEqual("SS-G10A", AssetTagPrefixResolver.ResolveWithOptions(21, Tree(), own).Prefix, "a sub-group never has its own prefix: even a stray OL value is ignored and Senior School's applies");
         }
 
         [Test]
