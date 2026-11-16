@@ -10,7 +10,7 @@ live), then both copies and their scratch backups were deleted:
     02/03b/04, 02t + 03t (REFUSED: 1613 has 3 child classes + 3 Bak_ rows), SIM_01t (scratch only), 02t/03t/04t,
     02c/03c/04c, 99c (without and with confirm) + 02c/03c/04c again.
   * ...Scratch116c: SIM_00 (live-shaped 1614 = 3814 with Bak_ rows), 01, 01b, SIM_LIVE_PATH 02/03a/03b/04, re-runs.
-Results: docs/LIVE-DEPLOY-CHANGELOG.md (2026-11-16 13:30 EAT entry).
+Results: docs/LIVE-DEPLOY-CHANGELOG.md (2026-11-16 13:25 EAT entry).
 
 SCOPE
   Sections are not departments. They group units for filters, reports, tag prefixes and ONE optional approval
