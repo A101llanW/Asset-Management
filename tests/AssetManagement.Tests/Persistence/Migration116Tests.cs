@@ -101,7 +101,9 @@ namespace AssetManagement.Tests.Persistence
                                       "03b_sections_NIS_org21.sql", "SECTIONS_116_OK", "04_verify_NIS_org21.sql", "ALL_PASS", "RESTORE", "BLOCKED",
                                       "02c_precheck_unit_names.sql", "03c_unit_names.sql", "UNIT_NAMES_116_OK", "04c_verify_unit_names.sql",
                                       "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql", "OFF by default", "Only AuditLog history is ignored",
-                                      "NEEDS ALLAN'S APPROVAL TO VALIDATE ON SCRATCH" })
+                                      "02t_precheck_TESTWF_org13_unit_1613.sql", "03t_delete_TESTWF_org13_unit_1613.sql",
+                                      "TESTWF_UNIT_DELETE_OK", "04t_verify_TESTWF_org13_unit_1613.sql", "bak_refs_to_clear_in_03b",
+                                      "Migration116.BakRefsCleared", "YES USE TEST WF" })
             {
                 StringAssert.Contains(s, readme, s);
             }
@@ -121,23 +123,73 @@ namespace AssetManagement.Tests.Persistence
         }
 
         [Test]
-        public void DeleteGuard_IgnoresOnlyAuditHistory_AndRefusesOnBakSnapshotReferences()
+        public void DeleteGuard_IgnoresOnlyAuditHistory_AndClearsBakSnapshotReferencesInsideTheTransaction()
         {
             foreach (var file in new[] { "02_precheck_NIS_org21.sql", "03b_sections_NIS_org21.sql", "04_verify_NIS_org21.sql" })
             {
                 var sql = Read(file);
                 StringAssert.Contains("t.[name] <> N'AuditLog'", sql, file);
-                StringAssert.DoesNotContain("NOT LIKE N'Bak[_]%'", sql, file + ": Bak_ tables are counted");
-                StringAssert.Contains("CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END", sql, file);
+                StringAssert.DoesNotContain("t.[name] NOT LIKE N'Bak[_]%'", sql, file + ": Bak_ tables are counted");
+                StringAssert.Contains("CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END, c.[is_nullable]", sql, file);
             }
+
+            // Allan 2026-11-16 12:59 EAT: Bak_ rows that point at 1614 may be cleared. 02 reports them (not a problem).
+            var pre = Read("02_precheck_NIS_org21.sql");
+            StringAssert.Contains("bak_refs_to_clear_in_03b", pre);
+            StringAssert.DoesNotContain("Reference in a Bak_ snapshot table", pre);
 
             var change = Read("03b_sections_NIS_org21.sql");
             StringAssert.Contains("FROM @refCols WHERE [Snapshot] = 0);", change, "Bak_ snapshot rows are never repointed");
-            StringAssert.Contains("Reference in a Bak_ snapshot table", change);
-            StringAssert.Contains("03b NOT RUN: %s", change);
+            StringAssert.Contains("WHERE rc.[Snapshot] = 1 AND n.[Rows] > 0", change, "only Bak_ columns the precount found are cleared");
+            StringAssert.Contains(" = NULL WHERE ", change, "nullable column -> NULL");
+            StringAssert.Contains("N'DELETE FROM ' + QUOTENAME(rc.[SchemaName])", change, "NOT NULL column -> only those rows deleted");
+            StringAssert.Contains("ORDER BY rc.[Nullable] DESC", change, "nullable updates run before deletes");
+            StringAssert.Contains("THROW 51169", change, "cleared counts must match the precount");
+            StringAssert.Contains("Migration116.BakRefsCleared", change);
+            StringAssert.Contains("bak_refs_cleared", change);
+            Assert.Less(change.IndexOf("BEGIN TRANSACTION;", StringComparison.Ordinal), change.IndexOf("INSERT INTO @bakCleared", StringComparison.Ordinal), "the clear is inside the transaction");
+            Assert.Less(change.IndexOf("INSERT INTO @bakCleared", StringComparison.Ordinal), change.IndexOf("THROW 51164", StringComparison.Ordinal), "cleared before the leftover check");
             StringAssert.Contains("THROW 51164", change, "any remaining reference after the move still throws");
-            StringAssert.Contains("Reference in a Bak_ snapshot table", Read("02_precheck_NIS_org21.sql"));
-            StringAssert.Contains("CK_OrganizationSection_SubGroupNoOwnSettings", Read("04_verify_NIS_org21.sql"));
+            StringAssert.DoesNotContain("DELETE FROM [dbo].[AuditLog]", change, "audit history is kept");
+
+            var verify = Read("04_verify_NIS_org21.sql");
+            StringAssert.Contains("CK_OrganizationSection_SubGroupNoOwnSettings", verify);
+            StringAssert.Contains("refs_left_to_deleted_unit", verify);
+            StringAssert.Contains("bak_refs_cleared_by_03b", verify);
+        }
+
+        [Test]
+        public void TestWfUnit1613Delete_IsGuardedByIdCompanyAndName_AndRefusesOnAnyReference()
+        {
+            var change = Read("03t_delete_TESTWF_org13_unit_1613.sql");
+            StringAssert.Contains("DECLARE @org INT = 13;", change);
+            StringAssert.Contains("DECLARE @delId INT = 1613;", change);
+            StringAssert.Contains("DECLARE @delName NVARCHAR(400) = N'ZZ-QA3-Grade-1';", change);
+            StringAssert.Contains("is_copy_only", change, "needs the pre_116 backup");
+            StringAssert.Contains("SET XACT_ABORT ON;", change);
+            StringAssert.Contains("t.[name] <> N'AuditLog'", change, "only audit history is ignored");
+            StringAssert.Contains("HAS_REFERENCES", change);
+            StringAssert.Contains("MISMATCH", change);
+            StringAssert.Contains("03t NOT RUN (%s): %s", change);
+            StringAssert.Contains("DELETE FROM [dbo].[Department] WHERE [Id] = @delId AND [OrganizationId] = @org AND [Name] = @delName;", change);
+            StringAssert.Contains("THROW 51176", change);
+            StringAssert.Contains("Migration116.TestWFUnitDelete", change);
+            StringAssert.Contains("FOR JSON PATH", change, "the old row is kept in the audit row");
+            StringAssert.DoesNotContain("SET [ParentDepartmentId]", change, "no reference is moved or cleared for 1613");
+            StringAssert.DoesNotContain("DELETE FROM [dbo].[AuditLog]", change);
+            Assert.Less(change.IndexOf("RAISERROR(N'03t NOT RUN (%s)", StringComparison.Ordinal), change.IndexOf("BEGIN TRANSACTION;", StringComparison.Ordinal), "refuses before the transaction");
+
+            var pre = Read("02t_precheck_TESTWF_org13_unit_1613.sql");
+            StringAssert.Contains("READY", pre);
+            StringAssert.DoesNotContain("DELETE FROM [dbo]", pre);
+            StringAssert.DoesNotContain("INSERT INTO [dbo]", pre);
+            var verify = Read("04t_verify_TESTWF_org13_unit_1613.sql");
+            StringAssert.Contains("ALL_PASS", verify);
+            StringAssert.DoesNotContain("DELETE FROM [dbo]", verify);
+            StringAssert.DoesNotContain("INSERT INTO [dbo]", verify);
+
+            var readme = Read("README_RUN_ORDER.txt");
+            Assert.Less(readme.IndexOf(" 8. 03t_delete_TESTWF_org13_unit_1613.sql", StringComparison.Ordinal), readme.IndexOf("11. 03c_unit_names.sql", StringComparison.Ordinal), "03t runs before 03c");
         }
 
         [Test]
@@ -180,7 +232,9 @@ namespace AssetManagement.Tests.Persistence
         public void Rollback_IsConfirmGuarded_AndLocalOnlyFilesAreSeparated()
         {
             StringAssert.Contains("@confirm NVARCHAR(10) = N'NO'", Read("rollback", "99_ROLLBACK_116_schema_DO_NOT_RUN.sql"));
-            StringAssert.Contains("AssetManagementModuleDb_Scratch116", Read("local_validation_LOCAL_ONLY", "SIM_00_setup_SCRATCH_ONLY.sql"));
+            StringAssert.Contains("AssetManagementModuleDb[_]Scratch116%", Read("local_validation_LOCAL_ONLY", "SIM_00_setup_SCRATCH_ONLY.sql"));
+            StringAssert.Contains("AssetManagementModuleDb[_]Scratch116%", Read("local_validation_LOCAL_ONLY", "SIM_01t_unblock_1613_SCRATCH_ONLY.sql"));
+            StringAssert.Contains("Migration116.UnitNames.Name', N'Migration116.UnitNames.Description')", Read("rollback", "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql"), "99c also marks the per-row audit rows");
             Assert.IsEmpty(Directory.GetFiles(Kit(), "SIM_*.sql"), "Scratch-only files must stay in local_validation_LOCAL_ONLY.");
         }
     }

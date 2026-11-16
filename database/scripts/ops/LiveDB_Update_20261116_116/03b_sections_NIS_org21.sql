@@ -14,8 +14,10 @@
 --   2. KG Year: the given id, else the company's Year with code KG, else a new one (copy of the deleted unit's settings).
 --   3. Unit to delete (if any): every reference (all FKs to Department + non-FK ...DepartmentId columns, which
 --      also moves its child classes) is repointed to the KG Year; THROW if any reference remains; then it is deleted.
---      Only AuditLog history is ignored (it keeps its old rows for the unit). A Bak_ snapshot row that points at the
---      unit is never repointed: 03b refuses before the transaction (and the post-move count would THROW anyway).
+--      Only AuditLog history is ignored (it keeps its old rows for the unit). Bak_ snapshot rows that point at the unit
+--      are never repointed: step 3a clears them first (Allan 2026-11-16 12:59 EAT): a nullable column is set to NULL,
+--      a NOT NULL column has only those rows deleted; counts per table are returned and logged in AuditLog
+--      (Migration116.BakRefsCleared); a count that differs from the precount THROWs. Recovery: the step 01 backup.
 --   4. Department.SectionId by plan (Years + their units, Year N homerooms groups, KG, units by id); the rest stay
 --      school-wide (NULL): Bursary, Transport, Admin, shared rooms.
 --   5. Stored names: Grade N -> Year N, Grade N homerooms -> Year N homerooms, Grade N container -> Year N container,
@@ -91,15 +93,17 @@ DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (1616, N'GALAXYA'), (1617, N'GALAXYB'), (1618, N'GALAXYC'), (1619, N'JUNGLEA'), (1620, N'JUNGLEB'), (1621, N'FARMA'), (1622, N'FARMB'), (1623, N'RAINBOW');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
-DECLARE @refSql NVARCHAR(MAX);
+DECLARE @refSql NVARCHAR(MAX), @bakRefs NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @plan TABLE ([DeptId] INT PRIMARY KEY, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @kgFound INT = NULL;
 DECLARE @planSummary NVARCHAR(MAX), @snapBefore NVARCHAR(4000), @snapAfter NVARCHAR(4000), @now DATETIME = GETUTCDATE();
 DECLARE @actor NVARCHAR(256) = LEFT(N'migration116:' + SUSER_SNAME(), 256);
 DECLARE @createdKg INT = 0, @moved INT = 0, @deleted INT = 0, @assigned INT = 0, @renamed INT = 0, @roles INT = 0, @refsMoved INT = 0;
+DECLARE @bakNulled INT = 0, @bakDeleted INT = 0, @bakSummary NVARCHAR(MAX) = NULL, @bakSql NVARCHAR(MAX) = NULL;
+DECLARE @bakCleared TABLE ([ColumnRef] NVARCHAR(300) NOT NULL, [Action] NVARCHAR(20) NOT NULL, [Rows] INT NOT NULL);
 IF EXISTS (SELECT 1 FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.Sections' AND [OrganizationId] = @org)
 BEGIN
     SELECT N'ALREADY_APPLIED' AS RESULT, @org AS organization_id;
@@ -217,8 +221,8 @@ FROM [dbo].[LabelPrintBatchItem];
 SELECT @snapBefore = @snapBefore + N';PrintBatches=' + CAST(COUNT(*) AS NVARCHAR(20)) FROM [dbo].[LabelPrintBatch];
 SELECT @snapBefore = @snapBefore + N';OpenRequisitions=' + CAST(COUNT(*) AS NVARCHAR(20))
 FROM [dbo].[PurchaseRequest] WHERE [IsActive] = 1 AND [ApprovalStatus] = 1;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
-SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot], [Nullable])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END, c.[is_nullable]
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
@@ -233,9 +237,8 @@ SELECT @refSql = STRING_AGG(CAST(N'SELECT N''' + [TableName] + N'.' + [ColumnNam
 FROM @refCols;
 IF @refSql IS NOT NULL AND @delId IS NOT NULL
     INSERT INTO @refCounts ([ColumnRef], [Rows]) EXEC sp_executesql @refSql, N'@id INT', @id = @delId;
-INSERT INTO @problems
-SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
-FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
+SET @bakRefs = (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ')
+    FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%');
 IF EXISTS (SELECT 1 FROM @problems)
 BEGIN
     DECLARE @pb NVARCHAR(2000) = LEFT((SELECT STRING_AGG(CAST([Problem] AS NVARCHAR(MAX)), N' | ') FROM @problems), 2000);
@@ -285,9 +288,34 @@ BEGIN
     VALUES (@actor, N'Departments.Create', N'Department', CAST(@kgFound AS NVARCHAR(20)), NULL, N'KG;Code=KG;Kind=Year;Reason=migration 116 (KG is its own section)', @now, @now, 1, @org);
 END
 
--- 3. Unit to delete: repoint every reference to the KG Year, prove none remain, delete it.
+-- 3. Unit to delete: clear its Bak_ snapshot rows (3a), repoint every other reference to the KG Year, prove none
+--    remain, delete it.
 IF @delId IS NOT NULL
 BEGIN
+    -- 3a. Bak_ snapshot rows that point at the unit (only columns the precount found; nullable updates run first).
+    SET @bakSql = (SELECT STRING_AGG(CAST(
+        CASE WHEN rc.[Nullable] = 1
+             THEN N'UPDATE ' + QUOTENAME(rc.[SchemaName]) + N'.' + QUOTENAME(rc.[TableName]) + N' SET ' + QUOTENAME(rc.[ColumnName])
+                  + N' = NULL WHERE ' + QUOTENAME(rc.[ColumnName]) + N' = @old; SELECT N''' + REPLACE(rc.[TableName] + N'.' + rc.[ColumnName], N'''', N'''''') + N''', N''set NULL'', @@ROWCOUNT;'
+             ELSE N'DELETE FROM ' + QUOTENAME(rc.[SchemaName]) + N'.' + QUOTENAME(rc.[TableName])
+                  + N' WHERE ' + QUOTENAME(rc.[ColumnName]) + N' = @old; SELECT N''' + REPLACE(rc.[TableName] + N'.' + rc.[ColumnName], N'''', N'''''') + N''', N''rows deleted'', @@ROWCOUNT;' END
+        AS NVARCHAR(MAX)), N' ') WITHIN GROUP (ORDER BY rc.[Nullable] DESC, rc.[TableName], rc.[ColumnName])
+        FROM @refCols rc JOIN @refCounts n ON n.[ColumnRef] = rc.[TableName] + N'.' + rc.[ColumnName]
+        WHERE rc.[Snapshot] = 1 AND n.[Rows] > 0);
+    IF @bakSql IS NOT NULL
+    BEGIN
+        INSERT INTO @bakCleared ([ColumnRef], [Action], [Rows]) EXEC sp_executesql @bakSql, N'@old INT', @old = @delId;
+        IF EXISTS (SELECT 1 FROM @refCounts n LEFT JOIN @bakCleared b ON b.[ColumnRef] = n.[ColumnRef]
+                   WHERE n.[ColumnRef] LIKE N'Bak[_]%' AND n.[Rows] > 0 AND ISNULL(b.[Rows], -1) <> n.[Rows])
+            THROW 51169, N'03b: Bak_ rows cleared differ from the precount (nothing kept).', 1;
+        SELECT @bakNulled = ISNULL(SUM(CASE WHEN [Action] = N'set NULL' THEN [Rows] ELSE 0 END), 0),
+               @bakDeleted = ISNULL(SUM(CASE WHEN [Action] = N'rows deleted' THEN [Rows] ELSE 0 END), 0),
+               @bakSummary = STRING_AGG(CAST([ColumnRef] + N' ' + [Action] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') WITHIN GROUP (ORDER BY [ColumnRef])
+        FROM @bakCleared;
+        INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
+        VALUES (@actor, N'Migration116.BakRefsCleared', N'Department', CAST(@delId AS NVARCHAR(20)), @bakSummary,
+            N'SetNull=' + CAST(@bakNulled AS NVARCHAR(20)) + N';Deleted=' + CAST(@bakDeleted AS NVARCHAR(20)) + N';Reason=migration 116 (Bak_ snapshot rows that pointed at the deleted unit; recovery = the pre_116 backup)', @now, @now, 1, @org);
+    END
     DECLARE @repoint NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(N'UPDATE ' + QUOTENAME([SchemaName]) + N'.' + QUOTENAME([TableName]) + N' SET ' + QUOTENAME([ColumnName])
         + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols WHERE [Snapshot] = 0);
     EXEC sp_executesql @repoint, N'@new INT, @old INT, @n INT OUTPUT', @new = @kgFound, @old = @delId, @n = @refsMoved OUTPUT;
@@ -450,4 +478,5 @@ SELECT N'SECTIONS_116_OK' AS RESULT, @org AS organization_id,
     @kgFound AS kg_year_id, @createdKg AS kg_year_created, @moved AS classes_moved_to_kg, @refsMoved AS references_moved,
     @deleted AS units_deleted, @assigned AS units_given_a_section,
     (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [SectionId] IS NULL) AS units_school_wide,
+    @bakNulled AS bak_rows_set_null, @bakDeleted AS bak_rows_deleted, ISNULL(@bakSummary, N'none') AS bak_refs_cleared,
     @renamed AS names_renamed, @roles AS stage_roles_added, @planSummary AS sections_summary, @snapAfter AS snapshot_unchanged;

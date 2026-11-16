@@ -72,9 +72,9 @@ def config(v):
     return '\n'.join(o) + '\n'
 
 DECLS = """DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
-DECLARE @refSql NVARCHAR(MAX);
+DECLARE @refSql NVARCHAR(MAX), @bakRefs NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @plan TABLE ([DeptId] INT PRIMARY KEY, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @kgFound INT = NULL;
@@ -131,10 +131,10 @@ WHERE d.[OrganizationId] = @org AND d.[DepartmentKind] IN (1, 3)
   AND EXISTS (SELECT 1 FROM [dbo].[Department] x WHERE x.[OrganizationId] = @org AND x.[Id] <> d.[Id] AND x.[Name] = N'Year ' + SUBSTRING(d.[Name], 7, 400));
 """
 
-# A Bak_* snapshot row still pointing at the unit to delete: never repointed, so the delete must refuse.
-BAKREFS = """INSERT INTO @problems
-SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
-FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
+# Bak_* snapshot rows still pointing at the unit to delete (Allan 2026-11-16 12:59 EAT: OK to clear them so the unit
+# can be deleted). Never repointed; 03b clears them inside its transaction (step 3a). 02 only reports them (not a problem).
+BAKINFO = """SET @bakRefs = (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ')
+    FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%');
 """
 
 PLAN = """DELETE FROM @planRaw;
@@ -198,7 +198,8 @@ def precheck(name, v):
 -- Purpose: migration 116 company sections for organization {ORG} ({ORGNAME}).
 -- Checks every expected id (Years, units, the unit to delete and its children) BY ID IN THIS COMPANY and stops if
 -- the database differs. Plans the section of every unit, counts every reference to the unit that will be deleted
--- (all foreign keys to Department plus the non-FK ...DepartmentId columns), lists legacy tag-prefix settings and
+-- (all foreign keys to Department plus the non-FK ...DepartmentId columns; Bak_ snapshot rows are listed separately
+-- in bak_refs_to_clear_in_03b, they are cleared by 03b and are not a problem), lists legacy tag-prefix settings and
 -- takes the tag / print / requisition snapshot that 03b must keep unchanged.
 -- Expected RESULT: READY (or ALREADY_APPLIED). FAIL = stop and send the output.
 SET NOCOUNT ON;
@@ -214,7 +215,7 @@ BEGIN
 END
 IF @sectionsNow > 0
     INSERT INTO @problems VALUES (N'This company already has ' + CAST(@sectionsNow AS NVARCHAR(10)) + N' section(s) but no Migration116.Sections audit row');
-""" + VALIDATE + PLAN + PLAN_SUMMARY + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKREFS + SNAPSHOT.replace('{V}', 'snap') + """DECLARE @renames INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND (
+""" + VALIDATE + PLAN + PLAN_SUMMARY + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKINFO + SNAPSHOT.replace('{V}', 'snap') + """DECLARE @renames INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND (
     ([DepartmentKind] = 1 AND ([Name] LIKE N'Grade [0-9]' OR [Name] LIKE N'Grade [0-9][0-9]'))
     OR ([DepartmentKind] = 3 AND ([Name] LIKE N'Grade [0-9] homerooms' OR [Name] LIKE N'Grade [0-9][0-9] homerooms'))));
 DECLARE @gradeRooms INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [DepartmentKind] IN (2, 4) AND [Name] LIKE N'Grade [0-9]%');
@@ -239,7 +240,8 @@ SELECT
          ELSE N'create a new KG Year (code KG)' END AS kg_year,
     CASE WHEN @delId IS NULL THEN N'none' ELSE CAST(@delId AS NVARCHAR(10)) + N' ' + @delName + N' (' + @delCode + N') with '
         + CAST((SELECT COUNT(*) FROM [dbo].[Department] WHERE [ParentDepartmentId] = @delId) AS NVARCHAR(10)) + N' children' END AS unit_to_delete,
-    (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') FROM @refCounts WHERE [Rows] > 0) AS references_to_move,
+    (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] NOT LIKE N'Bak[_]%') AS references_to_move,
+    CASE WHEN @delId IS NULL THEN N'n/a (no unit to delete)' ELSE ISNULL(@bakRefs, N'none') END AS bak_refs_to_clear_in_03b,
     @planSummary AS planned_sections,
     (SELECT COUNT(*) FROM [dbo].[Department] d WHERE d.[OrganizationId] = @org AND d.[Id] <> ISNULL(@delId, -1)
         AND NOT EXISTS (SELECT 1 FROM @plan p WHERE p.[DeptId] = d.[Id])) AS school_wide_units,
@@ -263,8 +265,10 @@ def change(name, v):
 --   2. KG Year: the given id, else the company's Year with code KG, else a new one (copy of the deleted unit's settings).
 --   3. Unit to delete (if any): every reference (all FKs to Department + non-FK ...DepartmentId columns, which
 --      also moves its child classes) is repointed to the KG Year; THROW if any reference remains; then it is deleted.
---      Only AuditLog history is ignored (it keeps its old rows for the unit). A Bak_ snapshot row that points at the
---      unit is never repointed: 03b refuses before the transaction (and the post-move count would THROW anyway).
+--      Only AuditLog history is ignored (it keeps its old rows for the unit). Bak_ snapshot rows that point at the unit
+--      are never repointed: step 3a clears them first (Allan 2026-11-16 12:59 EAT): a nullable column is set to NULL,
+--      a NOT NULL column has only those rows deleted; counts per table are returned and logged in AuditLog
+--      (Migration116.BakRefsCleared); a count that differs from the precount THROWs. Recovery: the step 01 backup.
 --   4. Department.SectionId by plan (Years + their units, Year N homerooms groups, KG, units by id); the rest stay
 --      school-wide (NULL): Bursary, Transport, Admin, shared rooms.
 --   5. Stored names: Grade N -> Year N, Grade N homerooms -> Year N homerooms, Grade N container -> Year N container,
@@ -283,6 +287,8 @@ END
 """ + BACKUPGUARD.replace('{STEP}', '03b') + config(v) + DECLS + """DECLARE @planSummary NVARCHAR(MAX), @snapBefore NVARCHAR(4000), @snapAfter NVARCHAR(4000), @now DATETIME = GETUTCDATE();
 DECLARE @actor NVARCHAR(256) = LEFT(N'migration116:' + SUSER_SNAME(), 256);
 DECLARE @createdKg INT = 0, @moved INT = 0, @deleted INT = 0, @assigned INT = 0, @renamed INT = 0, @roles INT = 0, @refsMoved INT = 0;
+DECLARE @bakNulled INT = 0, @bakDeleted INT = 0, @bakSummary NVARCHAR(MAX) = NULL, @bakSql NVARCHAR(MAX) = NULL;
+DECLARE @bakCleared TABLE ([ColumnRef] NVARCHAR(300) NOT NULL, [Action] NVARCHAR(20) NOT NULL, [Rows] INT NOT NULL);
 IF EXISTS (SELECT 1 FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.Sections' AND [OrganizationId] = @org)
 BEGIN
     SELECT N'ALREADY_APPLIED' AS RESULT, @org AS organization_id;
@@ -299,7 +305,7 @@ BEGIN
     RAISERROR(N'03b NOT RUN: precheck problems: %s', 16, 1, @p);
     RETURN;
 END
-""" + SNAPSHOT.replace('{V}', 'snapBefore') + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKREFS + """IF EXISTS (SELECT 1 FROM @problems)
+""" + SNAPSHOT.replace('{V}', 'snapBefore') + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKINFO + """IF EXISTS (SELECT 1 FROM @problems)
 BEGIN
     DECLARE @pb NVARCHAR(2000) = LEFT((SELECT STRING_AGG(CAST([Problem] AS NVARCHAR(MAX)), N' | ') FROM @problems), 2000);
     RAISERROR(N'03b NOT RUN: %s', 16, 1, @pb);
@@ -348,9 +354,34 @@ BEGIN
     VALUES (@actor, N'Departments.Create', N'Department', CAST(@kgFound AS NVARCHAR(20)), NULL, N'KG;Code=KG;Kind=Year;Reason=migration 116 (KG is its own section)', @now, @now, 1, @org);
 END
 
--- 3. Unit to delete: repoint every reference to the KG Year, prove none remain, delete it.
+-- 3. Unit to delete: clear its Bak_ snapshot rows (3a), repoint every other reference to the KG Year, prove none
+--    remain, delete it.
 IF @delId IS NOT NULL
 BEGIN
+    -- 3a. Bak_ snapshot rows that point at the unit (only columns the precount found; nullable updates run first).
+    SET @bakSql = (SELECT STRING_AGG(CAST(
+        CASE WHEN rc.[Nullable] = 1
+             THEN N'UPDATE ' + QUOTENAME(rc.[SchemaName]) + N'.' + QUOTENAME(rc.[TableName]) + N' SET ' + QUOTENAME(rc.[ColumnName])
+                  + N' = NULL WHERE ' + QUOTENAME(rc.[ColumnName]) + N' = @old; SELECT N''' + REPLACE(rc.[TableName] + N'.' + rc.[ColumnName], N'''', N'''''') + N''', N''set NULL'', @@ROWCOUNT;'
+             ELSE N'DELETE FROM ' + QUOTENAME(rc.[SchemaName]) + N'.' + QUOTENAME(rc.[TableName])
+                  + N' WHERE ' + QUOTENAME(rc.[ColumnName]) + N' = @old; SELECT N''' + REPLACE(rc.[TableName] + N'.' + rc.[ColumnName], N'''', N'''''') + N''', N''rows deleted'', @@ROWCOUNT;' END
+        AS NVARCHAR(MAX)), N' ') WITHIN GROUP (ORDER BY rc.[Nullable] DESC, rc.[TableName], rc.[ColumnName])
+        FROM @refCols rc JOIN @refCounts n ON n.[ColumnRef] = rc.[TableName] + N'.' + rc.[ColumnName]
+        WHERE rc.[Snapshot] = 1 AND n.[Rows] > 0);
+    IF @bakSql IS NOT NULL
+    BEGIN
+        INSERT INTO @bakCleared ([ColumnRef], [Action], [Rows]) EXEC sp_executesql @bakSql, N'@old INT', @old = @delId;
+        IF EXISTS (SELECT 1 FROM @refCounts n LEFT JOIN @bakCleared b ON b.[ColumnRef] = n.[ColumnRef]
+                   WHERE n.[ColumnRef] LIKE N'Bak[_]%' AND n.[Rows] > 0 AND ISNULL(b.[Rows], -1) <> n.[Rows])
+            THROW 51169, N'03b: Bak_ rows cleared differ from the precount (nothing kept).', 1;
+        SELECT @bakNulled = ISNULL(SUM(CASE WHEN [Action] = N'set NULL' THEN [Rows] ELSE 0 END), 0),
+               @bakDeleted = ISNULL(SUM(CASE WHEN [Action] = N'rows deleted' THEN [Rows] ELSE 0 END), 0),
+               @bakSummary = STRING_AGG(CAST([ColumnRef] + N' ' + [Action] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') WITHIN GROUP (ORDER BY [ColumnRef])
+        FROM @bakCleared;
+        INSERT INTO [dbo].[AuditLog] ([ActorUserId], [Action], [EntityType], [EntityId], [OldValues], [NewValues], [Timestamp], [CreatedAt], [IsActive], [OrganizationId])
+        VALUES (@actor, N'Migration116.BakRefsCleared', N'Department', CAST(@delId AS NVARCHAR(20)), @bakSummary,
+            N'SetNull=' + CAST(@bakNulled AS NVARCHAR(20)) + N';Deleted=' + CAST(@bakDeleted AS NVARCHAR(20)) + N';Reason=migration 116 (Bak_ snapshot rows that pointed at the deleted unit; recovery = the pre_116 backup)', @now, @now, 1, @org);
+    END
     DECLARE @repoint NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(N'UPDATE ' + QUOTENAME([SchemaName]) + N'.' + QUOTENAME([TableName]) + N' SET ' + QUOTENAME([ColumnName])
         + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols WHERE [Snapshot] = 0);
     EXEC sp_executesql @repoint, N'@new INT, @old INT, @n INT OUTPUT', @new = @kgFound, @old = @delId, @n = @refsMoved OUTPUT;
@@ -442,6 +473,7 @@ SELECT N'SECTIONS_116_OK' AS RESULT, @org AS organization_id,
     @kgFound AS kg_year_id, @createdKg AS kg_year_created, @moved AS classes_moved_to_kg, @refsMoved AS references_moved,
     @deleted AS units_deleted, @assigned AS units_given_a_section,
     (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [SectionId] IS NULL) AS units_school_wide,
+    @bakNulled AS bak_rows_set_null, @bakDeleted AS bak_rows_deleted, ISNULL(@bakSummary, N'none') AS bak_refs_cleared,
     @renamed AS names_renamed, @roles AS stage_roles_added, @planSummary AS sections_summary, @snapAfter AS snapshot_unchanged;
 """
 
@@ -519,6 +551,9 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM @fail) THEN N'FAIL' ELSE N'ALL_PASS' END 
     @org AS organization_id, @kg AS kg_year_id,
     (SELECT COUNT(*) FROM [dbo].[OrganizationSection] WHERE [OrganizationId] = @org) AS sections,
     (SELECT COUNT(*) FROM [dbo].[Asset] WHERE [OrganizationId] = @org AND [IsActive] = 1 AND [DepartmentId] IS NULL) AS company_custody_assets,
+    CASE WHEN @delId IS NULL THEN N'n/a' ELSE ISNULL((SELECT TOP 1 [OldValues] FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.BakRefsCleared'
+        AND [EntityId] = CAST(@delId AS NVARCHAR(20)) AND [OrganizationId] = @org ORDER BY [Id] DESC), N'none needed') END AS bak_refs_cleared_by_03b,
+    (SELECT ISNULL(SUM([Rows]), 0) FROM @refCounts WHERE [Rows] > 0) AS refs_left_to_deleted_unit,
     @planSummary AS units_by_section, @snap AS snapshot_now;
 """
 
@@ -616,15 +651,18 @@ SELECT CASE WHEN OBJECT_ID(N'dbo.OrganizationSection', N'U') IS NULL AND COL_LEN
     (SELECT COUNT(*) FROM [dbo].[Roles] WHERE [Name] IN (N'Section Head', N'Section Head (incl. person requests)')) AS stage_roles_left;
 """
 
-SIM_SETUP = HDR + """-- SIM_00_setup  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116). NEVER on live, never on the dev DB.
+SIM_SETUP = HDR + """-- SIM_00_setup  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116*). NEVER on live, never on the dev DB.
 -- Recreates the LIVE shape of org 21 on a scratch restore so the live 1614 path (create KG Year, move 8 KG classes,
 -- repoint every reference, delete the old Prep Year) can be exercised end to end:
 --   * the existing local KG Year 2696 is recoded KG-OLD (live has no KG Year);
 --   * 10 Prep rooms (3801-3810, the live codes and parents), Prep G00 (3814) and its 8 KG classes (3816-3823), all Section=1;
---   * references to 3814: one asset, one role, one user, one approval stage, one requisition target.
+--   * references to 3814: one asset, one role, one user, one approval stage, one requisition target;
+--   * Bak_ snapshot rows pointing at 3814 (the live 1614 case Allan approved clearing on 2026-11-16 12:59 EAT): one row each
+--     in Bak_SmokeAsset_20261027.DepartmentId and Bak_SmokeDept_20261027.ParentDepartmentId (nullable -> 03b sets NULL)
+--     and a copy of the 3814 approval stage in Bak_QALeftovers_20261027_DepartmentApprovalStage (NOT NULL -> 03b deletes it).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-IF DB_NAME() <> N'AssetManagementModuleDb_Scratch116'
+IF DB_NAME() NOT LIKE N'AssetManagementModuleDb[_]Scratch116%'
 BEGIN
     RAISERROR(N'SIM_00_setup NOT RUN: scratch database only.', 16, 1);
     RETURN;
@@ -645,6 +683,19 @@ UPDATE TOP (1) [dbo].[Users] SET [DepartmentId] = 3814 WHERE [OrganizationId] = 
 INSERT INTO [dbo].[DepartmentApprovalStage] ([DepartmentId], [StageNumber], [RoleId], [CreatedAt], [IsActive], [OrganizationId])
 SELECT 3814, 1, MIN([Id]), GETUTCDATE(), 1, 21 FROM [dbo].[Roles] WHERE [OrganizationId] = 21;
 UPDATE TOP (1) [dbo].[PurchaseRequest] SET [TargetDepartmentId] = 3814 WHERE [OrganizationId] = 21;
+IF OBJECT_ID(N'dbo.Bak_SmokeAsset_20261027', N'U') IS NOT NULL
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeAsset_20261027] SET [DepartmentId] = 3814 WHERE [DepartmentId] IS NOT NULL;');
+IF OBJECT_ID(N'dbo.Bak_SmokeDept_20261027', N'U') IS NOT NULL
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = 3814 WHERE [ParentDepartmentId] IS NOT NULL;');
+IF OBJECT_ID(N'dbo.Bak_QALeftovers_20261027_DepartmentApprovalStage', N'U') IS NOT NULL
+BEGIN
+    DECLARE @bakCols NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(QUOTENAME(b.[name]) AS NVARCHAR(MAX)), N', ')
+        FROM sys.columns b JOIN sys.columns s ON s.[object_id] = OBJECT_ID(N'dbo.DepartmentApprovalStage') AND s.[name] = b.[name]
+        WHERE b.[object_id] = OBJECT_ID(N'dbo.Bak_QALeftovers_20261027_DepartmentApprovalStage') AND b.[is_identity] = 0 AND b.[is_computed] = 0 AND TYPE_NAME(b.[system_type_id]) NOT IN (N'timestamp'));
+    DECLARE @bakIns NVARCHAR(MAX) = N'INSERT INTO [dbo].[Bak_QALeftovers_20261027_DepartmentApprovalStage] (' + @bakCols + N') SELECT ' + @bakCols
+        + N' FROM [dbo].[DepartmentApprovalStage] WHERE [DepartmentId] = 3814;';
+    EXEC (@bakIns);
+END
 COMMIT TRANSACTION;
 SELECT N'SIM_SETUP_OK' AS RESULT,
     (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = 21 AND [Section] = 1) AS prep_rows,
@@ -652,6 +703,32 @@ SELECT N'SIM_SETUP_OK' AS RESULT,
     (SELECT COUNT(*) FROM [dbo].[Users] WHERE [DepartmentId] = 3814) AS users_on_3814,
     (SELECT COUNT(*) FROM [dbo].[DepartmentApprovalStage] WHERE [DepartmentId] = 3814) AS stages_on_3814,
     (SELECT COUNT(*) FROM [dbo].[PurchaseRequest] WHERE [TargetDepartmentId] = 3814) AS requisitions_targeting_3814;
+"""
+
+# Scratch-only helper (NOT part of any run order): lets the 03t delete path be exercised on a scratch restore after 03t
+# has refused on the real local data. It detaches the blockers of Test-WF 1613 on the SCRATCH copy only.
+SIM_UNBLOCK_1613 = HDR + """-- SIM_01t_unblock_1613  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116*). NEVER on live, never on the dev DB.
+-- Not a kit step and not approved for any real database. On the scratch copy only, it removes what makes 03t refuse
+-- for Test-WF unit 1613 'ZZ-QA3-Grade-1' so the 03t delete path (and 02c / 03c after it) can be exercised:
+--   * its child units (ParentDepartmentId = 1613) become top-level (ParentDepartmentId NULL);
+--   * Bak_SmokeDept_20261027 rows with ParentDepartmentId = 1613 get NULL.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+IF DB_NAME() NOT LIKE N'AssetManagementModuleDb[_]Scratch116%'
+BEGIN
+    RAISERROR(N'SIM_01t NOT RUN: scratch database only.', 16, 1);
+    RETURN;
+END
+DECLARE @children INT = 0, @bak INT = 0;
+BEGIN TRANSACTION;
+UPDATE [dbo].[Department] SET [ParentDepartmentId] = NULL WHERE [ParentDepartmentId] = 1613 AND [OrganizationId] = 13;
+SET @children = @@ROWCOUNT;
+IF OBJECT_ID(N'dbo.Bak_SmokeDept_20261027', N'U') IS NOT NULL
+BEGIN
+    EXEC sp_executesql N'UPDATE [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = NULL WHERE [ParentDepartmentId] = 1613; SET @n = @@ROWCOUNT;', N'@n INT OUTPUT', @n = @bak OUTPUT;
+END
+COMMIT TRANSACTION;
+SELECT N'SIM_UNBLOCK_OK' AS RESULT, @children AS child_units_detached, @bak AS bak_rows_set_null;
 """
 
 def write(path, text):
@@ -681,6 +758,11 @@ if __name__ == '__main__':
         write(os.path.join(loc, name + '_03b_sections.sql'), change(name, v))
         write(os.path.join(loc, name + '_04_verify.sql'), verify(name, v))
     write(os.path.join(loc, 'SIM_00_setup_SCRATCH_ONLY.sql'), SIM_SETUP)
+    write(os.path.join(loc, 'SIM_01t_unblock_1613_SCRATCH_ONLY.sql'), SIM_UNBLOCK_1613)
+    import testwf
+    write(os.path.join(kit, '02t_precheck_TESTWF_org13_unit_1613.sql'), testwf.precheck())
+    write(os.path.join(kit, '03t_delete_TESTWF_org13_unit_1613.sql'), testwf.change())
+    write(os.path.join(kit, '04t_verify_TESTWF_org13_unit_1613.sql'), testwf.verify())
     import roomnames
     write(os.path.join(kit, '02c_precheck_unit_names.sql'), roomnames.precheck())
     write(os.path.join(kit, '03c_unit_names.sql'), roomnames.change())

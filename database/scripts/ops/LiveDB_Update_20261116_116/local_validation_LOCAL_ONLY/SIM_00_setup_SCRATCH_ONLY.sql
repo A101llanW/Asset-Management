@@ -3,15 +3,18 @@
 -- A failed guard uses RAISERROR + RETURN (or THROW inside the transaction) so nothing below it runs.
 -- The console does not show PRINT output; the last statement is a one-row RESULT.
 -- Console rules: no 'less-than' followed by a letter, no ampersand-hash; backslashes are built with NCHAR(92).
--- SIM_00_setup  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116). NEVER on live, never on the dev DB.
+-- SIM_00_setup  LOCAL SCRATCH COPY ONLY (AssetManagementModuleDb_Scratch116*). NEVER on live, never on the dev DB.
 -- Recreates the LIVE shape of org 21 on a scratch restore so the live 1614 path (create KG Year, move 8 KG classes,
 -- repoint every reference, delete the old Prep Year) can be exercised end to end:
 --   * the existing local KG Year 2696 is recoded KG-OLD (live has no KG Year);
 --   * 10 Prep rooms (3801-3810, the live codes and parents), Prep G00 (3814) and its 8 KG classes (3816-3823), all Section=1;
---   * references to 3814: one asset, one role, one user, one approval stage, one requisition target.
+--   * references to 3814: one asset, one role, one user, one approval stage, one requisition target;
+--   * Bak_ snapshot rows pointing at 3814 (the live 1614 case Allan approved clearing on 2026-11-16 12:59 EAT): one row each
+--     in Bak_SmokeAsset_20261027.DepartmentId and Bak_SmokeDept_20261027.ParentDepartmentId (nullable -> 03b sets NULL)
+--     and a copy of the 3814 approval stage in Bak_QALeftovers_20261027_DepartmentApprovalStage (NOT NULL -> 03b deletes it).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-IF DB_NAME() <> N'AssetManagementModuleDb_Scratch116'
+IF DB_NAME() NOT LIKE N'AssetManagementModuleDb[_]Scratch116%'
 BEGIN
     RAISERROR(N'SIM_00_setup NOT RUN: scratch database only.', 16, 1);
     RETURN;
@@ -48,6 +51,19 @@ UPDATE TOP (1) [dbo].[Users] SET [DepartmentId] = 3814 WHERE [OrganizationId] = 
 INSERT INTO [dbo].[DepartmentApprovalStage] ([DepartmentId], [StageNumber], [RoleId], [CreatedAt], [IsActive], [OrganizationId])
 SELECT 3814, 1, MIN([Id]), GETUTCDATE(), 1, 21 FROM [dbo].[Roles] WHERE [OrganizationId] = 21;
 UPDATE TOP (1) [dbo].[PurchaseRequest] SET [TargetDepartmentId] = 3814 WHERE [OrganizationId] = 21;
+IF OBJECT_ID(N'dbo.Bak_SmokeAsset_20261027', N'U') IS NOT NULL
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeAsset_20261027] SET [DepartmentId] = 3814 WHERE [DepartmentId] IS NOT NULL;');
+IF OBJECT_ID(N'dbo.Bak_SmokeDept_20261027', N'U') IS NOT NULL
+    EXEC (N'UPDATE TOP (1) [dbo].[Bak_SmokeDept_20261027] SET [ParentDepartmentId] = 3814 WHERE [ParentDepartmentId] IS NOT NULL;');
+IF OBJECT_ID(N'dbo.Bak_QALeftovers_20261027_DepartmentApprovalStage', N'U') IS NOT NULL
+BEGIN
+    DECLARE @bakCols NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(QUOTENAME(b.[name]) AS NVARCHAR(MAX)), N', ')
+        FROM sys.columns b JOIN sys.columns s ON s.[object_id] = OBJECT_ID(N'dbo.DepartmentApprovalStage') AND s.[name] = b.[name]
+        WHERE b.[object_id] = OBJECT_ID(N'dbo.Bak_QALeftovers_20261027_DepartmentApprovalStage') AND b.[is_identity] = 0 AND b.[is_computed] = 0 AND TYPE_NAME(b.[system_type_id]) NOT IN (N'timestamp'));
+    DECLARE @bakIns NVARCHAR(MAX) = N'INSERT INTO [dbo].[Bak_QALeftovers_20261027_DepartmentApprovalStage] (' + @bakCols + N') SELECT ' + @bakCols
+        + N' FROM [dbo].[DepartmentApprovalStage] WHERE [DepartmentId] = 3814;';
+    EXEC (@bakIns);
+END
 COMMIT TRANSACTION;
 SELECT N'SIM_SETUP_OK' AS RESULT,
     (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = 21 AND [Section] = 1) AS prep_rows,

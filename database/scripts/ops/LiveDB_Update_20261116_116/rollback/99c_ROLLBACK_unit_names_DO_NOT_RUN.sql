@@ -37,5 +37,7 @@ VALUES (LEFT(N'migration116:' + SUSER_SNAME(), 256), N'Migration116.UnitNames.Ro
     N'Names=' + CAST(@names AS NVARCHAR(10)) + N';Descriptions=' + CAST(@descs AS NVARCHAR(10)), @now, @now, 1, NULL);
 -- The per-company markers go, so 02c / 03c can be used again later.
 UPDATE [dbo].[AuditLog] SET [Action] = N'Migration116.UnitNames.RolledBack' WHERE [Action] = N'Migration116.UnitNames';
+-- The per-row rows are marked too (they keep the old / new text), so a later 03c / 04c counts only its own rows.
+UPDATE [dbo].[AuditLog] SET [Action] = [Action] + N'.RolledBack' WHERE [Action] IN (N'Migration116.UnitNames.Name', N'Migration116.UnitNames.Description');
 COMMIT TRANSACTION;
 SELECT N'ROLLBACK_UNIT_NAMES_OK' AS RESULT, @names AS names_restored, @descs AS descriptions_restored;

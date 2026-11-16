@@ -7,7 +7,8 @@
 -- Purpose: migration 116 company sections for organization 21 (Nairobi International School).
 -- Checks every expected id (Years, units, the unit to delete and its children) BY ID IN THIS COMPANY and stops if
 -- the database differs. Plans the section of every unit, counts every reference to the unit that will be deleted
--- (all foreign keys to Department plus the non-FK ...DepartmentId columns), lists legacy tag-prefix settings and
+-- (all foreign keys to Department plus the non-FK ...DepartmentId columns; Bak_ snapshot rows are listed separately
+-- in bak_refs_to_clear_in_03b, they are cleared by 03b and are not a problem), lists legacy tag-prefix settings and
 -- takes the tag / print / requisition snapshot that 03b must keep unchanged.
 -- Expected RESULT: READY (or ALREADY_APPLIED). FAIL = stop and send the output.
 SET NOCOUNT ON;
@@ -62,9 +63,9 @@ DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (3816, N'GALAXYA'), (3817, N'GALAXYB'), (3818, N'GALAXYC'), (3819, N'JUNGLEA'), (3820, N'JUNGLEB'), (3821, N'FARMA'), (3822, N'FARMB'), (3823, N'RAINBOW');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
-DECLARE @refSql NVARCHAR(MAX);
+DECLARE @refSql NVARCHAR(MAX), @bakRefs NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @plan TABLE ([DeptId] INT PRIMARY KEY, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @kgFound INT = NULL;
@@ -180,8 +181,8 @@ FROM (
     FROM @plan p JOIN [dbo].[Department] d ON d.[Id] = p.[DeptId]
     LEFT JOIN (SELECT [DepartmentId], COUNT(*) AS [n] FROM [dbo].[Asset] WHERE [IsActive] = 1 GROUP BY [DepartmentId]) ac ON ac.[DepartmentId] = d.[Id]
     GROUP BY p.[SectionCode]) x;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
-SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot], [Nullable])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END, c.[is_nullable]
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
@@ -196,9 +197,8 @@ SELECT @refSql = STRING_AGG(CAST(N'SELECT N''' + [TableName] + N'.' + [ColumnNam
 FROM @refCols;
 IF @refSql IS NOT NULL AND @delId IS NOT NULL
     INSERT INTO @refCounts ([ColumnRef], [Rows]) EXEC sp_executesql @refSql, N'@id INT', @id = @delId;
-INSERT INTO @problems
-SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
-FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
+SET @bakRefs = (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ')
+    FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%');
 SELECT @snap = N'Assets=' + CAST(COUNT(*) AS NVARCHAR(20))
     + N';TagChecksum=' + CAST(ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM([Id], [AssetTag])), 0) AS NVARCHAR(20))
     + N';TagChars=' + CAST(ISNULL(SUM(CAST(LEN([AssetTag]) AS BIGINT)), 0) AS NVARCHAR(30))
@@ -238,7 +238,8 @@ SELECT
          ELSE N'create a new KG Year (code KG)' END AS kg_year,
     CASE WHEN @delId IS NULL THEN N'none' ELSE CAST(@delId AS NVARCHAR(10)) + N' ' + @delName + N' (' + @delCode + N') with '
         + CAST((SELECT COUNT(*) FROM [dbo].[Department] WHERE [ParentDepartmentId] = @delId) AS NVARCHAR(10)) + N' children' END AS unit_to_delete,
-    (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') FROM @refCounts WHERE [Rows] > 0) AS references_to_move,
+    (SELECT STRING_AGG(CAST([ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10)) AS NVARCHAR(MAX)), N'; ') FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] NOT LIKE N'Bak[_]%') AS references_to_move,
+    CASE WHEN @delId IS NULL THEN N'n/a (no unit to delete)' ELSE ISNULL(@bakRefs, N'none') END AS bak_refs_to_clear_in_03b,
     @planSummary AS planned_sections,
     (SELECT COUNT(*) FROM [dbo].[Department] d WHERE d.[OrganizationId] = @org AND d.[Id] <> ISNULL(@delId, -1)
         AND NOT EXISTS (SELECT 1 FROM @plan p WHERE p.[DeptId] = d.[Id])) AS school_wide_units,

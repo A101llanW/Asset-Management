@@ -64,9 +64,9 @@ DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (3816, N'GALAXYA'), (3817, N'GALAXYB'), (3818, N'GALAXYC'), (3819, N'JUNGLEA'), (3820, N'JUNGLEB'), (3821, N'FARMA'), (3822, N'FARMB'), (3823, N'RAINBOW');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL, [Nullable] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
-DECLARE @refSql NVARCHAR(MAX);
+DECLARE @refSql NVARCHAR(MAX), @bakRefs NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @plan TABLE ([DeptId] INT PRIMARY KEY, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
 DECLARE @kgFound INT = NULL;
@@ -87,8 +87,8 @@ FROM [dbo].[LabelPrintBatchItem];
 SELECT @snap = @snap + N';PrintBatches=' + CAST(COUNT(*) AS NVARCHAR(20)) FROM [dbo].[LabelPrintBatch];
 SELECT @snap = @snap + N';OpenRequisitions=' + CAST(COUNT(*) AS NVARCHAR(20))
 FROM [dbo].[PurchaseRequest] WHERE [IsActive] = 1 AND [ApprovalStatus] = 1;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
-SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot], [Nullable])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END, c.[is_nullable]
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
@@ -163,4 +163,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM @fail) THEN N'FAIL' ELSE N'ALL_PASS' END 
     @org AS organization_id, @kg AS kg_year_id,
     (SELECT COUNT(*) FROM [dbo].[OrganizationSection] WHERE [OrganizationId] = @org) AS sections,
     (SELECT COUNT(*) FROM [dbo].[Asset] WHERE [OrganizationId] = @org AND [IsActive] = 1 AND [DepartmentId] IS NULL) AS company_custody_assets,
+    CASE WHEN @delId IS NULL THEN N'n/a' ELSE ISNULL((SELECT TOP 1 [OldValues] FROM [dbo].[AuditLog] WHERE [Action] = N'Migration116.BakRefsCleared'
+        AND [EntityId] = CAST(@delId AS NVARCHAR(20)) AND [OrganizationId] = @org ORDER BY [Id] DESC), N'none needed') END AS bak_refs_cleared_by_03b,
+    (SELECT ISNULL(SUM([Rows]), 0) FROM @refCounts WHERE [Rows] > 0) AS refs_left_to_deleted_unit,
     @planSummary AS units_by_section, @snap AS snapshot_now;
