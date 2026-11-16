@@ -60,10 +60,14 @@ namespace AssetManagement.Domain.Entities
         /// <summary>Optional asset tag prefix override for this department, sub-department or room (rel1013a, migration 102). Null = inherit.</summary>
         public string AssetTagPrefix { get; set; }
 
-        /// <summary>School section (Prep / Senior school). Migration 106; existing rows default to Senior school (0).</summary>
-        public DepartmentSection Section { get; set; }
+        /// <summary>
+        /// Migration 116: the company-managed section (OrganizationSection) this unit belongs to. NULL = school-wide / no
+        /// section. Replaces the fixed KG / Prep / Senior enum (the old Department.Section column stays in the database,
+        /// unread, until a later clean-up migration).
+        /// </summary>
+        public int? SectionId { get; set; }
 
-        /// <summary>Optional explicit sort number (Grades). Null = derive from the code (G05 = 5), so Prep (G00) sorts first.</summary>
+        /// <summary>Optional explicit sort number (Years). Null = derive from the code (G05 = 5).</summary>
         public int? SortOrder { get; set; }
 
         /// <summary>rel1018b (migration 104): use the top-department segment in derived tags here and below. Null = inherit (parent, then tenant setting).</summary>
@@ -74,18 +78,6 @@ namespace AssetManagement.Domain.Entities
 
         /// <summary>rel1018b (migration 104): use the room segment in derived tags here and below. Null = inherit.</summary>
         public bool? AssetTagUseRoomSegment { get; set; }
-
-        /// <summary>
-        /// Migration 107: optional head of this department for the Prep section (any active user, whatever their role).
-        /// Null = no Prep head here; the "Department Head" stage then looks further up, else uses the Department Head role holders.
-        /// </summary>
-        public string PrepHeadUserId { get; set; }
-
-        /// <summary>Migration 107: optional head of this department for the Senior school section (any active user). Null = not set.</summary>
-        public string SeniorHeadUserId { get; set; }
-
-        /// <summary>Migration 111: optional head of this department for the KG (Kindergarten) section (any active user). Null = not set.</summary>
-        public string KgHeadUserId { get; set; }
 
         public virtual ICollection<Asset> Assets { get; set; } = new HashSet<Asset>();
     }

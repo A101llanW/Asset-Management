@@ -183,6 +183,7 @@
     <Compile Include="Controllers\DashboardController.cs" />
     <Compile Include="Controllers\DatabaseConsoleController.cs" />
     <Compile Include="Controllers\DepartmentsController.cs" />
+    <Compile Include="Controllers\SectionsController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\HelpVideosController.cs" />
     <Compile Include="Controllers\IncidentsController.cs" />
@@ -494,6 +495,9 @@
     <Content Include="Views\Departments\Details.cshtml" />
     <Content Include="Views\Departments\Edit.cshtml" />
     <Content Include="Views\Departments\Index.cshtml" />
+    <Content Include="Views\Sections\Index.cshtml" />
+    <Content Include="Views\Sections\Edit.cshtml" />
+    <Content Include="Views\Sections\Assign.cshtml" />
     <Content Include="Views\Departments\RequisitionFlows.cshtml" />
     <Content Include="Views\Departments\_DepartmentChildList.cshtml" />
     <Content Include="Views\Departments\_RoomParentOtherModal.cshtml" />

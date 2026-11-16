@@ -1026,6 +1026,10 @@ namespace AssetManagement.Application.Services
                 null,
                 checkUsers: false); // persons are sanitized just below (foreign/inactive -> any user in role)
 
+            // Migration 116: drop Section Head stages that do not apply to this request (unit without a section, or a
+            // person-target request on a rooms-only Section Head stage). Never empties the stage list.
+            ApplySectionStageFilter(entity, approvalConfig);
+
             entity.ApprovalStatus = ApprovalStatus.Pending;
             entity.CurrentApprovalStage = 1;
             entity.ApprovalStageRoleIds = ApprovalWorkflowSettingsHelper.SerializeStageRoleIds(approvalConfig.StageRoleIds.Select(x => (int?)x));
@@ -1667,6 +1671,45 @@ namespace AssetManagement.Application.Services
                 });
                 lineNumber++;
             }
+        }
+
+        /// <summary>Migration 116: see <see cref="SectionApprovalRules.FilterStagesForRequest"/>.</summary>
+        private void ApplySectionStageFilter(PurchaseRequest entity, ApprovalProcessConfiguration approvalConfig)
+        {
+            if (entity == null || approvalConfig == null || approvalConfig.StageRoleIds == null || approvalConfig.StageRoleIds.Count == 0)
+            {
+                return;
+            }
+
+            var roleNames = new Dictionary<int, string>();
+            Func<int, string> roleName = id =>
+            {
+                string name;
+                if (!roleNames.TryGetValue(id, out name))
+                {
+                    var role = _unitOfWork.Repository<Role>().GetById(id);
+                    name = role == null ? null : role.Name;
+                    roleNames[id] = name;
+                }
+
+                return name;
+            };
+            if (!approvalConfig.StageRoleIds.Any(x => SectionApprovalRules.IsSectionStageRoleName(roleName(x))))
+            {
+                return;
+            }
+
+            var unit = entity.DepartmentId > 0 ? _unitOfWork.Repository<Department>().GetById(entity.DepartmentId) : null;
+            var sectionId = unit == null ? null : SectionCatalog.EffectiveSectionId(unit, id => _unitOfWork.Repository<Department>().GetById(id));
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            var hasSection = sectionId.HasValue && catalog.Get(sectionId) != null;
+            var isPerson = string.Equals(entity.RequisitionTargetKind, RequisitionTargetRules.KindPerson, StringComparison.OrdinalIgnoreCase);
+            List<int> roles;
+            List<string> users;
+            SectionApprovalRules.FilterStagesForRequest(
+                approvalConfig.StageRoleIds, approvalConfig.StageUserIds, roleName, hasSection, isPerson, out roles, out users);
+            approvalConfig.StageRoleIds = roles;
+            approvalConfig.StageUserIds = users ?? new List<string>();
         }
     }
 }

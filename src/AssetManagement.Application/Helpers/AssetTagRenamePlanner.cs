@@ -13,6 +13,18 @@ namespace AssetManagement.Application.Helpers
     {
         public const int MaxBatchSize = 5000;
 
+        /// <summary>Migration 116: true when the tag is PREFIX-... for one of the company's section prefixes.</summary>
+        public static bool StartsWithProtectedPrefix(string tag, ISet<string> protectedPrefixes)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || protectedPrefixes == null || protectedPrefixes.Count == 0)
+            {
+                return false;
+            }
+
+            var text = tag.Trim();
+            return protectedPrefixes.Any(p => !string.IsNullOrWhiteSpace(p) && text.StartsWith(p.Trim() + "-", StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>The department and every descendant (cycle-safe).</summary>
         public static HashSet<int> GetSubtree(int rootId, IEnumerable<Department> departments)
         {
@@ -78,7 +90,7 @@ namespace AssetManagement.Application.Helpers
             return BuildPlan(candidates, departments, tenantPrefix, peekNext, takenTags, levels, null);
         }
 
-        /// <summary>Same as above; sectionPrefixes (Prep / Senior school) only applies on the single-prefix path (levels == null), exactly as for new tags.</summary>
+        /// <summary>Same as above with explicit section prefixes (by section id). The rename tool itself passes none (migration 116).</summary>
         public static List<AssetTagRenamePlanItem> BuildPlan(
             IEnumerable<AssetTagRenameCandidate> candidates,
             IDictionary<int, Department> departments,
@@ -86,7 +98,7 @@ namespace AssetManagement.Application.Helpers
             Func<string, int> peekNext,
             Func<string, ISet<string>> takenTags,
             LevelOptions levels,
-            IDictionary<DepartmentSection, string> sectionPrefixes)
+            IDictionary<int, string> sectionPrefixes)
         {
             return BuildPlan(candidates, departments, new AssetTagPrefixResolver.Options { TenantPrefix = tenantPrefix, SectionPrefixes = sectionPrefixes }, peekNext, takenTags, levels);
         }
@@ -114,6 +126,12 @@ namespace AssetManagement.Application.Helpers
                 .ThenBy(x => x.AssetTag, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(x => x.AssetId))
             {
+                // Migration 116: a tag that starts with a section prefix is never renamed (section prefix changes never retag).
+                if (StartsWithProtectedPrefix(candidate.AssetTag, options.ProtectedTagPrefixes))
+                {
+                    continue;
+                }
+
                 var prefix = levels == null
                     ? AssetTagPrefixResolver.ResolveWithOptions(candidate.DepartmentId, departments, options).Prefix
                     : BuildLevelPrefix(candidate.DepartmentId, departments, options.TenantPrefix, levels);

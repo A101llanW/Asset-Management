@@ -42,8 +42,8 @@ namespace AssetManagement.Application.ViewModels
         /// <summary>Set by <see cref="Helpers.AssetUnitFilter.Apply"/> when part of the popup selection was not allowed and was dropped.</summary>
         public bool UnitFilterRejected { get; internal set; }
 
-        /// <summary>School section filter (Prep / Senior school): assets whose own department is in that section. Null = all sections.</summary>
-        public DepartmentSection? Section { get; set; }
+        /// <summary>Migration 116: company section id filter (a section includes its sub-groups). Null = all sections.</summary>
+        public int? Section { get; set; }
 
         public int? CategoryId { get; set; }
 

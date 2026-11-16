@@ -114,7 +114,8 @@ namespace AssetManagement.Application.Helpers
 
         public static string BuildGradeDepartmentName(int grade)
         {
-            return "Grade " + grade;
+            // Migration 116 (Allan): "Grade" never appears in the UI; new Years are named "Year N" (codes stay G##).
+            return "Year " + grade;
         }
 
         public static bool IsClassroomDepartment(string departmentName)

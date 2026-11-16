@@ -247,6 +247,8 @@ namespace AssetManagement.Web.Controllers
             // Approve-any-stage is for the Company Admin only (not every Assets.ViewAll holder).
             var isSuperAdmin = CanBypassApprovalStages();
             var currentUserId = User.GetUserId();
+            // rel1009e: same approver resolver as the notification and the approve/reject check.
+            var stageScope = StageApproverScopeResolver.ResolveFor(UnitOfWork, BuildUserService(), model.CurrentStageRoleId, model.CurrentStageUserId, model.DepartmentId, AssetManagement.Application.Helpers.CatalogRequisitionFlowResolver.IsCatalogSource(model.ApprovalFlowSource));
             model.CanCurrentUserApprove = model.IsPending
                 && ApprovalWorkflowHelper.CanUserActOnStage(
                     UnitOfWork,
@@ -256,8 +258,11 @@ namespace AssetManagement.Web.Controllers
                     currentRoleId,
                     model.CurrentStageRoleId,
                     model.CurrentStageUserId,
-                    // rel1009e: same approver resolver as the notification and the approve/reject check.
-                    StageApproverScopeResolver.ResolveFor(UnitOfWork, BuildUserService(), model.CurrentStageRoleId, model.CurrentStageUserId, model.DepartmentId, AssetManagement.Application.Helpers.CatalogRequisitionFlowResolver.IsCatalogSource(model.ApprovalFlowSource)));
+                    stageScope);
+            // Migration 116: a Section Head stage with nobody eligible waits visibly (never passes to anyone else).
+            ViewBag.SectionStageBlockedReason = model.IsPending && stageScope != null && stageScope.IsSectionStage
+                ? stageScope.BlockedReason
+                : null;
 
             // "Purchase order raised by" (resolved from the unit the flow is taken from) is the expected raiser, shown on
             // the page. Allan 2026-11-02 (answer 5): whoever holds the PO permission may record it.

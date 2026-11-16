@@ -15,18 +15,17 @@ namespace AssetManagement.Application.Helpers
     /// beats its nearest sub-department ancestor, which beats the top department), then the tenant-wide
     /// prefix setting, then the derived default TOPDEPT-ROOM (or just TOPDEPT when the asset is not in a room
     /// or sub-unit).
-    /// Section prefixes (migration 106): an optional prefix per school section (Prep / Senior school). It sits
-    /// BELOW the node overrides (an explicit room/department override still wins) and ABOVE the tenant-wide
-    /// prefix, and is chosen by the Section of the asset's own department: Prep room Gala + section prefix PP
-    /// gives PP-GALA-001, while Senior school keeps its normal prefix. No section prefix set = nothing changes.
+    /// Section prefixes (migration 116): an optional TagPrefix on each company section (a sub-group without one uses
+    /// its parent's). It sits BELOW the node overrides (an explicit room/department override still wins) and ABOVE the
+    /// tenant-wide prefix, and is chosen by the section of the asset's own unit: room Gala in a section with prefix PP
+    /// gives PP-GALA-001. It applies to NEW tags only; existing tags are never changed. No section prefix = nothing changes.
     /// </summary>
     public static class AssetTagPrefixResolver
     {
         public const string EnabledSettingKey = "AssetTag.Prefix.Enabled";
         public const string TenantPrefixSettingKey = "AssetTag.Prefix.TenantDefault";
-        public const string PrepPrefixSettingKey = "AssetTag.Prefix.Section.Prep";
-        public const string SeniorPrefixSettingKey = "AssetTag.Prefix.Section.Senior";
-        public const string KgPrefixSettingKey = "AssetTag.Prefix.Section.KG";
+        /// <summary>Old (pre-116) per-section setting keys start with this; migration 116 copies them onto OrganizationSection.TagPrefix.</summary>
+        public const string LegacySectionPrefixSettingKeyStart = "AssetTag.Prefix.Section.";
 
         // rel1018b: tenant defaults for the per-level "use this segment" switches (SystemSetting rows; missing = the default below).
         public const string UseDepartmentSegmentSettingKey = "AssetTag.Segment.Department";
@@ -58,8 +57,14 @@ namespace AssetManagement.Application.Helpers
             public bool UseSubDepartmentSegment { get; set; } = DefaultUseSubDepartmentSegment;
             public bool UseRoomSegment { get; set; } = DefaultUseRoomSegment;
 
-            /// <summary>Migration 106: optional prefix per school section. Missing section = no section prefix for it.</summary>
-            public IDictionary<DepartmentSection, string> SectionPrefixes { get; set; }
+            /// <summary>Migration 116: tag prefix per company section id (sub-groups already carry their parent's). Missing = none.</summary>
+            public IDictionary<int, string> SectionPrefixes { get; set; }
+
+            /// <summary>
+            /// Migration 116: every section tag prefix of the company (active or not). The Asset tag rename tool never
+            /// renames a tag that starts with one of these, so a section prefix change never retags printed labels.
+            /// </summary>
+            public ISet<string> ProtectedTagPrefixes { get; set; }
         }
 
         /// <summary>The three per-level switches after inheritance.</summary>
@@ -77,9 +82,17 @@ namespace AssetManagement.Application.Helpers
                 TenantPrefix = GetTenantPrefix(settings),
                 UseDepartmentSegment = ReadBool(settings, UseDepartmentSegmentSettingKey, DefaultUseDepartmentSegment),
                 UseSubDepartmentSegment = ReadBool(settings, UseSubDepartmentSegmentSettingKey, DefaultUseSubDepartmentSegment),
-                UseRoomSegment = ReadBool(settings, UseRoomSegmentSettingKey, DefaultUseRoomSegment),
-                SectionPrefixes = GetSectionPrefixes(settings)
+                UseRoomSegment = ReadBool(settings, UseRoomSegmentSettingKey, DefaultUseRoomSegment)
             };
+        }
+
+        /// <summary>Migration 116: settings plus the company's section tag prefixes (for NEW tags).</summary>
+        public static Options GetOptions(IDictionary<string, string> settings, SectionCatalog sections)
+        {
+            var options = GetOptions(settings);
+            options.SectionPrefixes = GetSectionPrefixes(sections);
+            options.ProtectedTagPrefixes = GetAllSectionPrefixes(sections);
+            return options;
         }
 
         private static bool ReadBool(IDictionary<string, string> settings, string key, bool fallback)
@@ -129,35 +142,59 @@ namespace AssetManagement.Application.Helpers
             return settings != null && settings.TryGetValue(TenantPrefixSettingKey, out value) ? NormalizePrefix(value) : null;
         }
 
-        public static string SectionSettingKey(DepartmentSection section)
+        /// <summary>Migration 116: section id -> tag prefix for every ACTIVE section that has one (own, else its parent's).</summary>
+        public static IDictionary<int, string> GetSectionPrefixes(SectionCatalog sections)
         {
-            switch (section)
-            {
-                case DepartmentSection.KG:
-                    return KgPrefixSettingKey;
-                case DepartmentSection.Prep:
-                    return PrepPrefixSettingKey;
-                default:
-                    return SeniorPrefixSettingKey;
-            }
-        }
-
-        /// <summary>The configured section prefixes (normalized). A section without a usable value is absent, so nothing changes for it.</summary>
-        public static IDictionary<DepartmentSection, string> GetSectionPrefixes(IDictionary<string, string> settings)
-        {
-            var result = new Dictionary<DepartmentSection, string>();
-            if (settings == null)
+            var result = new Dictionary<int, string>();
+            if (sections == null)
             {
                 return result;
             }
 
-            foreach (var section in DepartmentSectionHelper.All)
+            foreach (var section in sections.All.Where(x => x.IsActive))
             {
-                string value;
-                var normalized = settings.TryGetValue(SectionSettingKey(section), out value) ? NormalizePrefix(value) : null;
-                if (normalized != null)
+                var prefix = NormalizePrefix(sections.TagPrefixFor(section.Id));
+                if (prefix != null)
                 {
-                    result[section] = normalized;
+                    result[section.Id] = prefix;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>Migration 116: section label -> tag prefix (Tag initials clash warnings).</summary>
+        public static IDictionary<string, string> GetSectionPrefixLabels(SectionCatalog sections)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (sections == null)
+            {
+                return result;
+            }
+
+            foreach (var pair in GetSectionPrefixes(sections))
+            {
+                result[sections.Label(pair.Key) ?? pair.Key.ToString()] = pair.Value;
+            }
+
+            return result;
+        }
+
+        /// <summary>Migration 116: every section prefix (active or inactive sections), normalised.</summary>
+        public static ISet<string> GetAllSectionPrefixes(SectionCatalog sections)
+        {
+            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (sections == null)
+            {
+                return result;
+            }
+
+            foreach (var section in sections.All)
+            {
+                var prefix = NormalizePrefix(section.TagPrefix);
+                if (prefix != null)
+                {
+                    result.Add(prefix);
                 }
             }
 
@@ -219,19 +256,19 @@ namespace AssetManagement.Application.Helpers
             return ResolveWithOptions(departmentId, departments, new Options { TenantPrefix = tenantPrefix });
         }
 
-        /// <summary>Migration 106 overload: tenant prefix + section prefixes, default segment switches.</summary>
+        /// <summary>Migration 116 overload: tenant prefix + section prefixes (by section id), default segment switches.</summary>
         public static Resolution Resolve(
             int? departmentId,
             IDictionary<int, Department> departments,
             string tenantPrefix,
-            IDictionary<DepartmentSection, string> sectionPrefixes)
+            IDictionary<int, string> sectionPrefixes)
         {
             return ResolveWithOptions(departmentId, departments, new Options { TenantPrefix = tenantPrefix, SectionPrefixes = sectionPrefixes });
         }
 
         /// <summary>
-        /// Precedence (rel1018b + migration 106): 1) nearest literal override = whole prefix (switches and section prefix do not
-        /// apply to it); 2) section prefix of the asset's own unit (Prep / Senior school) in place of the department segment,
+        /// Precedence (rel1018b + migration 116): 1) nearest literal override = whole prefix (switches and section prefix do not
+        /// apply to it); 2) section prefix of the asset's own unit (company section) in place of the department segment,
         /// followed by the sub-department / room segments switched on for this node; 3) tenant-wide prefix; 4) derived prefix
         /// from the department / sub-department / room segments switched on for this node.
         /// </summary>
@@ -267,10 +304,12 @@ namespace AssetManagement.Application.Helpers
                 return new Resolution { Prefix = overridePrefix, Source = source, SourceDepartmentId = node.Id, SourceDepartmentName = node.Name };
             }
 
+            // Migration 116: the section of the asset's own unit (its SectionId, else the nearest ancestor's).
             string sectionPrefix;
-            if (chain.Count > 0
+            var sectionId = chain.Select(x => x.SectionId).FirstOrDefault(x => x.HasValue);
+            if (sectionId.HasValue
                 && sectionPrefixes != null
-                && sectionPrefixes.TryGetValue(chain[0].Section, out sectionPrefix)
+                && sectionPrefixes.TryGetValue(sectionId.Value, out sectionPrefix)
                 && NormalizePrefix(sectionPrefix) != null)
             {
                 return DeriveWithSectionPrefix(chain, NormalizePrefix(sectionPrefix), ResolveFlags(chain, options));

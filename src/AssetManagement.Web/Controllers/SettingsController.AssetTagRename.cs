@@ -233,10 +233,14 @@ namespace AssetManagement.Web.Controllers
             candidateCount = candidates.Count;
             var settings = ApprovalWorkflowSettingsHelper.ToDictionary(UnitOfWork.Repository<SystemSetting>().GetAll())
                 .ToDictionary(x => x.Key, x => x.Value == null ? null : x.Value.SettingValue, StringComparer.OrdinalIgnoreCase);
+            // Migration 116: the rename tool never applies section prefixes and never renames a tag that already starts
+            // with a section prefix, so adding or changing a section prefix can never retag printed labels.
+            var renameOptions = AssetTagPrefixResolver.GetOptions(settings);
+            renameOptions.ProtectedTagPrefixes = AssetTagPrefixResolver.GetAllSectionPrefixes(LoadSectionCatalog());
             plan = AssetTagRenamePlanner.BuildPlan(
                 candidates,
                 byId,
-                AssetTagPrefixResolver.GetOptions(settings),
+                renameOptions,
                 prefix => store.PeekNext(organizationId, prefix),
                 prefix => store.GetTakenTags(organizationId, prefix),
                 levels);

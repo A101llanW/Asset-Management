@@ -105,7 +105,7 @@ namespace AssetManagement.Application.Helpers
                     {
                         plan.Warnings.Add(
                             "Skipped '" + (classDept.Name ?? ("#" + classDept.Id))
-                            + "': parent is not an active grade department.");
+                            + "': parent is not an active year.");
                         continue;
                     }
 
@@ -120,12 +120,12 @@ namespace AssetManagement.Application.Helpers
                     {
                         containerExistingIdByGrade[grade.Id] = existing.Id;
                         plan.Details.Add(
-                            "Reusing sub-unit '" + existing.Name + "' for grade '" + grade.Name + "'.");
+                            "Reusing sub-unit '" + existing.Name + "' for year '" + grade.Name + "'.");
                     }
                     else
                     {
                         var tempKey = "grade-" + grade.Id;
-                        var containerName = (grade.Name ?? "Grade").Trim() + GradeContainerNameSuffix;
+                        var containerName = (grade.Name ?? "Year").Trim() + GradeContainerNameSuffix;
                         plan.NewDepartments.Add(new NewDepartmentSpec
                         {
                             TempKey = tempKey,
@@ -138,7 +138,7 @@ namespace AssetManagement.Application.Helpers
                         });
                         containerTempKeyByGrade[grade.Id] = tempKey;
                         plan.Details.Add(
-                            "Will create sub-unit '" + containerName + "' for grade '" + grade.Name + "'.");
+                            "Will create sub-unit '" + containerName + "' for year '" + grade.Name + "'.");
                     }
                 }
             }
@@ -287,7 +287,7 @@ namespace AssetManagement.Application.Helpers
             int adminId,
             Department grade)
         {
-            var expectedName = (grade.Name ?? "Grade").Trim() + GradeContainerNameSuffix;
+            var expectedName = (grade.Name ?? "Year").Trim() + GradeContainerNameSuffix;
             return list.FirstOrDefault(x =>
                 x.IsActive
                 && x.DepartmentKind == DepartmentKind.SubDepartment

@@ -109,11 +109,13 @@ namespace AssetManagement.Web.Controllers
                 }
             }
             var visibleIds = new System.Collections.Generic.HashSet<int>(itemsList.Select(x => x.Id));
+            ViewBag.UsesSections = LoadSectionCatalog().HasActiveSections;
             ViewBag.TreeSections = _departmentService.GetTreeSections(itemsList)
                 .Select(section => new DepartmentTreeSectionVm
                 {
                     Title = section.Title,
-                    SectionGroup = section.SectionGroup,
+                    SectionGroupId = section.SectionGroupId,
+                    SectionGroupLabel = section.SectionGroupLabel,
                     Items = section.Items
                         .Where(item => DepartmentOrgHierarchyDisplay.IsNodeOrDescendantInSet(item, visibleIds))
                         .ToList()
@@ -250,26 +252,26 @@ namespace AssetManagement.Web.Controllers
                 ViewBag.ChildRooms = HomeroomYearAlias.RoomsForYear(model.Id, scopedDepartments);
             }
 
-            // Migration 107: who approves the "Department Head" stage for each section of this unit.
-            var deptById = scopedDepartments.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First());
-            var headUsers = BuildUserService();
-            ViewBag.SectionHeadRows = DepartmentSectionHeadDisplay.Build(
-                model,
-                pid =>
-                {
-                    DepartmentVm parent;
-                    return deptById.TryGetValue(pid, out parent) ? parent : _departmentService.GetById(pid);
-                },
-                uid =>
-                {
-                    var u = headUsers.GetById(uid);
-                    return u == null ? null : BuildUserLabel(u);
-                },
-                uid =>
+            // Migration 116: the unit's company section and who approves its "Section Head" stage today.
+            var sectionCatalog = LoadSectionCatalog();
+            ViewBag.UsesSections = sectionCatalog.HasActiveSections;
+            ViewBag.SectionLabel = sectionCatalog.LabelOrNone(model.SectionId);
+            if (model.SectionId.HasValue && sectionCatalog.Get(model.SectionId) != null)
+            {
+                var headUsers = BuildUserService();
+                var approver = SectionApprovalRules.Resolve(model.SectionId, sectionCatalog, uid =>
                 {
                     var u = headUsers.GetById(uid);
                     return u != null && u.IsActive;
                 });
+                ViewBag.SectionApproverText = approver.IsBlocked
+                    ? approver.BlockedReason
+                    : string.Join(", ", approver.UserIds.Select(uid =>
+                    {
+                        var u = headUsers.GetById(uid);
+                        return u == null ? uid : BuildUserLabel(u);
+                    }).ToArray());
+            }
 
             return View(model);
         }
@@ -581,22 +583,21 @@ namespace AssetManagement.Web.Controllers
 
             if (string.Equals(normalizedMode, DepartmentService.SetupModeGrade, StringComparison.OrdinalIgnoreCase))
             {
-                // Single Grade (Prep, a non G## grade, Form 1...). No parent; Section chosen on the form.
+                // Single Year (a non G## code, Form 1...). No parent; the company section (if any) is chosen on the form.
                 return new DepartmentCreateContext
                 {
                     SetupMode = DepartmentService.SetupModeGrade,
                     ShowSetupModePicker = false,
                     InitialModel = new DepartmentCreateVm
                     {
-                        SetupMode = DepartmentService.SetupModeGrade,
-                        Section = DepartmentSection.SeniorSchool
+                        SetupMode = DepartmentService.SetupModeGrade
                     }
                 };
             }
 
             if (string.Equals(normalizedMode, DepartmentService.SetupModeClass, StringComparison.OrdinalIgnoreCase))
             {
-                // Single Class under an existing Grade. parentId (optional) preselects the grade and its Section.
+                // Single Class under an existing Year. parentId (optional) preselects the Year and its section.
                 DepartmentVm grade = null;
                 if (parentId.HasValue && parentId.Value > 0)
                 {
@@ -615,7 +616,7 @@ namespace AssetManagement.Web.Controllers
                     {
                         SetupMode = DepartmentService.SetupModeClass,
                         ParentDepartmentId = grade == null ? (int?)null : grade.Id,
-                        Section = grade == null ? DepartmentSection.SeniorSchool : DepartmentSectionHelper.Normalize(grade.Section)
+                        SectionId = grade == null ? null : grade.SectionId
                     }
                 };
             }
@@ -726,7 +727,7 @@ namespace AssetManagement.Web.Controllers
             ViewBag.SetupModes = BuildSetupModeSelectList(context.SetupMode, context.ShowSetupModePicker);
             ViewBag.AdminParentDepartments = BuildAdminParentDepartmentSelectList(context.InitialModel.ParentDepartmentId);
             ViewBag.ShowSetupModePicker = context.ShowSetupModePicker;
-            ViewBag.SectionOptions = BuildSectionSelectList(context.InitialModel == null ? null : context.InitialModel.Section);
+            ViewBag.SectionOptions = BuildSectionSelectList(context.InitialModel == null ? null : context.InitialModel.SectionId);
             ViewBag.GradeOptions = BuildGradeOptions();
             ViewBag.LockedParentDepartmentId = context.LockedParentDepartmentId;
             ViewBag.LockedParentName = context.LockedParentName;
@@ -794,21 +795,6 @@ namespace AssetManagement.Web.Controllers
                 ids.Add(dept.RoomCustodianUserId.Trim());
             }
 
-            if (!string.IsNullOrWhiteSpace(dept.PrepHeadUserId))
-            {
-                ids.Add(dept.PrepHeadUserId.Trim());
-            }
-
-            if (!string.IsNullOrWhiteSpace(dept.SeniorHeadUserId))
-            {
-                ids.Add(dept.SeniorHeadUserId.Trim());
-            }
-
-            if (!string.IsNullOrWhiteSpace(dept.KgHeadUserId))
-            {
-                ids.Add(dept.KgHeadUserId.Trim());
-            }
-
             if (dept.Children == null)
             {
                 return;
@@ -838,24 +824,6 @@ namespace AssetManagement.Web.Controllers
                 && labels.TryGetValue(dept.RoomCustodianUserId.Trim(), out label))
             {
                 dept.RoomCustodianName = label;
-            }
-
-            if (!string.IsNullOrWhiteSpace(dept.PrepHeadUserId)
-                && labels.TryGetValue(dept.PrepHeadUserId.Trim(), out label))
-            {
-                dept.PrepHeadName = label;
-            }
-
-            if (!string.IsNullOrWhiteSpace(dept.SeniorHeadUserId)
-                && labels.TryGetValue(dept.SeniorHeadUserId.Trim(), out label))
-            {
-                dept.SeniorHeadName = label;
-            }
-
-            if (!string.IsNullOrWhiteSpace(dept.KgHeadUserId)
-                && labels.TryGetValue(dept.KgHeadUserId.Trim(), out label))
-            {
-                dept.KgHeadName = label;
             }
 
             if (dept.Children == null)
@@ -906,7 +874,7 @@ namespace AssetManagement.Web.Controllers
                 model,
                 model.ParentDepartmentId);
             ViewBag.DepartmentKindSelectList = BuildDepartmentKindSelectList(model.DepartmentKind);
-            ViewBag.SectionOptions = BuildSectionSelectList(model.Section);
+            ViewBag.SectionOptions = BuildSectionSelectList(model.SectionId);
             ViewBag.TagInitialsInfo = model.Id > 0 ? _departmentService.GetTagInitialsInfo(model.Id) : null;
             ViewBag.CanEditTagInitials = HasPermission("Settings.Manage");
             var stored = model.Id > 0 ? _departmentService.GetById(model.Id) : null;
@@ -934,10 +902,6 @@ namespace AssetManagement.Web.Controllers
                     : new List<RequisitionInheritPreviewVm>());
             ViewBag.ClassTeacherUsers = BuildActiveUserSelectList(model.ClassTeacherUserId);
             ViewBag.RoomCustodianUsers = BuildActiveUserSelectList(model.RoomCustodianUserId);
-            // Migration 107: section heads can be ANY active user (whatever their role).
-            ViewBag.PrepHeadUsers = BuildActiveUserSelectList(model.PrepHeadUserId);
-            ViewBag.SeniorHeadUsers = BuildActiveUserSelectList(model.SeniorHeadUserId);
-            ViewBag.KgHeadUsers = BuildActiveUserSelectList(model.KgHeadUserId);
 
             if (DepartmentHierarchyRules.CanConfigureRequisitionFlow(model.DepartmentKind))
             {
@@ -1143,12 +1107,12 @@ namespace AssetManagement.Web.Controllers
             ModelState.Remove("PurchaseOrderRaiserUserId");
         }
 
-        /// <summary>Active grades for the Create class picker: Prep first, then Senior school, by sort number. Carries each grade's Section so the form can follow the grade.</summary>
+        /// <summary>Active Years for the Create class picker, in the company's section order then sort number. Carries each Year's section so the form can follow it.</summary>
         private IList<DepartmentVm> BuildGradeOptions()
         {
             return _departmentService.GetAll()
                 .Where(x => x.IsActive && x.DepartmentKind == DepartmentKind.Grade)
-                .OrderBy(x => DepartmentSectionHelper.Rank(x.Section))
+                .OrderBy(x => x.SectionSortKey)
                 .ThenBy(x => DepartmentSectionHelper.EffectiveSortNumber(x.SortOrder, x.Code))
                 .ThenBy(x => x.Name)
                 .ToList();
@@ -1165,7 +1129,7 @@ namespace AssetManagement.Web.Controllers
             {
                 items.Add(new { Value = DepartmentService.SetupModeGradeStreams, Text = "Year with class streams" });
                 items.Add(new { Value = DepartmentService.SetupModeBulkGrades, Text = "Bulk years 1-6" });
-                items.Add(new { Value = DepartmentService.SetupModeGrade, Text = "Single year (e.g. Prep)" });
+                items.Add(new { Value = DepartmentService.SetupModeGrade, Text = "Single year" });
                 items.Add(new { Value = DepartmentService.SetupModeClass, Text = "Single class under a year" });
             }
 

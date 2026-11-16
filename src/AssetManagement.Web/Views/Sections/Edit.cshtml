@@ -1,0 +1,101 @@
+@model AssetManagement.Application.ViewModels.OrganizationSectionEditVm
+@using System.Linq
+@using System.Web.Mvc
+@{
+    var isNew = Model.Id <= 0;
+    ViewBag.Title = isNew ? (Model.ParentSectionId.HasValue ? "Add sub-group" : "Add section") : "Edit section";
+    var parentOptions = ViewBag.ParentOptions as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>());
+    var hasChildren = (ViewBag.HasChildren as bool?) ?? false;
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = ViewBag.Title,
+    Subtitle = "Name, order, tag prefix and who approves the Section Head step.",
+    SecondaryActionUrl = Url.Action("Index"),
+    SecondaryActionLabel = "Sections"
+})
+@using (Html.BeginForm(isNew ? "Create" : "Edit", "Sections", FormMethod.Post, new { id = "am-section-form" }))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(m => m.Id)
+    @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+    <div class="card card-kpi mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    @Html.LabelFor(m => m.Name, new { @class = "form-label" })
+                    @Html.TextBoxFor(m => m.Name, new { @class = "form-control", maxlength = "100", autocomplete = "off" })
+                </div>
+                <div class="col-md-3">
+                    @Html.LabelFor(m => m.Code, new { @class = "form-label" })
+                    @Html.TextBoxFor(m => m.Code, new { @class = "form-control text-uppercase", maxlength = "20", autocomplete = "off" })
+                </div>
+                <div class="col-md-3">
+                    @Html.LabelFor(m => m.DisplayOrder, new { @class = "form-label" })
+                    @Html.TextBoxFor(m => m.DisplayOrder, new { @class = "form-control", type = "number" })
+                </div>
+                <div class="col-md-6">
+                    @Html.LabelFor(m => m.ParentSectionId, new { @class = "form-label" })
+                    @if (hasChildren)
+                    {
+                        <input type="text" class="form-control" value="(this section has sub-groups, so it stays top-level)" readonly="readonly" />
+                    }
+                    else
+                    {
+                        @Html.DropDownListFor(m => m.ParentSectionId, parentOptions, "-- None (top-level section) --", new { @class = "form-select" })
+                    }
+                </div>
+                <div class="col-md-3">
+                    @Html.LabelFor(m => m.TagPrefix, new { @class = "form-label" })
+                    @Html.TextBoxFor(m => m.TagPrefix, new { @class = "form-control text-uppercase", maxlength = "20", placeholder = "blank = none" })
+                    <div class="form-text">A sub-group without one uses its section's. Existing tags never change.</div>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input" })
+                        @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label" })
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card card-kpi mb-3">
+        <div class="card-header">Section Head approval and visibility</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    @Html.LabelFor(m => m.HeadUserId, new { @class = "form-label" })
+                    @Html.DropDownListFor(m => m.HeadUserId, ViewBag.HeadUsers as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()), "-- Not set --", new { @class = "form-select" })
+                </div>
+                <div class="col-md-6">
+                    @Html.LabelFor(m => m.DeputyHeadUserId, new { @class = "form-label" })
+                    @Html.DropDownListFor(m => m.DeputyHeadUserId, ViewBag.DeputyUsers as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()), "-- Not set --", new { @class = "form-select" })
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check">
+                        @Html.CheckBoxFor(m => m.DeputyMayApproveWhenHeadAway, new { @class = "form-check-input" })
+                        @Html.LabelFor(m => m.DeputyMayApproveWhenHeadAway, new { @class = "form-check-label" })
+                    </div>
+                    <div class="form-check">
+                        @Html.CheckBoxFor(m => m.HeadIsAway, new { @class = "form-check-input" })
+                        @Html.LabelFor(m => m.HeadIsAway, new { @class = "form-check-label" })
+                    </div>
+                    <div class="form-text">Off = head only (strict). Nobody else can approve the Section Head step; with nobody eligible the request waits and shows why.</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check">
+                        @Html.CheckBoxFor(m => m.HeadSeesAllAssets, new { @class = "form-check-input" })
+                        @Html.LabelFor(m => m.HeadSeesAllAssets, new { @class = "form-check-label" })
+                    </div>
+                    <div class="form-check">
+                        @Html.CheckBoxFor(m => m.DeputySeesAllAssets, new { @class = "form-check-input" })
+                        @Html.LabelFor(m => m.DeputySeesAllAssets, new { @class = "form-check-label" })
+                    </div>
+                    <div class="form-text">Applies in Assets, Bulk Label Print, reports and the room picker.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary">@(isNew ? "Create" : "Save")</button>
+    <a class="btn btn-outline-secondary" href="@Url.Action("Index")">Cancel</a>
+}

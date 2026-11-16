@@ -17,7 +17,7 @@ namespace AssetManagement.Tests.Helpers
     [TestFixture]
     public class BulkPrintDepartmentOptionsTests
     {
-        private static DepartmentVm D(int id, string name, string code, DepartmentKind kind, int? parentId = null, bool active = true, DepartmentSection? section = null)
+        private static DepartmentVm D(int id, string name, string code, DepartmentKind kind, int? parentId = null, bool active = true, int? sectionSortKey = null)
         {
             return new DepartmentVm
             {
@@ -27,7 +27,8 @@ namespace AssetManagement.Tests.Helpers
                 DepartmentKind = kind,
                 ParentDepartmentId = parentId,
                 IsActive = active,
-                Section = section
+                SectionId = sectionSortKey.HasValue ? sectionSortKey + 1 : null,
+                SectionSortKey = sectionSortKey ?? int.MaxValue
             };
         }
 
@@ -63,16 +64,16 @@ namespace AssetManagement.Tests.Helpers
                 D(310, "17C", "G17C", DepartmentKind.Class, 309),
 
                 // Prep Year with a class.
-                D(1601, "Grade 1", "G01", DepartmentKind.Grade, null, true, DepartmentSection.Prep),
-                D(1602, "Grade 1A", "G01A", DepartmentKind.Class, 1601, true, DepartmentSection.Prep),
+                D(1601, "Grade 1", "G01", DepartmentKind.Grade, null, true, 1),
+                D(1602, "Grade 1A", "G01A", DepartmentKind.Class, 1601, true, 1),
 
                 // KG Year and the KG homerooms group (Galaxy / Farm rooms).
-                D(2706, "KG", "KG", DepartmentKind.Grade, null, true, DepartmentSection.KG),
-                D(2707, "KG homerooms", "ACADEMIC-GRADEKGHR", DepartmentKind.SubDepartment, 1456, true, DepartmentSection.KG),
-                D(2710, "Galaxy C", "ACADEMICGR-GALAXYC", DepartmentKind.Room, 2707, true, DepartmentSection.KG),
-                D(2708, "Galaxy A", "ACADEMICGR-GALAXYA", DepartmentKind.Room, 2707, true, DepartmentSection.KG),
-                D(2714, "Farm B", "ACADEMICGR-FARMB", DepartmentKind.Room, 2707, true, DepartmentSection.KG),
-                D(2713, "Farm A", "ACADEMICGR-FARMA", DepartmentKind.Room, 2707, true, DepartmentSection.KG)
+                D(2706, "KG", "KG", DepartmentKind.Grade, null, true, 0),
+                D(2707, "KG homerooms", "ACADEMIC-GRADEKGHR", DepartmentKind.SubDepartment, 1456, true, 0),
+                D(2710, "Galaxy C", "ACADEMICGR-GALAXYC", DepartmentKind.Room, 2707, true, 0),
+                D(2708, "Galaxy A", "ACADEMICGR-GALAXYA", DepartmentKind.Room, 2707, true, 0),
+                D(2714, "Farm B", "ACADEMICGR-FARMB", DepartmentKind.Room, 2707, true, 0),
+                D(2713, "Farm A", "ACADEMICGR-FARMA", DepartmentKind.Room, 2707, true, 0)
             };
         }
 

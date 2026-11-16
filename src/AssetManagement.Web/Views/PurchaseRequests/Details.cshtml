@@ -32,6 +32,10 @@
     }
 })
 
+@if (!string.IsNullOrWhiteSpace(ViewBag.SectionStageBlockedReason as string))
+{
+    <div class="alert alert-warning mb-3" data-am-section-stage-blocked><strong>Approval waiting:</strong> @(ViewBag.SectionStageBlockedReason as string)</div>
+}
 @if (!string.IsNullOrWhiteSpace(approvalSummary))
 {
     <div class="alert alert-light border mb-3"><strong>Configured approval path:</strong> @approvalSummary</div>

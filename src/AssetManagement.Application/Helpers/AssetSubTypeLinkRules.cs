@@ -123,23 +123,26 @@ namespace AssetManagement.Application.Helpers
             return result;
         }
 
-        /// <summary>"KG" / "Prep" / "Senior school", or "company custody" for assets with no department.</summary>
-        public static string SectionLabel(DepartmentSection? section)
+        public const string NoSectionHintLabel = "company custody / school-wide";
+
+        /// <summary>The section label, or "company custody / school-wide" when there is none.</summary>
+        public static string SectionLabel(string sectionLabel)
         {
-            return section.HasValue ? DepartmentSectionHelper.Label(section.Value) : "company custody";
+            return string.IsNullOrWhiteSpace(sectionLabel) ? NoSectionHintLabel : sectionLabel.Trim();
         }
 
         /// <summary>Allan's wording: "N available as linked item &lt;name&gt; in &lt;section&gt;".</summary>
-        public static string FormatStockHint(int count, string reportName, DepartmentSection? section)
+        public static string FormatStockHint(int count, string reportName, string sectionLabel)
         {
-            return count + " available as linked item " + (NormalizeReportName(reportName) ?? "(unnamed)") + " in " + SectionLabel(section);
+            return count + " available as linked item " + (NormalizeReportName(reportName) ?? "(unnamed)") + " in " + SectionLabel(sectionLabel);
         }
 
         /// <summary>
         /// Requisition hint lines (read-only): only when the line's own sub-type has no free stock; one line per section
-        /// that holds free units of the OTHER members, KG then Prep then Senior school then company custody.
+        /// (migration 116: by section id, in the company's section order) that holds free units of the OTHER members,
+        /// then company custody / school-wide.
         /// </summary>
-        public static IList<string> BuildStockHints(int ownFreeStock, string reportName, IEnumerable<KeyValuePair<DepartmentSection?, int>> otherMembersFreeBySection)
+        public static IList<string> BuildStockHints(int ownFreeStock, string reportName, IEnumerable<KeyValuePair<int?, int>> otherMembersFreeBySection, SectionCatalog sections)
         {
             var hints = new List<string>();
             if (ownFreeStock > 0)
@@ -147,31 +150,28 @@ namespace AssetManagement.Application.Helpers
                 return hints;
             }
 
+            sections = sections ?? SectionCatalog.Empty;
             var bySection = new Dictionary<int, int>();
-            foreach (var pair in otherMembersFreeBySection ?? Enumerable.Empty<KeyValuePair<DepartmentSection?, int>>())
+            foreach (var pair in otherMembersFreeBySection ?? Enumerable.Empty<KeyValuePair<int?, int>>())
             {
                 if (pair.Value <= 0)
                 {
                     continue;
                 }
 
-                var key = pair.Key.HasValue ? (int)pair.Key.Value : -1;
+                var key = pair.Key.HasValue && sections.Get(pair.Key) != null ? pair.Key.Value : -1;
                 int existing;
                 bySection.TryGetValue(key, out existing);
                 bySection[key] = existing + pair.Value;
             }
 
-            foreach (var key in bySection.Keys.OrderBy(SectionOrder))
+            var order = sections.Ordered(false).Select(x => x.Id).ToList();
+            foreach (var key in bySection.Keys.OrderBy(k => k < 0 ? int.MaxValue : order.IndexOf(k)))
             {
-                hints.Add(FormatStockHint(bySection[key], reportName, key < 0 ? (DepartmentSection?)null : (DepartmentSection)key));
+                hints.Add(FormatStockHint(bySection[key], reportName, key < 0 ? null : sections.Label(key)));
             }
 
             return hints;
-        }
-
-        private static int SectionOrder(int key)
-        {
-            return key < 0 ? 99 : DepartmentSectionHelper.Rank((DepartmentSection)key);
         }
 
         /// <summary>Search match label for an asset returned because its sub-type is linked to what was searched.</summary>

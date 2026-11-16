@@ -82,7 +82,8 @@ namespace AssetManagement.Application.ViewModels
     {
         public int? AssetSubTypeId { get; set; }
 
-        public AssetManagement.Domain.Enums.DepartmentSection? Section { get; set; }
+        /// <summary>Migration 116: the unit's company section id; null = company custody or no section.</summary>
+        public int? SectionId { get; set; }
 
         public int Count { get; set; }
 

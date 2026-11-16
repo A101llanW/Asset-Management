@@ -6,12 +6,8 @@ namespace AssetManagement.Web.ViewModels
     {
         public bool Enabled { get; set; } = true;
         public string TenantPrefix { get; set; }
-        /// <summary>Optional prefix for Prep units (migration 106). Blank = no section prefix: nothing changes for Prep.</summary>
-        public string PrepPrefix { get; set; }
-        /// <summary>Optional prefix for Senior school units. Blank = no section prefix: nothing changes for Senior school.</summary>
-        public string SeniorPrefix { get; set; }
-        /// <summary>Optional prefix for KG (Kindergarten) units (migration 111). Blank = no section prefix: nothing changes for KG.</summary>
-        public string KgPrefix { get; set; }
+        /// <summary>Migration 116: read-only list of the company's section tag prefixes (edited on Settings &gt; Sections).</summary>
+        public List<AssetTagSectionPrefixVm> SectionPrefixes { get; set; } = new List<AssetTagSectionPrefixVm>();
 
         /// <summary>rel1018b tenant defaults for the per-level segment switches.</summary>
         public bool UseDepartmentSegment { get; set; } = true;
@@ -22,6 +18,18 @@ namespace AssetManagement.Web.ViewModels
         /// <summary>Three-level prefix preview (read-only; does not change the saved settings).</summary>
         public int? LevelScopeId { get; set; }
         public AssetTagLevelPreviewVm Level { get; set; } = new AssetTagLevelPreviewVm { FormId = "levelPreviewForm", CountLabel = "unit(s)" };
+    }
+
+    /// <summary>Migration 116: one active section and the tag prefix its NEW assets get.</summary>
+    public class AssetTagSectionPrefixVm
+    {
+        public string Label { get; set; }
+
+        /// <summary>The section's own prefix (null = none set).</summary>
+        public string Prefix { get; set; }
+
+        /// <summary>Effective prefix (own, else the parent section's); null = no section prefix.</summary>
+        public string InheritedPrefix { get; set; }
     }
 
     public class AssetTagOverrideRowVm

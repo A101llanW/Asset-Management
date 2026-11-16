@@ -35,8 +35,8 @@ namespace AssetManagement.Application.Helpers
             }
 
             var departments = unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
-            // Section prefix (Prep / Senior school, migration 106) and the per-level segment switches (migration 104) both come from GetOptions.
-            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings));
+            // Section prefix (company section, migration 116; new tags only) and the per-level segment switches (migration 104).
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings, AssetManagement.Application.Services.OrganizationSectionService.LoadCatalog(unitOfWork)));
             var repository = unitOfWork.Repository<Asset>();
             int? fallbackNext = null;
 

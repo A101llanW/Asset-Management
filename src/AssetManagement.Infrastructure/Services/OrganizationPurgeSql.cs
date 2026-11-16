@@ -141,6 +141,11 @@ namespace AssetManagement.Infrastructure.Services
             NullColumn("Department", "SeniorHeadUserId"),
             // Migration 111: KG section head.
             NullColumn("Department", "KgHeadUserId"),
+            // Migration 116: company sections point at Users (head / deputy) and at themselves (sub-groups);
+            // Department.SectionId points at them. Clear the unit links, then the sub-group links, then delete.
+            NullColumn("Department", "SectionId"),
+            NullColumn("OrganizationSection", "ParentSectionId"),
+            Delete("OrganizationSection"),
             Delete("Users"),
             Delete("RolePermission"),
             Delete("Roles"),

@@ -26,27 +26,8 @@ namespace AssetManagement.Application.Helpers
                 return FormatName(department.RoomCustodianName, department.RoomCustodianUserId, "Room custodian");
             }
 
-            // Admin / Sub / Grade: show the section heads set on this unit (migration 107), if any.
-            var parts = new System.Collections.Generic.List<string>();
-            var kg = FormatName(department.KgHeadName, department.KgHeadUserId, "Head, KG");
-            if (!string.IsNullOrEmpty(kg))
-            {
-                parts.Add(kg);
-            }
-
-            var prep = FormatName(department.PrepHeadName, department.PrepHeadUserId, "Head, Prep");
-            if (!string.IsNullOrEmpty(prep))
-            {
-                parts.Add(prep);
-            }
-
-            var senior = FormatName(department.SeniorHeadName, department.SeniorHeadUserId, "Head, Senior school");
-            if (!string.IsNullOrEmpty(senior))
-            {
-                parts.Add(senior);
-            }
-
-            return parts.Count == 0 ? Empty : string.Join("; ", parts.ToArray());
+            // Migration 116: section heads live on the company's sections (Settings > Sections), not on units.
+            return Empty;
         }
 
         public const string Empty = "";

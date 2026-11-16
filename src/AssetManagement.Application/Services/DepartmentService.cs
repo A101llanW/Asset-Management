@@ -89,8 +89,7 @@ namespace AssetManagement.Application.Services
 
             DepartmentOrgHierarchyDisplay.AttachGradeClassChildren(departments);
 
-            // Section order: Prep first, then Senior school. Inside a section: its grades (by sort number, not by a
-            // hard-coded G01..G99 list, so Prep G00 and any non-G## grade code are shown), Administration, Other.
+            // Inside a section: its Years (by sort number, not by a hard-coded G01..G99 list), Administration, Other.
             var adminItems = DepartmentOrgHierarchyDisplay.BuildAdministrativeSectionItems(departments);
             // pt547u (display only): rooms of "Grade N homerooms" (ACADEMIC-GRADE{N}HR) show under Year N; the group is hidden.
             HomeroomYearAlias.AttachRoomsToYears(departments, adminItems);
@@ -102,13 +101,19 @@ namespace AssetManagement.Application.Services
                 .OrderBy(x => x.Name)
                 .ToList();
 
+            // Migration 116: the company's own sections in its display order (each followed by its sub-groups), then
+            // school-wide units. A company with no sections gets one school-wide group (no headings are shown then).
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            var groupKeys = catalog.Ordered(false).Select(x => (int?)x.Id).ToList();
+            groupKeys.Add(null);
             var sections = new List<DepartmentTreeSectionVm>();
-            foreach (var section in DepartmentSectionHelper.All)
+            foreach (var section in groupKeys)
             {
                 var current = section;
+                var label = catalog.LabelOrNone(current);
                 var grades = departments
                     .Where(x => x.DepartmentKind == DepartmentKind.Grade
-                        && DepartmentSectionHelper.Normalize(x.Section) == current)
+                        && NormalizeSectionKey(x.SectionId, catalog) == current)
                     .OrderBy(x => DepartmentSectionHelper.EffectiveSortNumber(x.SortOrder, x.Code))
                     .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(x => x.Id)
@@ -118,13 +123,14 @@ namespace AssetManagement.Application.Services
                     sections.Add(new DepartmentTreeSectionVm
                     {
                         Title = gradeParent.Name,
-                        SectionGroup = current,
+                        SectionGroupId = current,
+                        SectionGroupLabel = label,
                         Items = new List<DepartmentVm> { gradeParent }
                     });
                 }
 
                 var sectionAdmins = adminItems
-                    .Select(x => ProjectAdministrativeToSection(x, current))
+                    .Select(x => ProjectAdministrativeToSection(x, current, catalog))
                     .Where(x => x != null)
                     .ToList();
                 if (sectionAdmins.Any())
@@ -132,20 +138,22 @@ namespace AssetManagement.Application.Services
                     sections.Add(new DepartmentTreeSectionVm
                     {
                         Title = "Administration",
-                        SectionGroup = current,
+                        SectionGroupId = current,
+                        SectionGroupLabel = label,
                         Items = sectionAdmins
                     });
                 }
 
                 var sectionOther = ungrouped
-                    .Where(x => DepartmentSectionHelper.Normalize(x.Section) == current)
+                    .Where(x => NormalizeSectionKey(x.SectionId, catalog) == current)
                     .ToList();
                 if (sectionOther.Any())
                 {
                     sections.Add(new DepartmentTreeSectionVm
                     {
                         Title = "Other",
-                        SectionGroup = current,
+                        SectionGroupId = current,
+                        SectionGroupLabel = label,
                         Items = sectionOther
                     });
                 }
@@ -160,19 +168,47 @@ namespace AssetManagement.Application.Services
         /// department holds rooms of both sections (e.g. Prep rooms under a Senior administrative department),
         /// and null when neither the department nor anything under it is in the Section.
         /// </summary>
-        private static DepartmentVm ProjectAdministrativeToSection(DepartmentVm admin, DepartmentSection current)
+        /// <summary>Migration 116: null stays null; otherwise the id must be an ACTIVE section of the current company.</summary>
+        private int? ValidSectionId(int? sectionId)
         {
-            var adminIn = DepartmentSectionHelper.Normalize(admin.Section) == current;
+            if (!sectionId.HasValue || sectionId.Value <= 0)
+            {
+                return null;
+            }
+
+            var section = OrganizationSectionService.LoadCatalog(_unitOfWork).Get(sectionId);
+            if (section == null || !section.IsActive)
+            {
+                throw new BusinessException("The chosen section was not found or is not active.");
+            }
+
+            return section.Id;
+        }
+
+        private static string FormatSectionId(int? sectionId)
+        {
+            return sectionId.HasValue ? sectionId.Value.ToString() : "-";
+        }
+
+        /// <summary>A unit's tree group: its section when the company knows it, else school-wide (null).</summary>
+        private static int? NormalizeSectionKey(int? sectionId, SectionCatalog catalog)
+        {
+            return sectionId.HasValue && catalog != null && catalog.Get(sectionId) != null ? sectionId : null;
+        }
+
+        private static DepartmentVm ProjectAdministrativeToSection(DepartmentVm admin, int? current, SectionCatalog catalog)
+        {
+            var adminIn = NormalizeSectionKey(admin.SectionId, catalog) == current;
             var kept = new List<DepartmentVm>();
             var changed = false;
             foreach (var child in admin.Children ?? new List<DepartmentVm>())
             {
                 var item = child;
-                var childIn = DepartmentSectionHelper.Normalize(child.Section) == current;
+                var childIn = NormalizeSectionKey(child.SectionId, catalog) == current;
                 if (child.DepartmentKind == DepartmentKind.SubDepartment)
                 {
                     var rooms = (child.Children ?? new List<DepartmentVm>())
-                        .Where(r => DepartmentSectionHelper.Normalize(r.Section) == current)
+                        .Where(r => NormalizeSectionKey(r.SectionId, catalog) == current)
                         .ToList();
                     if (!childIn && rooms.Count == 0)
                     {
@@ -305,7 +341,7 @@ namespace AssetManagement.Application.Services
                 Initials = AssetTagPrefixResolver.NormalizePrefix(entity.AssetTagPrefix),
                 StructuredTagsEnabled = AssetTagPrefixResolver.IsEnabled(settings)
             };
-            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings));
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings, OrganizationSectionService.LoadCatalog(_unitOfWork)));
             if (resolution != null)
             {
                 info.EffectivePrefix = resolution.Prefix;
@@ -339,7 +375,7 @@ namespace AssetManagement.Application.Services
                 rawInitials,
                 departments,
                 AssetTagPrefixResolver.GetTenantPrefix(settings),
-                AssetTagPrefixResolver.GetSectionPrefixes(settings),
+                AssetTagPrefixResolver.GetSectionPrefixLabels(OrganizationSectionService.LoadCatalog(_unitOfWork)),
                 isRoomKind,
                 current);
         }
@@ -355,7 +391,7 @@ namespace AssetManagement.Application.Services
                 rawInitials,
                 departments,
                 AssetTagPrefixResolver.GetTenantPrefix(settings),
-                AssetTagPrefixResolver.GetSectionPrefixes(settings));
+                AssetTagPrefixResolver.GetSectionPrefixLabels(OrganizationSectionService.LoadCatalog(_unitOfWork)));
         }
 
         private string RequireRoomTagInitials(string rawInitials, IList<Department> departments)
@@ -367,7 +403,7 @@ namespace AssetManagement.Application.Services
                 rawInitials,
                 departments,
                 AssetTagPrefixResolver.GetTenantPrefix(settings),
-                AssetTagPrefixResolver.GetSectionPrefixes(settings));
+                AssetTagPrefixResolver.GetSectionPrefixLabels(OrganizationSectionService.LoadCatalog(_unitOfWork)));
             if (!check.IsValid)
             {
                 throw new BusinessException(check.Error);
@@ -497,10 +533,7 @@ namespace AssetManagement.Application.Services
 
             var oldKind = entity.DepartmentKind;
             var oldParentId = entity.ParentDepartmentId;
-            var oldSection = entity.Section;
-            var oldPrepHead = entity.PrepHeadUserId;
-            var oldSeniorHead = entity.SeniorHeadUserId;
-            var oldKgHead = entity.KgHeadUserId;
+            var oldSection = entity.SectionId;
             entity.Name = model.Name;
             entity.Code = model.Code;
             entity.Description = model.Description;
@@ -508,11 +541,11 @@ namespace AssetManagement.Application.Services
             entity.DepartmentKind = model.DepartmentKind;
             entity.IsRequisitionTarget = model.IsRequisitionTarget;
             entity.IsActive = model.IsActive;
-            // Section: a null (field not posted) leaves the stored value alone, so a form that omits it can never
-            // silently turn a Prep unit back into Senior school.
-            if (model.Section.HasValue)
+            // Migration 116: the section is only changed when the form carried the Section box, so a form that omits it
+            // can never silently move a unit out of its section. Null = school-wide.
+            if (model.SectionFieldPosted)
             {
-                entity.Section = model.Section.Value;
+                entity.SectionId = ValidSectionId(model.SectionId);
             }
 
             if (model.DepartmentKind == DepartmentKind.Grade)
@@ -541,21 +574,6 @@ namespace AssetManagement.Application.Services
                 entity.RoomCustodianUserId = null;
             }
 
-            // Migration 107: one head per section (Prep / Senior school), any active user whatever their role.
-            // Classrooms and rooms never carry heads (they take their department's).
-            if (DepartmentSectionHeads.CanHaveSectionHeads(model.DepartmentKind))
-            {
-                entity.PrepHeadUserId = string.IsNullOrWhiteSpace(model.PrepHeadUserId) ? null : model.PrepHeadUserId.Trim();
-                entity.SeniorHeadUserId = string.IsNullOrWhiteSpace(model.SeniorHeadUserId) ? null : model.SeniorHeadUserId.Trim();
-                entity.KgHeadUserId = string.IsNullOrWhiteSpace(model.KgHeadUserId) ? null : model.KgHeadUserId.Trim();
-            }
-            else
-            {
-                entity.PrepHeadUserId = null;
-                entity.SeniorHeadUserId = null;
-                entity.KgHeadUserId = null;
-            }
-
             if (flowConfigurable)
             {
                 DepartmentRequisitionApprovalSettingsHelper.ApplyToDepartment(entity, model);
@@ -572,13 +590,13 @@ namespace AssetManagement.Application.Services
             _unitOfWork.ExecuteInTransaction(() =>
             {
                 repository.Update(entity);
-                if (entity.DepartmentKind == DepartmentKind.Grade && entity.Section != oldSection)
+                if (entity.DepartmentKind == DepartmentKind.Grade && entity.SectionId != oldSection)
                 {
                     // A grade's classes are its streams: the ones still on the grade's old section follow it.
                     foreach (var classRow in allDepartments.Where(x =>
                         x.ParentDepartmentId == entity.Id
                         && x.DepartmentKind == DepartmentKind.Class
-                        && x.Section == oldSection))
+                        && x.SectionId == oldSection))
                     {
                         var follower = repository.GetById(classRow.Id);
                         if (follower == null)
@@ -586,7 +604,7 @@ namespace AssetManagement.Application.Services
                             continue;
                         }
 
-                        follower.Section = entity.Section;
+                        follower.SectionId = entity.SectionId;
                         follower.UpdatedAt = now;
                         repository.Update(follower);
                         sectionFollowers.Add(follower);
@@ -616,32 +634,23 @@ namespace AssetManagement.Application.Services
                 auditOld.Add("Kind=" + oldKind + ";ParentId=" + (oldParentId.HasValue ? oldParentId.Value.ToString() : "-"));
             }
 
-            if (oldSection != entity.Section)
+            if (oldSection != entity.SectionId)
             {
-                auditOld.Add("Section=" + oldSection);
-            }
-
-            var headsChanged = !string.Equals(oldPrepHead ?? string.Empty, entity.PrepHeadUserId ?? string.Empty, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(oldSeniorHead ?? string.Empty, entity.SeniorHeadUserId ?? string.Empty, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(oldKgHead ?? string.Empty, entity.KgHeadUserId ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-            if (headsChanged)
-            {
-                auditOld.Add("PrepHead=" + (oldPrepHead ?? "-") + ";SeniorHead=" + (oldSeniorHead ?? "-") + ";KgHead=" + (oldKgHead ?? "-"));
+                auditOld.Add("SectionId=" + FormatSectionId(oldSection));
             }
 
             WriteDepartmentAudit(
                 "Departments.Edit",
                 entity.Id.ToString(),
                 auditOld.Count > 0 ? string.Join(";", auditOld) : null,
-                (oldSection != entity.Section ? entity.Name + ";Section=" + entity.Section : entity.Name)
-                    + (headsChanged ? ";PrepHead=" + (entity.PrepHeadUserId ?? "-") + ";SeniorHead=" + (entity.SeniorHeadUserId ?? "-") + ";KgHead=" + (entity.KgHeadUserId ?? "-") : string.Empty));
+                oldSection != entity.SectionId ? entity.Name + ";SectionId=" + FormatSectionId(entity.SectionId) : entity.Name);
             foreach (var follower in sectionFollowers)
             {
                 WriteDepartmentAudit(
                     "Departments.Edit",
                     follower.Id.ToString(),
-                    "Section=" + oldSection,
-                    follower.Name + ";Section=" + follower.Section + ";Reason=Section change on grade " + entity.Name);
+                    "SectionId=" + FormatSectionId(oldSection),
+                    follower.Name + ";SectionId=" + FormatSectionId(follower.SectionId) + ";Reason=Section change on Year " + entity.Name);
             }
 
             foreach (var moved in movedChildren)
@@ -859,11 +868,9 @@ namespace AssetManagement.Application.Services
                 guard.EnsureUserInOrganization(organizationId, model.RoomCustodianUserId, "Room custodian", "Departments.Edit", nameof(Department), entityId);
             }
 
-            if (DepartmentSectionHeads.CanHaveSectionHeads(model.DepartmentKind))
+            if (model.SectionFieldPosted && model.SectionId.HasValue)
             {
-                guard.EnsureUserInOrganization(organizationId, model.PrepHeadUserId, "Head (Prep)", "Departments.Edit", nameof(Department), entityId);
-                guard.EnsureUserInOrganization(organizationId, model.SeniorHeadUserId, "Head (Senior school)", "Departments.Edit", nameof(Department), entityId);
-                guard.EnsureUserInOrganization(organizationId, model.KgHeadUserId, "Head (KG)", "Departments.Edit", nameof(Department), entityId);
+                ValidSectionId(model.SectionId);
             }
 
             var custom = flowConfigurable
@@ -935,7 +942,7 @@ namespace AssetManagement.Application.Services
                 ParentDepartmentId = parent.Id,
                 DepartmentKind = DepartmentKind.SubDepartment,
                 IsRequisitionTarget = true,
-                Section = model.Section ?? parent.Section,
+                SectionId = ValidSectionId(model.SectionId) ?? parent.SectionId,
                 IsActive = true,
                 CreatedAt = now
             };
@@ -982,7 +989,7 @@ namespace AssetManagement.Application.Services
                     AssetTagPrefix = independentTagInitials,
                     DepartmentKind = DepartmentKind.Room,
                     IsRequisitionTarget = model.IsRequisitionTarget,
-                    Section = DepartmentSectionHelper.Normalize(model.Section),
+                    SectionId = ValidSectionId(model.SectionId),
                     RoomCustodianUserId = string.IsNullOrWhiteSpace(model.RoomCustodianUserId) ? null : model.RoomCustodianUserId.Trim(),
                     IsActive = true,
                     CreatedAt = now
@@ -1030,7 +1037,7 @@ namespace AssetManagement.Application.Services
                 AssetTagPrefix = roomTagInitials,
                 DepartmentKind = DepartmentKind.Room,
                 IsRequisitionTarget = true,
-                Section = model.Section ?? parent.Section,
+                SectionId = ValidSectionId(model.SectionId) ?? parent.SectionId,
                 RoomCustodianUserId = string.IsNullOrWhiteSpace(model.RoomCustodianUserId) ? null : model.RoomCustodianUserId.Trim(),
                 IsActive = true,
                 CreatedAt = now
@@ -1053,7 +1060,7 @@ namespace AssetManagement.Application.Services
                 Description = model.Description,
                 DepartmentKind = DepartmentKind.Administrative,
                 IsRequisitionTarget = model.IsRequisitionTarget,
-                Section = DepartmentSectionHelper.Normalize(model.Section),
+                SectionId = ValidSectionId(model.SectionId),
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
             };
@@ -1082,11 +1089,11 @@ namespace AssetManagement.Application.Services
 
             var grade = model.GradeNumber.Value;
             var now = DateTime.UtcNow;
-            var gradeEntity = EnsureGradeParent(grade, now, DepartmentSectionHelper.Normalize(model.Section));
+            var gradeEntity = EnsureGradeParent(grade, now, ValidSectionId(model.SectionId));
             var firstClassId = 0;
             foreach (var stream in streams)
             {
-                var classEntity = BuildClassEntity(grade, stream, gradeEntity.Id, now, gradeEntity.Section);
+                var classEntity = BuildClassEntity(grade, stream, gradeEntity.Id, now, gradeEntity.SectionId);
                 _unitOfWork.Repository<Department>().Add(classEntity);
                 _unitOfWork.SaveChanges();
                 WriteDepartmentAudit("Departments.Create", classEntity.Id.ToString(), null, classEntity.Name);
@@ -1137,7 +1144,7 @@ namespace AssetManagement.Application.Services
                 Description = string.IsNullOrWhiteSpace(model.Description) ? name + " container" : model.Description.Trim(),
                 DepartmentKind = DepartmentKind.Grade,
                 IsRequisitionTarget = false,
-                Section = DepartmentSectionHelper.Normalize(model.Section),
+                SectionId = ValidSectionId(model.SectionId),
                 SortOrder = model.SortOrder,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
@@ -1146,7 +1153,7 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<Department>().Add(entity);
             _unitOfWork.SaveChanges();
             InvalidateDepartmentCache();
-            WriteDepartmentAudit("Departments.Create", entity.Id.ToString(), null, entity.Name + ";Section=" + entity.Section);
+            WriteDepartmentAudit("Departments.Create", entity.Id.ToString(), null, entity.Name + ";SectionId=" + (entity.SectionId.HasValue ? entity.SectionId.Value.ToString() : "-"));
             return entity.Id;
         }
 
@@ -1168,7 +1175,7 @@ namespace AssetManagement.Application.Services
             {
                 var guard = NewReferenceGuard();
                 guard.EnsureDepartmentInOrganization(
-                    classOrganizationId.Value, model.ParentDepartmentId, "Grade", "Departments.CreateClass", nameof(Department), null);
+                    classOrganizationId.Value, model.ParentDepartmentId, "Year", "Departments.CreateClass", nameof(Department), null);
                 guard.EnsureUserInOrganization(
                     classOrganizationId.Value, model.ClassTeacherUserId, "Class teacher", "Departments.CreateClass", nameof(Department), null);
             }
@@ -1220,7 +1227,7 @@ namespace AssetManagement.Application.Services
                 AssetTagPrefix = classTagInitials,
                 DepartmentKind = DepartmentKind.Class,
                 IsRequisitionTarget = true,
-                Section = model.Section ?? grade.Section,
+                SectionId = ValidSectionId(model.SectionId) ?? grade.SectionId,
                 ClassTeacherUserId = string.IsNullOrWhiteSpace(model.ClassTeacherUserId) ? null : model.ClassTeacherUserId.Trim(),
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
@@ -1229,7 +1236,7 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<Department>().Add(entity);
             _unitOfWork.SaveChanges();
             InvalidateDepartmentCache();
-            WriteDepartmentAudit("Departments.Create", entity.Id.ToString(), null, entity.Name + ";Section=" + entity.Section);
+            WriteDepartmentAudit("Departments.Create", entity.Id.ToString(), null, entity.Name + ";SectionId=" + (entity.SectionId.HasValue ? entity.SectionId.Value.ToString() : "-"));
             return entity.Id;
         }
 
@@ -1275,7 +1282,7 @@ namespace AssetManagement.Application.Services
             var firstId = 0;
             for (var grade = from; grade <= to; grade++)
             {
-                var gradeEntity = EnsureGradeParent(grade, now, DepartmentSectionHelper.Normalize(model.Section));
+                var gradeEntity = EnsureGradeParent(grade, now, ValidSectionId(model.SectionId));
                 foreach (var stream in streams)
                 {
                     var code = SchoolClassCodeHelper.BuildClassDepartmentCode(grade, stream);
@@ -1285,7 +1292,7 @@ namespace AssetManagement.Application.Services
                         continue;
                     }
 
-                    var classEntity = BuildClassEntity(grade, stream, gradeEntity.Id, now, gradeEntity.Section);
+                    var classEntity = BuildClassEntity(grade, stream, gradeEntity.Id, now, gradeEntity.SectionId);
                     _unitOfWork.Repository<Department>().Add(classEntity);
                     _unitOfWork.SaveChanges();
                     WriteDepartmentAudit("Departments.Create", classEntity.Id.ToString(), null, classEntity.Name);
@@ -1300,7 +1307,7 @@ namespace AssetManagement.Application.Services
             return firstId;
         }
 
-        private Department EnsureGradeParent(int grade, DateTime now, DepartmentSection section)
+        private Department EnsureGradeParent(int grade, DateTime now, int? section)
         {
             var gradeCode = SchoolClassCodeHelper.BuildGradeDepartmentCode(grade);
             var existing = _unitOfWork.Repository<Department>().GetAll()
@@ -1314,10 +1321,10 @@ namespace AssetManagement.Application.Services
             {
                 Name = SchoolClassCodeHelper.BuildGradeDepartmentName(grade),
                 Code = gradeCode,
-                Description = "Grade " + grade + " container",
+                Description = "Year " + grade + " container",
                 DepartmentKind = DepartmentKind.Grade,
                 IsRequisitionTarget = false,
-                Section = section,
+                SectionId = section,
                 IsActive = true,
                 CreatedAt = now
             };
@@ -1328,7 +1335,7 @@ namespace AssetManagement.Application.Services
             return gradeEntity;
         }
 
-        private Department BuildClassEntity(int grade, string stream, int parentId, DateTime now, DepartmentSection section)
+        private Department BuildClassEntity(int grade, string stream, int parentId, DateTime now, int? section)
         {
             var entity = new Department
             {
@@ -1338,7 +1345,7 @@ namespace AssetManagement.Application.Services
                 ParentDepartmentId = parentId,
                 DepartmentKind = DepartmentKind.Class,
                 IsRequisitionTarget = true,
-                Section = section,
+                SectionId = section,
                 IsActive = true,
                 CreatedAt = now
             };
@@ -1391,7 +1398,7 @@ namespace AssetManagement.Application.Services
             }
         }
 
-        private static Department BuildEntity(DepartmentVm model)
+        private Department BuildEntity(DepartmentVm model)
         {
             return new Department
             {
@@ -1402,7 +1409,7 @@ namespace AssetManagement.Application.Services
                 DepartmentKind = model.DepartmentKind,
                 IsRequisitionTarget = model.IsRequisitionTarget,
                 IsActive = model.IsActive,
-                Section = DepartmentSectionHelper.Normalize(model.Section),
+                SectionId = ValidSectionId(model.SectionId),
                 SortOrder = model.SortOrder
             };
         }
@@ -1442,11 +1449,7 @@ namespace AssetManagement.Application.Services
                 RoomCustodianUserId = entity.RoomCustodianUserId,
                 PurchaseOrderRaiserRoleId = entity.PurchaseOrderRaiserRoleId,
                 PurchaseOrderRaiserUserId = entity.PurchaseOrderRaiserUserId,
-                Section = entity.Section,
-                SortOrder = entity.SortOrder,
-                PrepHeadUserId = entity.PrepHeadUserId,
-                SeniorHeadUserId = entity.SeniorHeadUserId,
-                KgHeadUserId = entity.KgHeadUserId
+                SectionId = entity.SectionId
             };
         }
 
@@ -1474,10 +1477,17 @@ namespace AssetManagement.Application.Services
                 .ToDictionary(g => g.Key, g => g.First().Name);
 
             var personLabels = BuildPurchaseOrderRaiserPersonLabels(walkById.Values);
+            var sectionCatalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            var sectionOrder = sectionCatalog.Ordered(false).Select(x => x.Id).ToList();
             var result = new List<DepartmentVm>(list.Count);
             foreach (var entity in list)
             {
                 var model = MapDepartment(entity);
+                // Migration 116: label + company order of the unit's section (unknown / none = after every section).
+                model.SectionLabel = sectionCatalog.Label(entity.SectionId);
+                model.SectionSortKey = entity.SectionId.HasValue && sectionOrder.Contains(entity.SectionId.Value)
+                    ? sectionOrder.IndexOf(entity.SectionId.Value)
+                    : int.MaxValue;
                 ApplyEffectiveFlowFields(model, entity, getById, orgDefault, roleLookup);
                 ApplyEffectivePurchaseOrderRaiser(model, entity, getById, orgDefault, roleLookup, personLabels);
                 result.Add(model);

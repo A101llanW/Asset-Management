@@ -1,39 +1,40 @@
 ﻿using System.Data.SqlClient;
 using AssetManagement.Application.ViewModels;
-using AssetManagement.Domain.Enums;
 using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Web.Helpers;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Assets
 {
-    /// <summary>Section filter on the asset register (list, counts, room groups) and in the list defaults.</summary>
+    /// <summary>Section filter on the asset register (list, counts, room groups) and in the list defaults (migration 116: company section ids).</summary>
     [TestFixture]
     public class AssetSectionFilterTests
     {
         [Test]
-        public void BuildWhereClause_WithoutSection_HasNoSectionPredicate_SoNothingChanges()
+        public void BuildWhereClause_WithoutSection_HasNoSectionFilter_SoNothingChanges()
         {
-            Assert.IsFalse(AssetQueryService.BuildWhereClause(null).Contains("Section"));
-            Assert.IsFalse(AssetQueryService.BuildWhereClause(new AssetFilterVm()).Contains("Section"));
+            Assert.IsFalse(AssetQueryService.BuildWhereClause(null).Contains("@FilterSection"));
+            Assert.IsFalse(AssetQueryService.BuildWhereClause(new AssetFilterVm()).Contains("@FilterSection"));
         }
 
-        [TestCase(DepartmentSection.Prep, 1)]
-        [TestCase(DepartmentSection.SeniorSchool, 0)]
-        public void BuildWhereClause_WithSection_FiltersByTheAssetsDepartmentSection_InTheSameTenant(DepartmentSection section, int value)
+        [TestCase(7)]
+        [TestCase(42)]
+        public void BuildWhereClause_WithSection_FiltersByTheUnitsSectionOrItsSubGroups_InTheSameTenant(int sectionId)
         {
-            var filter = new AssetFilterVm { Section = section };
+            var filter = new AssetFilterVm { Section = sectionId };
             var where = AssetQueryService.BuildWhereClause(filter);
 
             StringAssert.Contains("a.[DepartmentId] IN (SELECT sd.[Id] FROM [Department] sd", where);
             StringAssert.Contains("sd.[OrganizationId] = a.[OrganizationId]", where);
-            StringAssert.Contains("sd.[Section] = @FilterSection", where);
-            StringAssert.DoesNotContain("Prep", where, "the value is a parameter, never inlined");
+            StringAssert.Contains("sd.[SectionId] = @FilterSection", where);
+            StringAssert.Contains("sg.[ParentSectionId] = @FilterSection", where, "a section includes its sub-groups");
+            StringAssert.Contains("sg.[OrganizationId] = a.[OrganizationId]", where, "sub-groups of the same company only");
+            StringAssert.DoesNotContain(sectionId.ToString(), where, "the value is a parameter, never inlined");
 
             using (var command = new SqlCommand())
             {
                 AssetQueryService.AddFilterParameters(command, filter);
-                Assert.AreEqual(value, command.Parameters["@FilterSection"].Value);
+                Assert.AreEqual(sectionId, command.Parameters["@FilterSection"].Value);
             }
         }
 
@@ -51,9 +52,9 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void SectionFilter_IsKeptTogetherWithTheOtherFilters()
         {
-            var where = AssetQueryService.BuildWhereClause(new AssetFilterVm { Section = DepartmentSection.Prep, DepartmentId = 5 });
+            var where = AssetQueryService.BuildWhereClause(new AssetFilterVm { Section = 3, DepartmentId = 5 });
             StringAssert.Contains("a.[DepartmentId] = @FilterDepartmentId", where);
-            StringAssert.Contains("sd.[Section] = @FilterSection", where);
+            StringAssert.Contains("sd.[SectionId] = @FilterSection", where);
             StringAssert.Contains("a.[OrganizationId] = @OrganizationId", where);
         }
 
@@ -65,10 +66,10 @@ namespace AssetManagement.Tests.Assets
             var plain = ListRoleDefaultsHelper.ApplyAssetListDefaults(new AssetFilterVm(), user, true, false);
             Assert.AreEqual(9, plain.DepartmentId, "existing behaviour is unchanged");
 
-            var sectioned = ListRoleDefaultsHelper.ApplyAssetListDefaults(new AssetFilterVm { Section = DepartmentSection.Prep }, user, true, false);
+            var sectioned = ListRoleDefaultsHelper.ApplyAssetListDefaults(new AssetFilterVm { Section = 4 }, user, true, false);
             Assert.IsFalse(sectioned.DepartmentId.HasValue);
             Assert.IsNull(sectioned.CustodianUserId);
-            Assert.AreEqual(DepartmentSection.Prep, sectioned.Section);
+            Assert.AreEqual(4, sectioned.Section);
         }
     }
 }

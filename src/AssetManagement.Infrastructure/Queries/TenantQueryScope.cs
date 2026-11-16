@@ -17,6 +17,9 @@ namespace AssetManagement.Infrastructure.Queries
 
         public bool IncludeClassDepartmentAssets { get; private set; }
 
+        /// <summary>Migration 116: the user id when they see whole sections (head / deputy with the switch on); else null.</summary>
+        public string SectionScopeUserId { get; private set; }
+
         public static TenantQueryScope Resolve(IOrganizationScopeService organizationScope, IDepartmentScopeService departmentScope)
         {
             if (organizationScope == null)
@@ -43,13 +46,15 @@ namespace AssetManagement.Infrastructure.Queries
                 && !bypassesDepartmentScope
                 && departmentScope.IncludesClassDepartmentAssets;
 
+            var sectionScope = departmentScope as ISectionVisibilityScope;
             return new TenantQueryScope
             {
                 OrganizationId = organizationId.Value,
                 DepartmentId = departmentId,
                 BypassesDepartmentScope = bypassesDepartmentScope,
                 DenyDepartmentScope = denyDepartmentScope,
-                IncludeClassDepartmentAssets = includeClassDepartmentAssets
+                IncludeClassDepartmentAssets = includeClassDepartmentAssets,
+                SectionScopeUserId = sectionScope != null && !bypassesDepartmentScope ? sectionScope.SectionScopeUserId : null
             };
         }
 
@@ -83,7 +88,8 @@ namespace AssetManagement.Infrastructure.Queries
                 BypassesDepartmentScope,
                 DenyDepartmentScope,
                 DepartmentId,
-                IncludeClassDepartmentAssets);
+                IncludeClassDepartmentAssets,
+                SectionScopeUserId);
         }
     }
 }

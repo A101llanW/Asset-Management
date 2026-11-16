@@ -4,13 +4,14 @@ using System.Linq;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.DTOs;
+using AssetManagement.Application.Helpers;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Enums;
 
 namespace AssetManagement.Application.Services
 {
-    public class DepartmentScopeService : IDepartmentScopeService
+    public class DepartmentScopeService : IDepartmentScopeService, ISectionVisibilityScope
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserContext _currentUser;
@@ -22,6 +23,7 @@ namespace AssetManagement.Application.Services
         private Role _role;
         private bool? _includesClassDepartmentAssets;
         private bool? _bypassesDepartmentScope;
+        private List<int> _sectionScopeDepartmentIds;
 
         public DepartmentScopeService(
             IUnitOfWork unitOfWork,
@@ -126,6 +128,59 @@ namespace AssetManagement.Application.Services
             }
         }
 
+        /// <summary>Migration 116: see <see cref="ISectionVisibilityScope"/>.</summary>
+        public string SectionScopeUserId
+        {
+            get
+            {
+                return HasWholeSectionVisibility() ? (_currentUser == null ? null : _currentUser.UserId) : null;
+            }
+        }
+
+        /// <summary>Migration 116: units of every section the user sees in full (head / deputy with the per-person switch on).</summary>
+        public IList<int> SectionScopeDepartmentIds
+        {
+            get
+            {
+                if (_sectionScopeDepartmentIds == null)
+                {
+                    _sectionScopeDepartmentIds = ResolveSectionScopeDepartmentIds();
+                }
+
+                return _sectionScopeDepartmentIds;
+            }
+        }
+
+        private bool _wholeSection;
+
+        private bool HasWholeSectionVisibility()
+        {
+            return SectionScopeDepartmentIds != null && _wholeSection;
+        }
+
+        private List<int> ResolveSectionScopeDepartmentIds()
+        {
+            _wholeSection = false;
+            var userId = _currentUser == null ? null : _currentUser.UserId;
+            if (string.IsNullOrWhiteSpace(userId) || _unitOfWork == null || BypassesDepartmentScope)
+            {
+                return new List<int>();
+            }
+
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            var sectionIds = SectionVisibilityRules.VisibleSectionIds(catalog, userId);
+            if (sectionIds.Count == 0)
+            {
+                return new List<int>();
+            }
+
+            _wholeSection = true;
+#pragma warning disable 618
+            var departments = _unitOfWork.Repository<Department>().GetAll().ToList();
+#pragma warning restore 618
+            return departments.Where(x => x.SectionId.HasValue && sectionIds.Contains(x.SectionId.Value)).Select(x => x.Id).ToList();
+        }
+
         public IQueryable<Asset> ApplyAssetScope(IQueryable<Asset> query)
         {
             if (query == null)
@@ -139,16 +194,23 @@ namespace AssetManagement.Application.Services
             }
 
             var departmentId = ScopedDepartmentId;
+            var sectionIds = SectionScopeDepartmentIds.Select(x => (int?)x).ToList();
             if (!departmentId.HasValue)
             {
-                return query.Where(x => false);
+                return sectionIds.Count > 0 ? query.Where(x => sectionIds.Contains(x.DepartmentId)) : query.Where(x => false);
             }
 
             if (IncludesClassDepartmentAssets)
             {
                 return query.Where(x =>
                     x.DepartmentId == departmentId.Value
+                    || sectionIds.Contains(x.DepartmentId)
                     || (x.DepartmentId.HasValue && IsClassDepartmentId(x.DepartmentId.Value)));
+            }
+
+            if (sectionIds.Count > 0)
+            {
+                return query.Where(x => x.DepartmentId == departmentId.Value || sectionIds.Contains(x.DepartmentId));
             }
 
             return query.Where(x => x.DepartmentId == departmentId.Value);
@@ -167,16 +229,23 @@ namespace AssetManagement.Application.Services
             }
 
             var departmentId = ScopedDepartmentId;
+            var sectionIds = SectionScopeDepartmentIds.ToList();
             if (!departmentId.HasValue)
             {
-                return query.Where(x => false);
+                return sectionIds.Count > 0 ? query.Where(x => sectionIds.Contains(x.Id)) : query.Where(x => false);
             }
 
             if (IncludesClassDepartmentAssets)
             {
                 return query.Where(x =>
                     x.Id == departmentId.Value
+                    || sectionIds.Contains(x.Id)
                     || (x.IsActive && x.DepartmentKind == DepartmentKind.Class));
+            }
+
+            if (sectionIds.Count > 0)
+            {
+                return query.Where(x => x.Id == departmentId.Value || sectionIds.Contains(x.Id));
             }
 
             return query.Where(x => x.Id == departmentId.Value);
@@ -196,6 +265,11 @@ namespace AssetManagement.Application.Services
         public void EnsureCanAccessAsset(Asset asset)
         {
             if (asset == null || BypassesDepartmentScope)
+            {
+                return;
+            }
+
+            if (asset.DepartmentId.HasValue && SectionScopeDepartmentIds.Contains(asset.DepartmentId.Value))
             {
                 return;
             }
@@ -234,7 +308,7 @@ namespace AssetManagement.Application.Services
 
         public void EnsureCanAccessDepartment(Department department)
         {
-            if (department == null || BypassesDepartmentScope)
+            if (department == null || BypassesDepartmentScope || SectionScopeDepartmentIds.Contains(department.Id))
             {
                 return;
             }
@@ -260,7 +334,7 @@ namespace AssetManagement.Application.Services
 
         public void EnsureCanAccessDepartmentId(int departmentId)
         {
-            if (BypassesDepartmentScope)
+            if (BypassesDepartmentScope || SectionScopeDepartmentIds.Contains(departmentId))
             {
                 return;
             }

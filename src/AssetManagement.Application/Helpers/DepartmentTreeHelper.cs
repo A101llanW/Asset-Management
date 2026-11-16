@@ -204,7 +204,7 @@ namespace AssetManagement.Application.Helpers
                 .ToDictionary(g => g.Key, g => SortSiblings(g).ToList());
             var roots = list
                 .Where(x => !displayParent(x).HasValue || !lookup.ContainsKey(displayParent(x).Value))
-                .OrderBy(x => DepartmentSectionHelper.Rank(x.Section))
+                .OrderBy(x => x.SectionSortKey)
                 .ThenBy(x => RootRank(x.DepartmentKind))
                 .ThenBy(x => x.DepartmentKind == DepartmentKind.Grade ? DepartmentSectionHelper.EffectiveSortNumber(x.SortOrder, x.Code) : 0)
                 .ThenBy(x => x.DepartmentKind == DepartmentKind.Grade ? (x.Code ?? x.Name) : x.Name, StringComparer.OrdinalIgnoreCase)

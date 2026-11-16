@@ -440,7 +440,7 @@ namespace AssetManagement.Tests.Assets
                 FilterRoomId = Examinations,
                 Status = AssetStatus.InStore,
                 Search = "chair",
-                Section = DepartmentSection.SeniorSchool,
+                Section = 3,
                 UnassignedOnly = true
             });
 
@@ -448,7 +448,7 @@ namespace AssetManagement.Tests.Assets
             StringAssert.Contains("a.[DepartmentId] IN (@FilterUnitIds0)", where);
             StringAssert.Contains("a.[CurrentStatus] = @Status", where);
             StringAssert.Contains("a.[AssetTag] LIKE @SearchPrefix", where);
-            StringAssert.Contains("sd.[Section] = @FilterSection", where);
+            StringAssert.Contains("sd.[SectionId] = @FilterSection", where);
             StringAssert.Contains("a.[CurrentCustodianId] IS NULL", where);
             using (var command = new SqlCommand())
             {

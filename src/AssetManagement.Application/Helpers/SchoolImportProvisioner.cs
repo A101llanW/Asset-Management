@@ -597,7 +597,7 @@ namespace AssetManagement.Application.Helpers
                 {
                     Name = SchoolClassCodeHelper.BuildGradeDepartmentName(grade),
                     Code = gradeCode,
-                    Description = "Grade " + grade + " container",
+                    Description = "Year " + grade + " container",
                     OrganizationId = organizationId,
                     DepartmentKind = DepartmentKind.Grade,
                     IsRequisitionTarget = false,

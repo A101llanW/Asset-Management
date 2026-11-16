@@ -313,11 +313,12 @@ namespace AssetManagement.Application.Services
 
             var departmentIds = freeUnits.Where(x => x.DepartmentId.HasValue).Select(x => x.DepartmentId.Value).Distinct().ToArray();
             var sections = departmentIds.Length == 0
-                ? new Dictionary<int, DepartmentSection>()
+                ? new Dictionary<int, int?>()
                 : _unitOfWork.Repository<Department>().Find(x => departmentIds.Contains(x.Id))
                     .Where(x => x.OrganizationId == organizationId)
                     .GroupBy(x => x.Id)
-                    .ToDictionary(g => g.Key, g => g.First().Section);
+                    .ToDictionary(g => g.Key, g => g.First().SectionId);
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
             // One line per linked sub-type (by its own name, so the user knows what to look for) and section.
             var hints = new List<string>();
             foreach (var subTypeGroup in freeUnits.GroupBy(x => x.AssetSubTypeId.Value)
@@ -326,14 +327,14 @@ namespace AssetManagement.Application.Services
             {
                 var bySection = subTypeGroup.Units.Select(x =>
                 {
-                    DepartmentSection section;
+                    int? section;
                     return x.DepartmentId.HasValue && sections.TryGetValue(x.DepartmentId.Value, out section)
-                        ? (DepartmentSection?)section
+                        ? section
                         : null;
                 })
                 .GroupBy(x => x)
-                .Select(g => new KeyValuePair<DepartmentSection?, int>(g.Key, g.Count()));
-                hints.AddRange(AssetSubTypeLinkRules.BuildStockHints(ownFree, subTypeGroup.Name, bySection));
+                .Select(g => new KeyValuePair<int?, int>(g.Key, g.Count()));
+                hints.AddRange(AssetSubTypeLinkRules.BuildStockHints(ownFree, subTypeGroup.Name, bySection, catalog));
             }
 
             return hints;

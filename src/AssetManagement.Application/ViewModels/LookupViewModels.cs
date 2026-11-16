@@ -82,35 +82,23 @@ namespace AssetManagement.Application.ViewModels
 
         public IList<DepartmentVm> Children { get; set; } = new List<DepartmentVm>();
 
-        /// <summary>School section (migration 106). Null on a posted form = leave the stored value unchanged.</summary>
+        /// <summary>Migration 116: company section of this unit. Null = school-wide (no section).</summary>
         [Display(Name = "Section")]
-        public DepartmentSection? Section { get; set; }
+        public int? SectionId { get; set; }
 
-        /// <summary>Grades only: explicit sort number. Null = derive from the code (G05 = 5; Prep G00 = 0).</summary>
+        /// <summary>Migration 116: true when the Edit form carried the Section box (otherwise the stored value is kept).</summary>
+        public bool SectionFieldPosted { get; set; }
+
+        /// <summary>Migration 116: display label of the section ("Senior School / O levels"); null = none.</summary>
+        public string SectionLabel { get; set; }
+
+        /// <summary>Migration 116: position of the section in the company's order (int.MaxValue = no section).</summary>
+        public int SectionSortKey { get; set; } = int.MaxValue;
+
+        /// <summary>Years only: explicit sort number. Null = derive from the code (G05 = 5).</summary>
         [Range(0, 999)]
         [Display(Name = "Sort number")]
         public int? SortOrder { get; set; }
-
-        /// <summary>Migration 107: head for the Prep section (any active user, whatever their role). Null = not set (fallback).</summary>
-        [StringLength(128)]
-        [Display(Name = "Head (Prep)")]
-        public string PrepHeadUserId { get; set; }
-
-        public string PrepHeadName { get; set; }
-
-        /// <summary>Migration 107: head for the Senior school section (any active user, whatever their role). Null = not set (fallback).</summary>
-        [StringLength(128)]
-        [Display(Name = "Head (Senior school)")]
-        public string SeniorHeadUserId { get; set; }
-
-        public string SeniorHeadName { get; set; }
-
-        /// <summary>Migration 111: head for the KG section (any active user, whatever their role). Null = not set (fallback).</summary>
-        [StringLength(128)]
-        [Display(Name = "Head (KG)")]
-        public string KgHeadUserId { get; set; }
-
-        public string KgHeadName { get; set; }
     }
 
     public class DepartmentChildMoveVm
@@ -226,11 +214,11 @@ namespace AssetManagement.Application.ViewModels
         [StringLength(128)]
         public string ClassTeacherUserId { get; set; }
 
-        /// <summary>School section for the new unit (migration 106). Null = same as the parent, else Senior school.</summary>
+        /// <summary>Migration 116: company section for the new unit. Null = same as the parent (or the Year), else none.</summary>
         [Display(Name = "Section")]
-        public DepartmentSection? Section { get; set; }
+        public int? SectionId { get; set; }
 
-        /// <summary>Grade create only: optional sort number. Null = derive from the code (G05 = 5).</summary>
+        /// <summary>Year create only: optional sort number. Null = derive from the code (G05 = 5).</summary>
         [Range(0, 999)]
         [Display(Name = "Sort number")]
         public int? SortOrder { get; set; }
@@ -240,8 +228,11 @@ namespace AssetManagement.Application.ViewModels
     {
         public string Title { get; set; }
 
-        /// <summary>Which school section this card belongs to (Prep cards come first).</summary>
-        public DepartmentSection SectionGroup { get; set; }
+        /// <summary>Migration 116: the company section this card belongs to (null = school-wide), in the company's order.</summary>
+        public int? SectionGroupId { get; set; }
+
+        /// <summary>Heading for <see cref="SectionGroupId"/> ("School-wide (no section)" for null).</summary>
+        public string SectionGroupLabel { get; set; }
 
         public IList<DepartmentVm> Items { get; set; } = new List<DepartmentVm>();
     }

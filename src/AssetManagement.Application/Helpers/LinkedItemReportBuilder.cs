@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AssetManagement.Application.ViewModels;
-using AssetManagement.Domain.Enums;
 
 namespace AssetManagement.Application.Helpers
 {
@@ -25,15 +24,22 @@ namespace AssetManagement.Application.Helpers
         public string LinkedWith { get; set; }
 
         public bool IsLinked { get; set; }
-        public int Kg { get; set; }
-        public int Prep { get; set; }
-        public int Senior { get; set; }
+        /// <summary>Migration 116: units per TOP-LEVEL company section id (sub-groups roll up into their section).</summary>
+        public IDictionary<int, int> BySection { get; } = new Dictionary<int, int>();
+
+        /// <summary>Company custody (no unit) or a unit with no section (school-wide).</summary>
         public int NoSection { get; set; }
         public decimal TotalCost { get; set; }
 
         public int Total
         {
-            get { return Kg + Prep + Senior + NoSection; }
+            get { return BySection.Values.Sum() + NoSection; }
+        }
+
+        public int CountFor(int sectionId)
+        {
+            int value;
+            return BySection.TryGetValue(sectionId, out value) ? value : 0;
         }
     }
 
@@ -52,6 +58,17 @@ namespace AssetManagement.Application.Helpers
             IDictionary<int, LinkedItemSubTypeInfo> subTypes,
             IDictionary<int, AssetSubTypeLinkInfo> links,
             bool combine)
+        {
+            return Build(counts, subTypes, links, combine, null);
+        }
+
+        /// <summary>Migration 116: section columns come from the company's own sections (null catalog = by raw section id).</summary>
+        public static IList<LinkedItemReportRow> Build(
+            IEnumerable<SubTypeSectionCountVm> counts,
+            IDictionary<int, LinkedItemSubTypeInfo> subTypes,
+            IDictionary<int, AssetSubTypeLinkInfo> links,
+            bool combine,
+            SectionCatalog sections)
         {
             subTypes = subTypes ?? new Dictionary<int, LinkedItemSubTypeInfo>();
             links = links ?? new Dictionary<int, AssetSubTypeLinkInfo>();
@@ -100,7 +117,7 @@ namespace AssetManagement.Application.Helpers
                     memberNames[key].Add(subTypeName);
                 }
 
-                AddToSection(row, count.Section, count.Count);
+                AddToSection(row, count.SectionId, count.Count, sections);
                 row.TotalCost += count.TotalCost;
             }
 
@@ -118,26 +135,24 @@ namespace AssetManagement.Application.Helpers
                 .ToList();
         }
 
-        private static void AddToSection(LinkedItemReportRow row, DepartmentSection? section, int count)
+        private static void AddToSection(LinkedItemReportRow row, int? sectionId, int count, SectionCatalog sections)
         {
-            if (!section.HasValue)
+            int? key = sectionId;
+            if (sectionId.HasValue && sections != null)
+            {
+                var top = sections.TopLevel(sectionId);
+                key = top == null ? (int?)null : top.Id;
+            }
+
+            if (!key.HasValue)
             {
                 row.NoSection += count;
                 return;
             }
 
-            switch (section.Value)
-            {
-                case DepartmentSection.KG:
-                    row.Kg += count;
-                    break;
-                case DepartmentSection.Prep:
-                    row.Prep += count;
-                    break;
-                default:
-                    row.Senior += count;
-                    break;
-            }
+            int existing;
+            row.BySection.TryGetValue(key.Value, out existing);
+            row.BySection[key.Value] = existing + count;
         }
     }
 }

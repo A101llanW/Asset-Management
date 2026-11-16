@@ -56,7 +56,7 @@ namespace AssetManagement.Tests.Assets
                 new AssetFilterVm { AssetSubTypeId = 1 },
                 new AssetFilterVm { PurchaseRecordId = 2 },
                 new AssetFilterVm { Status = AssetStatus.InStore },
-                new AssetFilterVm { Section = DepartmentSection.Prep },
+                new AssetFilterVm { Section = 2 },
                 new AssetFilterVm { UnassignedOnly = true },
                 new AssetFilterVm { MissingSubTypeOnly = true },
                 new AssetFilterVm { CustodianUserId = "u1" },

@@ -21,6 +21,9 @@ namespace AssetManagement.Application.ViewModels
         public IList<ReportLookupVm> Departments { get; set; } = new List<ReportLookupVm>();
 
         public IList<ReportLookupVm> Categories { get; set; } = new List<ReportLookupVm>();
+
+        /// <summary>Migration 116: the company's active sections (sub-groups as "Section / Sub-group"); empty = no Section filter.</summary>
+        public IList<ReportLookupVm> Sections { get; set; } = new List<ReportLookupVm>();
     }
 
     public class ReportDefinitionVm
@@ -72,8 +75,8 @@ namespace AssetManagement.Application.ViewModels
 
         public int? DepartmentId { get; set; }
 
-        /// <summary>School section filter (Prep / Senior school). Null = all sections. Combines (AND) with the department filter.</summary>
-        public DepartmentSection? Section { get; set; }
+        /// <summary>Migration 116: company section id filter (a section includes its sub-groups). Null = all. Combines (AND) with the department filter.</summary>
+        public int? Section { get; set; }
 
         public int? CategoryId { get; set; }
 

@@ -423,7 +423,7 @@ namespace AssetManagement.Application.Services
                 .ToDictionary(g => g.Key, g => g.First().SettingValue, StringComparer.OrdinalIgnoreCase);
             var structured = AssetTagPrefixResolver.IsEnabled(settings);
             var departments = _unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
-            var options = AssetTagPrefixResolver.GetOptions(settings);
+            var options = AssetTagPrefixResolver.GetOptions(settings, OrganizationSectionService.LoadCatalog(_unitOfWork));
             foreach (var id in ids)
             {
                 Department department;

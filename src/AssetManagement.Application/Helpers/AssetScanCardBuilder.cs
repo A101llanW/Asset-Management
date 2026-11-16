@@ -59,11 +59,11 @@ namespace AssetManagement.Application.Helpers
                 card.Rows.Add(new AssetScanCardRow("location-" + level.Kind.ToString().ToLowerInvariant(), KindLabel(level.Kind), GradeDisplay.ToYear(level.Name.Trim())));
             }
 
-            // QA Q7.2 (2026-10-27): the Section row is shown for every asset with a department, also when the
-            // tenant has no active Prep units yet (the asset then reads "Senior school").
-            if (lookup.DepartmentId.HasValue)
+            // Migration 116: the Section row is shown only when the company uses sections; a unit with no section reads
+            // "School-wide (no section)".
+            if (lookup.DepartmentId.HasValue && lookup.OrganizationUsesSections)
             {
-                card.Rows.Add(new AssetScanCardRow("section", "Section", DepartmentSectionHelper.Label(lookup.Section)));
+                card.Rows.Add(new AssetScanCardRow("section", "Section", string.IsNullOrWhiteSpace(lookup.SectionLabel) ? SectionCatalog.NoSectionLabel : lookup.SectionLabel));
             }
 
             AddIfSet(card.Rows, "category", "Category", JoinNonBlank(lookup.CategoryName, lookup.AssetTypeName, lookup.AssetSubTypeName));

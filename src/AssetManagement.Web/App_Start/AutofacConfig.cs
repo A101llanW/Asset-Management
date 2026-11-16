@@ -114,6 +114,7 @@ namespace AssetManagement.Web.App_Start
             builder.RegisterType<RoleTemplateService>().As<IRoleTemplateService>().InstancePerHttpRequest();
             builder.RegisterType<PermissionService>().As<IPermissionService>().InstancePerHttpRequest();
             builder.RegisterType<DepartmentService>().As<IDepartmentService>().InstancePerHttpRequest();
+            builder.RegisterType<OrganizationSectionService>().As<IOrganizationSectionService>().InstancePerHttpRequest(); // migration 116
             builder.RegisterType<SupplierService>().As<ISupplierService>().InstancePerHttpRequest();
             builder.RegisterType<SupplierCatalogService>().As<ISupplierCatalogService>().InstancePerHttpRequest();
             builder.RegisterType<AssignmentService>().As<IAssignmentService>().InstancePerHttpRequest();

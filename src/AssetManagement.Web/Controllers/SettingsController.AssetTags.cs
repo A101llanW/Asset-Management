@@ -63,24 +63,6 @@ namespace AssetManagement.Web.Controllers
                 ModelState.AddModelError("TenantPrefix", "Use letters, digits and hyphens only.");
             }
 
-            var prepPrefix = AssetTagPrefixResolver.NormalizePrefix(model.PrepPrefix);
-            if (!string.IsNullOrWhiteSpace(model.PrepPrefix) && prepPrefix == null)
-            {
-                ModelState.AddModelError("PrepPrefix", "Prep prefix: use letters, digits and hyphens only.");
-            }
-
-            var seniorPrefix = AssetTagPrefixResolver.NormalizePrefix(model.SeniorPrefix);
-            if (!string.IsNullOrWhiteSpace(model.SeniorPrefix) && seniorPrefix == null)
-            {
-                ModelState.AddModelError("SeniorPrefix", "Senior school prefix: use letters, digits and hyphens only.");
-            }
-
-            var kgPrefix = AssetTagPrefixResolver.NormalizePrefix(model.KgPrefix);
-            if (!string.IsNullOrWhiteSpace(model.KgPrefix) && kgPrefix == null)
-            {
-                ModelState.AddModelError("KgPrefix", "KG prefix: use letters, digits and hyphens only.");
-            }
-
             var departmentRepository = UnitOfWork.Repository<Department>();
             var departments = departmentRepository.GetAll().ToDictionary(x => x.Id);
             var postedRows = PostedTagRows(model, departments);
@@ -100,9 +82,6 @@ namespace AssetManagement.Web.Controllers
                 var invalid = BuildAssetTagSettings(postedRows);
                 invalid.Enabled = model.Enabled;
                 invalid.TenantPrefix = model.TenantPrefix;
-                invalid.PrepPrefix = model.PrepPrefix;
-                invalid.SeniorPrefix = model.SeniorPrefix;
-                invalid.KgPrefix = model.KgPrefix;
                 invalid.UseDepartmentSegment = model.UseDepartmentSegment;
                 invalid.UseSubDepartmentSegment = model.UseSubDepartmentSegment;
                 invalid.UseRoomSegment = model.UseRoomSegment;
@@ -113,11 +92,6 @@ namespace AssetManagement.Web.Controllers
             var settings = ApprovalWorkflowSettingsHelper.ToDictionary(settingRepository.GetAll());
             UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.EnabledSettingKey, model.Enabled.ToString(), "Generate structured PREFIX-NNN asset tags from the tenant-wide prefix or the segment switches.");
             UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.TenantPrefixSettingKey, tenantPrefix ?? string.Empty, "Tenant-wide asset tag prefix used when no department/sub-department/room override applies. Blank = derived DEPT-ROOM.");
-            var previousSectionPrefixes = AssetTagPrefixResolver.GetSectionPrefixes(
-                settings.ToDictionary(x => x.Key, x => x.Value == null ? null : x.Value.SettingValue, StringComparer.OrdinalIgnoreCase));
-            UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.PrepPrefixSettingKey, prepPrefix ?? string.Empty, "Asset tag prefix for Prep units (used with the room, e.g. PP-GALA-001). Blank = no Prep prefix. Overrides on a department/room still win.");
-            UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.SeniorPrefixSettingKey, seniorPrefix ?? string.Empty, "Asset tag prefix for Senior school units. Blank = no Senior school prefix (existing behaviour).");
-            UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.KgPrefixSettingKey, kgPrefix ?? string.Empty, "Asset tag prefix for KG (Kindergarten) units (used with the room). Blank = no KG prefix. Overrides on a department/room still win.");
             UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.UseDepartmentSegmentSettingKey, model.UseDepartmentSegment.ToString(), "Derived asset tags include the top-department segment unless a department/sub-department/room says otherwise (rel1018b).");
             UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.UseSubDepartmentSegmentSettingKey, model.UseSubDepartmentSegment.ToString(), "Derived asset tags include the sub-department segment unless a node says otherwise (rel1018b).");
             UpsertSetting(settingRepository, settings, AssetTagPrefixResolver.UseRoomSegmentSettingKey, model.UseRoomSegment.ToString(), "Derived asset tags include the room segment unless a node says otherwise (rel1018b).");
@@ -158,9 +132,6 @@ namespace AssetManagement.Web.Controllers
                 AssetTagPrefixResolver.TenantPrefixSettingKey,
                 null,
                 "enabled=" + model.Enabled + "; tenant=" + (tenantPrefix ?? "(derived)")
-                    + "; prepPrefix=" + (prepPrefix ?? "(none)") + " (was " + (previousSectionPrefixes.ContainsKey(DepartmentSection.Prep) ? previousSectionPrefixes[DepartmentSection.Prep] : "none") + ")"
-                    + "; seniorPrefix=" + (seniorPrefix ?? "(none)") + " (was " + (previousSectionPrefixes.ContainsKey(DepartmentSection.SeniorSchool) ? previousSectionPrefixes[DepartmentSection.SeniorSchool] : "none") + ")"
-                    + "; kgPrefix=" + (kgPrefix ?? "(none)") + " (was " + (previousSectionPrefixes.ContainsKey(DepartmentSection.KG) ? previousSectionPrefixes[DepartmentSection.KG] : "none") + ")"
                     + "; segments(D/S/R)=" + model.UseDepartmentSegment + "/" + model.UseSubDepartmentSegment + "/" + model.UseRoomSegment
                     + "; overrides=" + (changes.Count == 0 ? "unchanged" : string.Join(", ", changes)));
             TempData["SuccessMessage"] = "Asset tag prefix settings saved. Existing tags are unchanged; new assets use the new prefix.";
@@ -190,7 +161,7 @@ namespace AssetManagement.Web.Controllers
                 return Json(new { ok = true, enabled = false, nextTag = "(structured tags are off)", source = "Tick \"Generate structured tags\" to preview the next tag" }, JsonRequestBehavior.AllowGet);
             }
 
-            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings));
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, AssetTagPrefixResolver.GetOptions(settings, LoadSectionCatalog()));
             var store = DependencyResolver.Current.GetService<IAssetTagSequenceStore>();
             var next = store == null ? 1 : store.PeekNext(organizationId.Value, resolution.Prefix);
             return Json(new
@@ -226,7 +197,7 @@ namespace AssetManagement.Web.Controllers
                     Code = x.Code,
                     ParentDepartmentId = x.ParentDepartmentId,
                     DepartmentKind = x.DepartmentKind,
-                    Section = x.Section,
+                    SectionId = x.SectionId,
                     IsActive = x.IsActive,
                     AssetTagPrefix = pending ? row.Override : x.AssetTagPrefix,
                     AssetTagUseDepartmentSegment = pending ? ParseTriState(row.UseDepartment) : x.AssetTagUseDepartmentSegment,
@@ -240,7 +211,8 @@ namespace AssetManagement.Web.Controllers
                 UseDepartmentSegment = model.UseDepartmentSegment,
                 UseSubDepartmentSegment = model.UseSubDepartmentSegment,
                 UseRoomSegment = model.UseRoomSegment,
-                SectionPrefixes = PostedSectionPrefixes(model)
+                // Migration 116: section prefixes are edited on Settings > Sections (saved values apply here).
+                SectionPrefixes = AssetTagPrefixResolver.GetSectionPrefixes(LoadSectionCatalog())
             };
             var rows = copies.Values.Where(x => x.IsActive).Select(x =>
             {
@@ -248,19 +220,6 @@ namespace AssetManagement.Web.Controllers
                 return new { id = x.Id, prefix = r.Prefix, source = r.Source + (r.SourceDepartmentName == null || r.SourceDepartmentId == x.Id ? string.Empty : " (" + r.SourceDepartmentName + ")") };
             }).ToList();
             return Json(new { ok = true, rows });
-        }
-
-        /// <summary>Section prefixes (Prep / Senior school) as typed on the unsaved form; blank or unusable = none for that section.</summary>
-        private static IDictionary<DepartmentSection, string> PostedSectionPrefixes(AssetTagSettingsVm model)
-        {
-            var result = new Dictionary<DepartmentSection, string>();
-            var prep = AssetTagPrefixResolver.NormalizePrefix(model.PrepPrefix);
-            var senior = AssetTagPrefixResolver.NormalizePrefix(model.SeniorPrefix);
-            if (prep != null) { result[DepartmentSection.Prep] = prep; }
-            if (senior != null) { result[DepartmentSection.SeniorSchool] = senior; }
-            var kg = AssetTagPrefixResolver.NormalizePrefix(model.KgPrefix);
-            if (kg != null) { result[DepartmentSection.KG] = kg; }
-            return result;
         }
 
         private static Dictionary<int, AssetTagOverrideRowVm> PostedTagRows(AssetTagSettingsVm model, IDictionary<int, Department> departments)
@@ -293,15 +252,15 @@ namespace AssetManagement.Web.Controllers
                 .ToDictionary(x => x.Key, x => x.Value == null ? null : x.Value.SettingValue, StringComparer.OrdinalIgnoreCase);
             var departments = UnitOfWork.Repository<Department>().GetAll().Where(x => x.IsActive).ToList();
             var byId = departments.ToDictionary(x => x.Id);
-            var options = AssetTagPrefixResolver.GetOptions(settings);
-            var sectionPrefixes = options.SectionPrefixes;
+            var sectionCatalog = LoadSectionCatalog();
+            var options = AssetTagPrefixResolver.GetOptions(settings, sectionCatalog);
             var model = new AssetTagSettingsVm
             {
                 Enabled = AssetTagPrefixResolver.IsEnabled(settings),
                 TenantPrefix = options.TenantPrefix,
-                PrepPrefix = sectionPrefixes.ContainsKey(DepartmentSection.Prep) ? sectionPrefixes[DepartmentSection.Prep] : null,
-                SeniorPrefix = sectionPrefixes.ContainsKey(DepartmentSection.SeniorSchool) ? sectionPrefixes[DepartmentSection.SeniorSchool] : null,
-                KgPrefix = sectionPrefixes.ContainsKey(DepartmentSection.KG) ? sectionPrefixes[DepartmentSection.KG] : null,
+                SectionPrefixes = sectionCatalog.Ordered(true)
+                    .Select(x => new AssetTagSectionPrefixVm { Label = sectionCatalog.Label(x.Id), Prefix = AssetTagPrefixResolver.NormalizePrefix(x.TagPrefix), InheritedPrefix = AssetTagPrefixResolver.NormalizePrefix(sectionCatalog.TagPrefixFor(x.Id)) })
+                    .ToList(),
                 UseDepartmentSegment = options.UseDepartmentSegment,
                 UseSubDepartmentSegment = options.UseSubDepartmentSegment,
                 UseRoomSegment = options.UseRoomSegment
