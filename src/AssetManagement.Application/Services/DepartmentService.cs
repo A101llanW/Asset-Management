@@ -1449,7 +1449,8 @@ namespace AssetManagement.Application.Services
                 RoomCustodianUserId = entity.RoomCustodianUserId,
                 PurchaseOrderRaiserRoleId = entity.PurchaseOrderRaiserRoleId,
                 PurchaseOrderRaiserUserId = entity.PurchaseOrderRaiserUserId,
-                SectionId = entity.SectionId
+                SectionId = entity.SectionId,
+                SortOrder = entity.SortOrder
             };
         }
 

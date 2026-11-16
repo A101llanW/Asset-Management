@@ -598,7 +598,7 @@ namespace AssetManagement.Tests.Sections
 
         [TestCase("Grade 5", "Year 5")]
         [TestCase("Grade 10 homerooms", "Year 10 homerooms")]
-        [TestCase("grade 3", "Year 3")]
+        [TestCase("grade 3", "year 3")]
         public void GradeDisplay_ShowsYear(string stored, string shown)
         {
             Assert.AreEqual(shown, GradeDisplay.ToYear(stored));

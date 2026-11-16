@@ -95,7 +95,8 @@ namespace AssetManagement.Application.Helpers
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(candidate.TagPrefix) && AssetTagPrefixResolver.NormalizePrefix(candidate.TagPrefix) == null)
+            if (!string.IsNullOrWhiteSpace(candidate.TagPrefix)
+                && (!Regex.IsMatch(candidate.TagPrefix.Trim(), "^[A-Za-z0-9-]+$") || AssetTagPrefixResolver.NormalizePrefix(candidate.TagPrefix) == null))
             {
                 errors.Add("Tag prefix can only use letters, digits and hyphens.");
             }

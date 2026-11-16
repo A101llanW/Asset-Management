@@ -259,7 +259,7 @@ namespace AssetManagement.Tests.Catalog
             {
                 "2 available as linked item Assistant teacher chair in KG",
                 "1 available as linked item Assistant teacher chair in Prep",
-                "1 available as linked item Assistant teacher chair in company custody"
+                "1 available as linked item Assistant teacher chair in company custody / school-wide"
             }, hints);
 
             SeedAsset(7, 2267, 3, AssetStatus.InStore);

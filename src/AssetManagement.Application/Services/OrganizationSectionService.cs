@@ -145,7 +145,7 @@ namespace AssetManagement.Application.Services
                 Name = SectionRules.NormalizeName(model.Name),
                 DisplayOrder = model.DisplayOrder,
                 IsActive = model.IsActive,
-                TagPrefix = string.IsNullOrWhiteSpace(model.TagPrefix) ? null : AssetTagPrefixResolver.NormalizePrefix(model.TagPrefix) ?? model.TagPrefix.Trim(),
+                TagPrefix = string.IsNullOrWhiteSpace(model.TagPrefix) ? null : (System.Text.RegularExpressions.Regex.IsMatch(model.TagPrefix.Trim(), "^[A-Za-z0-9-]+$") ? AssetTagPrefixResolver.NormalizePrefix(model.TagPrefix) : null) ?? model.TagPrefix.Trim(),
                 HeadUserId = Blank(model.HeadUserId),
                 DeputyHeadUserId = Blank(model.DeputyHeadUserId),
                 HeadSeesAllAssets = model.HeadSeesAllAssets,
