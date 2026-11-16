@@ -47,13 +47,17 @@ FROM [dbo].[PurchaseRequest] WHERE [IsActive] = 1 AND [ApprovalStatus] = 1;
 
 # Every column that can hold a Department id: all foreign keys to Department(Id) plus the non-FK int
 # "...DepartmentId" columns (AssetCustodyEvent From/To, AssetTagRenameBatch.ScopeDepartmentId,
-# PurchaseRequest.TargetDepartmentId, Users.DepartmentId, ...). Bak_* snapshot tables are ignored.
-REFCOLS = """INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName])
-SELECT DISTINCT s.[name], t.[name], c.[name]
+# PurchaseRequest.TargetDepartmentId, Users.DepartmentId, ...).
+# Allan 2026-11-16: only AUDIT HISTORY is ignored. AuditLog stores the unit as text (EntityId NVARCHAR), so it never
+# appears here and its old rows that point at the deleted unit are kept as history. Every other reference counts,
+# including the Bak_* snapshot tables: those are listed with Snapshot = 1, are NEVER repointed (they are frozen
+# copies), and any row in them that still points at the unit makes 02 report FAIL and 03b THROW (nothing deleted).
+REFCOLS = """INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
-WHERE t.[is_ms_shipped] = 0 AND t.[name] NOT LIKE N'Bak[_]%' AND c.[system_type_id] = 56
+WHERE t.[is_ms_shipped] = 0 AND t.[name] <> N'AuditLog' AND c.[system_type_id] = 56
   AND (c.[name] LIKE N'%DepartmentId'
        OR EXISTS (SELECT 1 FROM sys.foreign_key_columns fc
                   WHERE fc.[parent_object_id] = c.[object_id] AND fc.[parent_column_id] = c.[column_id]

@@ -14,6 +14,8 @@
 --   2. KG Year: the given id, else the company's Year with code KG, else a new one (copy of the deleted unit's settings).
 --   3. Unit to delete (if any): every reference (all FKs to Department + non-FK ...DepartmentId columns, which
 --      also moves its child classes) is repointed to the KG Year; THROW if any reference remains; then it is deleted.
+--      Only AuditLog history is ignored (it keeps its old rows for the unit). A Bak_ snapshot row that points at the
+--      unit is never repointed: 03b refuses before the transaction (and the post-move count would THROW anyway).
 --   4. Department.SectionId by plan (Years + their units, Year N homerooms groups, KG, units by id); the rest stay
 --      school-wide (NULL): Bursary, Transport, Admin, shared rooms.
 --   5. Stored names: Grade N -> Year N, Grade N homerooms -> Year N homerooms, Grade N container -> Year N container,
@@ -77,7 +79,7 @@ DECLARE @delCode NVARCHAR(80) = NULL;
 DECLARE @delName NVARCHAR(400) = NULL;
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
 DECLARE @refSql NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
@@ -203,16 +205,31 @@ FROM [dbo].[LabelPrintBatchItem];
 SELECT @snapBefore = @snapBefore + N';PrintBatches=' + CAST(COUNT(*) AS NVARCHAR(20)) FROM [dbo].[LabelPrintBatch];
 SELECT @snapBefore = @snapBefore + N';OpenRequisitions=' + CAST(COUNT(*) AS NVARCHAR(20))
 FROM [dbo].[PurchaseRequest] WHERE [IsActive] = 1 AND [ApprovalStatus] = 1;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName])
-SELECT DISTINCT s.[name], t.[name], c.[name]
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
-WHERE t.[is_ms_shipped] = 0 AND t.[name] NOT LIKE N'Bak[_]%' AND c.[system_type_id] = 56
+WHERE t.[is_ms_shipped] = 0 AND t.[name] <> N'AuditLog' AND c.[system_type_id] = 56
   AND (c.[name] LIKE N'%DepartmentId'
        OR EXISTS (SELECT 1 FROM sys.foreign_key_columns fc
                   WHERE fc.[parent_object_id] = c.[object_id] AND fc.[parent_column_id] = c.[column_id]
                     AND fc.[referenced_object_id] = OBJECT_ID(N'dbo.Department')));
+DELETE FROM @refCounts;
+SELECT @refSql = STRING_AGG(CAST(N'SELECT N''' + [TableName] + N'.' + [ColumnName] + N''', COUNT(*) FROM '
+    + QUOTENAME([SchemaName]) + N'.' + QUOTENAME([TableName]) + N' WHERE ' + QUOTENAME([ColumnName]) + N' = @id' AS NVARCHAR(MAX)), N' UNION ALL ')
+FROM @refCols;
+IF @refSql IS NOT NULL AND @delId IS NOT NULL
+    INSERT INTO @refCounts ([ColumnRef], [Rows]) EXEC sp_executesql @refSql, N'@id INT', @id = @delId;
+INSERT INTO @problems
+SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
+FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
+IF EXISTS (SELECT 1 FROM @problems)
+BEGIN
+    DECLARE @pb NVARCHAR(2000) = LEFT((SELECT STRING_AGG(CAST([Problem] AS NVARCHAR(MAX)), N' | ') FROM @problems), 2000);
+    RAISERROR(N'03b NOT RUN: %s', 16, 1, @pb);
+    RETURN;
+END
 
 BEGIN TRANSACTION;
 
@@ -260,7 +277,7 @@ END
 IF @delId IS NOT NULL
 BEGIN
     DECLARE @repoint NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(N'UPDATE ' + QUOTENAME([SchemaName]) + N'.' + QUOTENAME([TableName]) + N' SET ' + QUOTENAME([ColumnName])
-        + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols);
+        + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols WHERE [Snapshot] = 0);
     EXEC sp_executesql @repoint, N'@new INT, @old INT, @n INT OUTPUT', @new = @kgFound, @old = @delId, @n = @refsMoved OUTPUT;
     SELECT @moved = COUNT(*) FROM [dbo].[Department] d JOIN @delChildren c ON c.[Id] = d.[Id] WHERE d.[ParentDepartmentId] = @kgFound;
     UPDATE d SET d.[UpdatedAt] = @now FROM [dbo].[Department] d JOIN @delChildren c ON c.[Id] = d.[Id];

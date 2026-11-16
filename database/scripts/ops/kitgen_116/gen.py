@@ -72,7 +72,7 @@ def config(v):
     return '\n'.join(o) + '\n'
 
 DECLS = """DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
 DECLARE @refSql NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
@@ -129,6 +129,12 @@ FROM [dbo].[Department] d
 WHERE d.[OrganizationId] = @org AND d.[DepartmentKind] IN (1, 3)
   AND (d.[Name] LIKE N'Grade [0-9]' OR d.[Name] LIKE N'Grade [0-9][0-9]' OR d.[Name] LIKE N'Grade [0-9] homerooms' OR d.[Name] LIKE N'Grade [0-9][0-9] homerooms')
   AND EXISTS (SELECT 1 FROM [dbo].[Department] x WHERE x.[OrganizationId] = @org AND x.[Id] <> d.[Id] AND x.[Name] = N'Year ' + SUBSTRING(d.[Name], 7, 400));
+"""
+
+# A Bak_* snapshot row still pointing at the unit to delete: never repointed, so the delete must refuse.
+BAKREFS = """INSERT INTO @problems
+SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
+FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
 """
 
 PLAN = """DELETE FROM @planRaw;
@@ -208,7 +214,7 @@ BEGIN
 END
 IF @sectionsNow > 0
     INSERT INTO @problems VALUES (N'This company already has ' + CAST(@sectionsNow AS NVARCHAR(10)) + N' section(s) but no Migration116.Sections audit row');
-""" + VALIDATE + PLAN + PLAN_SUMMARY + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + SNAPSHOT.replace('{V}', 'snap') + """DECLARE @renames INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND (
+""" + VALIDATE + PLAN + PLAN_SUMMARY + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKREFS + SNAPSHOT.replace('{V}', 'snap') + """DECLARE @renames INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND (
     ([DepartmentKind] = 1 AND ([Name] LIKE N'Grade [0-9]' OR [Name] LIKE N'Grade [0-9][0-9]'))
     OR ([DepartmentKind] = 3 AND ([Name] LIKE N'Grade [0-9] homerooms' OR [Name] LIKE N'Grade [0-9][0-9] homerooms'))));
 DECLARE @gradeRooms INT = (SELECT COUNT(*) FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [DepartmentKind] IN (2, 4) AND [Name] LIKE N'Grade [0-9]%');
@@ -257,6 +263,8 @@ def change(name, v):
 --   2. KG Year: the given id, else the company's Year with code KG, else a new one (copy of the deleted unit's settings).
 --   3. Unit to delete (if any): every reference (all FKs to Department + non-FK ...DepartmentId columns, which
 --      also moves its child classes) is repointed to the KG Year; THROW if any reference remains; then it is deleted.
+--      Only AuditLog history is ignored (it keeps its old rows for the unit). A Bak_ snapshot row that points at the
+--      unit is never repointed: 03b refuses before the transaction (and the post-move count would THROW anyway).
 --   4. Department.SectionId by plan (Years + their units, Year N homerooms groups, KG, units by id); the rest stay
 --      school-wide (NULL): Bursary, Transport, Admin, shared rooms.
 --   5. Stored names: Grade N -> Year N, Grade N homerooms -> Year N homerooms, Grade N container -> Year N container,
@@ -291,7 +299,13 @@ BEGIN
     RAISERROR(N'03b NOT RUN: precheck problems: %s', 16, 1, @p);
     RETURN;
 END
-""" + SNAPSHOT.replace('{V}', 'snapBefore') + REFCOLS + """
+""" + SNAPSHOT.replace('{V}', 'snapBefore') + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + BAKREFS + """IF EXISTS (SELECT 1 FROM @problems)
+BEGIN
+    DECLARE @pb NVARCHAR(2000) = LEFT((SELECT STRING_AGG(CAST([Problem] AS NVARCHAR(MAX)), N' | ') FROM @problems), 2000);
+    RAISERROR(N'03b NOT RUN: %s', 16, 1, @pb);
+    RETURN;
+END
+
 BEGIN TRANSACTION;
 
 -- 1. Sections (top level, then sub-groups).
@@ -338,7 +352,7 @@ END
 IF @delId IS NOT NULL
 BEGIN
     DECLARE @repoint NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(N'UPDATE ' + QUOTENAME([SchemaName]) + N'.' + QUOTENAME([TableName]) + N' SET ' + QUOTENAME([ColumnName])
-        + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols);
+        + N' = @new WHERE ' + QUOTENAME([ColumnName]) + N' = @old; SET @n = @n + @@ROWCOUNT;' AS NVARCHAR(MAX)), N' ') FROM @refCols WHERE [Snapshot] = 0);
     EXEC sp_executesql @repoint, N'@new INT, @old INT, @n INT OUTPUT', @new = @kgFound, @old = @delId, @n = @refsMoved OUTPUT;
     SELECT @moved = COUNT(*) FROM [dbo].[Department] d JOIN @delChildren c ON c.[Id] = d.[Id] WHERE d.[ParentDepartmentId] = @kgFound;
     UPDATE d SET d.[UpdatedAt] = @now FROM [dbo].[Department] d JOIN @delChildren c ON c.[Id] = d.[Id];
@@ -448,6 +462,10 @@ SELECT TOP 1 @recorded = [NewValues] FROM [dbo].[AuditLog] WHERE [Action] = N'Mi
 """ + SNAPSHOT.replace('{V}', 'snap') + REFCOLS + COUNTREFS.replace('{ID}', 'delId') + """SELECT @kg = [Id] FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [Code] = @kgCode AND [DepartmentKind] = 1;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[SchemaMigrationHistory] WHERE [ScriptName] = N'116_OrganizationSection.sql') INSERT INTO @fail VALUES (N'history row 116');
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE [name] = N'FK_Department_OrganizationSection' AND [is_not_trusted] = 0) INSERT INTO @fail VALUES (N'trusted FK_Department_OrganizationSection');
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE [name] = N'CK_OrganizationSection_SubGroupNoOwnSettings' AND [is_not_trusted] = 0) INSERT INTO @fail VALUES (N'trusted CK_OrganizationSection_SubGroupNoOwnSettings (re-run 03a)');
+INSERT INTO @fail SELECT N'sub-group with own head / deputy / flags / tag prefix: ' + [Code] FROM [dbo].[OrganizationSection]
+WHERE [OrganizationId] = @org AND [ParentSectionId] IS NOT NULL
+  AND ([HeadUserId] IS NOT NULL OR [DeputyHeadUserId] IS NOT NULL OR [TagPrefix] IS NOT NULL OR [HeadSeesAllAssets] = 1 OR [DeputySeesAllAssets] = 1 OR [DeputyMayApproveWhenHeadAway] = 1 OR [HeadIsAway] = 1);
 IF @recorded IS NULL INSERT INTO @fail VALUES (N'Migration116.Sections audit row');
 IF @recorded IS NOT NULL AND CHARINDEX(N'Snapshot=' + @snap + N'|', @recorded) <> 1 INSERT INTO @fail VALUES (N'snapshot (assets / tag checksum / print history / open requisitions) differs from 03b: now ' + @snap);
 INSERT INTO @fail SELECT N'section missing: ' + s.[Code] FROM @sections s
@@ -663,4 +681,9 @@ if __name__ == '__main__':
         write(os.path.join(loc, name + '_03b_sections.sql'), change(name, v))
         write(os.path.join(loc, name + '_04_verify.sql'), verify(name, v))
     write(os.path.join(loc, 'SIM_00_setup_SCRATCH_ONLY.sql'), SIM_SETUP)
+    import roomnames
+    write(os.path.join(kit, '02c_precheck_unit_names.sql'), roomnames.precheck())
+    write(os.path.join(kit, '03c_unit_names.sql'), roomnames.change())
+    write(os.path.join(kit, '04c_verify_unit_names.sql'), roomnames.verify())
+    write(os.path.join(kit, 'rollback', '99c_ROLLBACK_unit_names_DO_NOT_RUN.sql'), roomnames.rollback())
     print('written', kit)

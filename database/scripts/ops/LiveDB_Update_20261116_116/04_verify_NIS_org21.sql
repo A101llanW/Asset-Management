@@ -63,7 +63,7 @@ DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (1616, N'GALAXYA'), (1617, N'GALAXYB'), (1618, N'GALAXYC'), (1619, N'JUNGLEA'), (1620, N'JUNGLEB'), (1621, N'FARMA'), (1622, N'FARMB'), (1623, N'RAINBOW');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
 DECLARE @refSql NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
@@ -86,12 +86,12 @@ FROM [dbo].[LabelPrintBatchItem];
 SELECT @snap = @snap + N';PrintBatches=' + CAST(COUNT(*) AS NVARCHAR(20)) FROM [dbo].[LabelPrintBatch];
 SELECT @snap = @snap + N';OpenRequisitions=' + CAST(COUNT(*) AS NVARCHAR(20))
 FROM [dbo].[PurchaseRequest] WHERE [IsActive] = 1 AND [ApprovalStatus] = 1;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName])
-SELECT DISTINCT s.[name], t.[name], c.[name]
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
-WHERE t.[is_ms_shipped] = 0 AND t.[name] NOT LIKE N'Bak[_]%' AND c.[system_type_id] = 56
+WHERE t.[is_ms_shipped] = 0 AND t.[name] <> N'AuditLog' AND c.[system_type_id] = 56
   AND (c.[name] LIKE N'%DepartmentId'
        OR EXISTS (SELECT 1 FROM sys.foreign_key_columns fc
                   WHERE fc.[parent_object_id] = c.[object_id] AND fc.[parent_column_id] = c.[column_id]
@@ -105,6 +105,10 @@ IF @refSql IS NOT NULL AND @delId IS NOT NULL
 SELECT @kg = [Id] FROM [dbo].[Department] WHERE [OrganizationId] = @org AND [Code] = @kgCode AND [DepartmentKind] = 1;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[SchemaMigrationHistory] WHERE [ScriptName] = N'116_OrganizationSection.sql') INSERT INTO @fail VALUES (N'history row 116');
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE [name] = N'FK_Department_OrganizationSection' AND [is_not_trusted] = 0) INSERT INTO @fail VALUES (N'trusted FK_Department_OrganizationSection');
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE [name] = N'CK_OrganizationSection_SubGroupNoOwnSettings' AND [is_not_trusted] = 0) INSERT INTO @fail VALUES (N'trusted CK_OrganizationSection_SubGroupNoOwnSettings (re-run 03a)');
+INSERT INTO @fail SELECT N'sub-group with own head / deputy / flags / tag prefix: ' + [Code] FROM [dbo].[OrganizationSection]
+WHERE [OrganizationId] = @org AND [ParentSectionId] IS NOT NULL
+  AND ([HeadUserId] IS NOT NULL OR [DeputyHeadUserId] IS NOT NULL OR [TagPrefix] IS NOT NULL OR [HeadSeesAllAssets] = 1 OR [DeputySeesAllAssets] = 1 OR [DeputyMayApproveWhenHeadAway] = 1 OR [HeadIsAway] = 1);
 IF @recorded IS NULL INSERT INTO @fail VALUES (N'Migration116.Sections audit row');
 IF @recorded IS NOT NULL AND CHARINDEX(N'Snapshot=' + @snap + N'|', @recorded) <> 1 INSERT INTO @fail VALUES (N'snapshot (assets / tag checksum / print history / open requisitions) differs from 03b: now ' + @snap);
 INSERT INTO @fail SELECT N'section missing: ' + s.[Code] FROM @sections s

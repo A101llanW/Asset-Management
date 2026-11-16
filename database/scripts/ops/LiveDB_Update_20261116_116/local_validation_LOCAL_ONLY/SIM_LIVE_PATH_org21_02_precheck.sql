@@ -62,7 +62,7 @@ DECLARE @delName NVARCHAR(400) = N'Prep';
 DECLARE @delChildren TABLE ([Id] INT PRIMARY KEY, [Code] NVARCHAR(80) NOT NULL);
 INSERT INTO @delChildren ([Id], [Code]) VALUES (3816, N'GALAXYA'), (3817, N'GALAXYB'), (3818, N'GALAXYC'), (3819, N'JUNGLEA'), (3820, N'JUNGLEB'), (3821, N'FARMA'), (3822, N'FARMB'), (3823, N'RAINBOW');
 DECLARE @problems TABLE ([Problem] NVARCHAR(400) NOT NULL);
-DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME);
+DECLARE @refCols TABLE ([SchemaName] SYSNAME, [TableName] SYSNAME, [ColumnName] SYSNAME, [Snapshot] BIT NOT NULL);
 DECLARE @refCounts TABLE ([ColumnRef] NVARCHAR(300), [Rows] INT);
 DECLARE @refSql NVARCHAR(MAX);
 DECLARE @planRaw TABLE ([DeptId] INT NOT NULL, [SectionCode] NVARCHAR(20) NOT NULL, [Source] NVARCHAR(40) NOT NULL);
@@ -180,12 +180,12 @@ FROM (
     FROM @plan p JOIN [dbo].[Department] d ON d.[Id] = p.[DeptId]
     LEFT JOIN (SELECT [DepartmentId], COUNT(*) AS [n] FROM [dbo].[Asset] WHERE [IsActive] = 1 GROUP BY [DepartmentId]) ac ON ac.[DepartmentId] = d.[Id]
     GROUP BY p.[SectionCode]) x;
-INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName])
-SELECT DISTINCT s.[name], t.[name], c.[name]
+INSERT INTO @refCols ([SchemaName], [TableName], [ColumnName], [Snapshot])
+SELECT DISTINCT s.[name], t.[name], c.[name], CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END
 FROM sys.columns c
 JOIN sys.tables t ON t.[object_id] = c.[object_id]
 JOIN sys.schemas s ON s.[schema_id] = t.[schema_id]
-WHERE t.[is_ms_shipped] = 0 AND t.[name] NOT LIKE N'Bak[_]%' AND c.[system_type_id] = 56
+WHERE t.[is_ms_shipped] = 0 AND t.[name] <> N'AuditLog' AND c.[system_type_id] = 56
   AND (c.[name] LIKE N'%DepartmentId'
        OR EXISTS (SELECT 1 FROM sys.foreign_key_columns fc
                   WHERE fc.[parent_object_id] = c.[object_id] AND fc.[parent_column_id] = c.[column_id]
@@ -196,6 +196,9 @@ SELECT @refSql = STRING_AGG(CAST(N'SELECT N''' + [TableName] + N'.' + [ColumnNam
 FROM @refCols;
 IF @refSql IS NOT NULL AND @delId IS NOT NULL
     INSERT INTO @refCounts ([ColumnRef], [Rows]) EXEC sp_executesql @refSql, N'@id INT', @id = @delId;
+INSERT INTO @problems
+SELECT N'Reference in a Bak_ snapshot table (never repointed; only AuditLog history is ignored, so the delete refuses): ' + [ColumnRef] + N'=' + CAST([Rows] AS NVARCHAR(10))
+FROM @refCounts WHERE [Rows] > 0 AND [ColumnRef] LIKE N'Bak[_]%';
 SELECT @snap = N'Assets=' + CAST(COUNT(*) AS NVARCHAR(20))
     + N';TagChecksum=' + CAST(ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM([Id], [AssetTag])), 0) AS NVARCHAR(20))
     + N';TagChars=' + CAST(ISNULL(SUM(CAST(LEN([AssetTag]) AS BIGINT)), 0) AS NVARCHAR(30))

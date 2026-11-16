@@ -59,6 +59,8 @@ namespace AssetManagement.Tests.Persistence
             StringAssert.Contains("FK_Department_OrganizationSection", sql);
             StringAssert.Contains("UX_OrganizationSection_Org_Code", sql);
             StringAssert.Contains("UX_OrganizationSection_Org_Name", sql);
+            StringAssert.Contains("CK_OrganizationSection_SubGroupNoOwnSettings", sql);
+            StringAssert.Contains("[ParentSectionId] IS NULL OR ([HeadUserId] IS NULL AND [DeputyHeadUserId] IS NULL AND [TagPrefix] IS NULL", sql);
 
             var executable = string.Join("\n", sql.Split('\n').Where(x => !x.TrimStart().StartsWith("--", StringComparison.Ordinal)));
             foreach (var banned in new[] { "DROP COLUMN", "DROP TABLE", "DELETE ", "TRUNCATE", "\nGO" })
@@ -78,7 +80,7 @@ namespace AssetManagement.Tests.Persistence
         public void EveryKitFile_FollowsTheConsoleRules_AndEndsInAResult()
         {
             var files = Directory.GetFiles(Kit(), "*.sql", SearchOption.AllDirectories);
-            Assert.GreaterOrEqual(files.Length, 17);
+            Assert.GreaterOrEqual(files.Length, 21);
             foreach (var f in files)
             {
                 var sql = File.ReadAllText(f);
@@ -96,7 +98,10 @@ namespace AssetManagement.Tests.Persistence
         {
             var readme = Read("README_RUN_ORDER.txt");
             foreach (var s in new[] { "01_backup.sql", "BACKUP_OK", "02_precheck_NIS_org21.sql", "READY", "03a_schema_116.sql", "116_SCHEMA_OK",
-                                      "03b_sections_NIS_org21.sql", "SECTIONS_116_OK", "04_verify_NIS_org21.sql", "ALL_PASS", "RESTORE", "BLOCKED" })
+                                      "03b_sections_NIS_org21.sql", "SECTIONS_116_OK", "04_verify_NIS_org21.sql", "ALL_PASS", "RESTORE", "BLOCKED",
+                                      "02c_precheck_unit_names.sql", "03c_unit_names.sql", "UNIT_NAMES_116_OK", "04c_verify_unit_names.sql",
+                                      "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql", "OFF by default", "Only AuditLog history is ignored",
+                                      "NEEDS ALLAN'S APPROVAL TO VALIDATE ON SCRATCH" })
             {
                 StringAssert.Contains(s, readme, s);
             }
@@ -113,6 +118,62 @@ namespace AssetManagement.Tests.Persistence
             StringAssert.Contains("THROW", sql);
             StringAssert.Contains("Migration116.Sections", sql);
             StringAssert.Contains("@org INT = 21", sql);
+        }
+
+        [Test]
+        public void DeleteGuard_IgnoresOnlyAuditHistory_AndRefusesOnBakSnapshotReferences()
+        {
+            foreach (var file in new[] { "02_precheck_NIS_org21.sql", "03b_sections_NIS_org21.sql", "04_verify_NIS_org21.sql" })
+            {
+                var sql = Read(file);
+                StringAssert.Contains("t.[name] <> N'AuditLog'", sql, file);
+                StringAssert.DoesNotContain("NOT LIKE N'Bak[_]%'", sql, file + ": Bak_ tables are counted");
+                StringAssert.Contains("CASE WHEN t.[name] LIKE N'Bak[_]%' THEN 1 ELSE 0 END", sql, file);
+            }
+
+            var change = Read("03b_sections_NIS_org21.sql");
+            StringAssert.Contains("FROM @refCols WHERE [Snapshot] = 0);", change, "Bak_ snapshot rows are never repointed");
+            StringAssert.Contains("Reference in a Bak_ snapshot table", change);
+            StringAssert.Contains("03b NOT RUN: %s", change);
+            StringAssert.Contains("THROW 51164", change, "any remaining reference after the move still throws");
+            StringAssert.Contains("Reference in a Bak_ snapshot table", Read("02_precheck_NIS_org21.sql"));
+            StringAssert.Contains("CK_OrganizationSection_SubGroupNoOwnSettings", Read("04_verify_NIS_org21.sql"));
+        }
+
+        [Test]
+        public void UnitNames03c_IsSetBasedById_Audited_GuardedAndNeverTouchesCodesOrTags()
+        {
+            var sql = Read("03c_unit_names.sql");
+            StringAssert.Contains("SET XACT_ABORT ON;", sql);
+            StringAssert.Contains("is_copy_only", sql);
+            StringAssert.Contains("LIKE N'Grade [0-9]%' THEN N'Year' + SUBSTRING(d.[Name], 6, 400)", sql);
+            StringAssert.Contains("REPLACE(d.[Description], N'Grade ', N'Year ')", sql);
+            StringAssert.Contains("JOIN @rn r ON r.[Id] = d.[Id]", sql, "by Id");
+            StringAssert.Contains("Migration116.UnitNames.Name", sql);
+            StringAssert.Contains("Migration116.UnitNames.Description", sql);
+            StringAssert.Contains("THROW 51175", sql, "snapshot (tags / print / requisitions / units) must not change");
+            StringAssert.Contains("THROW 51174", sql, "unit count / structure (codes) must not change");
+            StringAssert.Contains("Name collision", sql);
+            StringAssert.Contains("UNIT_NAMES_116_OK", sql);
+            StringAssert.DoesNotContain("[Code] =", sql.Replace("x.[Code]", string.Empty));
+            StringAssert.DoesNotContain("UPDATE [dbo].[Asset]", sql);
+            StringAssert.DoesNotContain("AssetTag] =", sql);
+
+            var pre = Read("02c_precheck_unit_names.sql");
+            StringAssert.Contains("READY", pre);
+            StringAssert.DoesNotContain("UPDATE ", pre);
+            StringAssert.DoesNotContain("INSERT INTO [dbo]", pre);
+
+            var verify = Read("04c_verify_unit_names.sql");
+            StringAssert.Contains("ALL_PASS", verify);
+            StringAssert.Contains("Grade text remains", verify);
+            StringAssert.Contains("unit count or structure changed since 03c", verify);
+            StringAssert.Contains("snapshot differs from 03c", verify);
+            StringAssert.DoesNotContain("UPDATE ", verify);
+
+            var rollback = Read("rollback", "99c_ROLLBACK_unit_names_DO_NOT_RUN.sql");
+            StringAssert.Contains("@confirm NVARCHAR(10) = N'NO'", rollback);
+            StringAssert.Contains("ROLLBACK_UNIT_NAMES_OK", rollback);
         }
 
         [Test]

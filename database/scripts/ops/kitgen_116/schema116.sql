@@ -6,6 +6,7 @@
 --      composite foreign key that can never point at another company's section.
 --      FK_OrganizationSection_Parent (ParentSectionId, OrganizationId) -> same company only.
 --      Head / deputy -> Users(Id). Visibility and approval flags default to 0 (off, head-only).
+--      CK_OrganizationSection_SubGroupNoOwnSettings: a sub-group has no head / deputy / flags / tag prefix of its own.
 --   2. Department.SectionId INT NULL (NULL = school-wide) + FK_Department_OrganizationSection
 --      (SectionId, OrganizationId) -> OrganizationSection(Id, OrganizationId) + IX_Department_Org_SectionId.
 --   3. SchemaMigrationHistory row.
@@ -66,6 +67,14 @@ BEGIN
     EXEC (N'CREATE UNIQUE NONCLUSTERED INDEX [UX_OrganizationSection_Org_Name] ON [dbo].[OrganizationSection] ([OrganizationId], [Name]);');
 END
 
+-- Sub-groups (ParentSectionId set) are grouping / filtering only (Allan 2026-11-16): no head, deputy, approval,
+-- visibility or tag prefix of their own; the parent section's apply. Added separately so a database that already
+-- has the table gets it too (WITH CHECK: refuses if an existing sub-group carries such a value).
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE [parent_object_id] = OBJECT_ID(N'dbo.OrganizationSection') AND [name] = N'CK_OrganizationSection_SubGroupNoOwnSettings')
+BEGIN
+    EXEC (N'ALTER TABLE [dbo].[OrganizationSection] WITH CHECK ADD CONSTRAINT [CK_OrganizationSection_SubGroupNoOwnSettings] CHECK ([ParentSectionId] IS NULL OR ([HeadUserId] IS NULL AND [DeputyHeadUserId] IS NULL AND [TagPrefix] IS NULL AND [HeadSeesAllAssets] = 0 AND [DeputySeesAllAssets] = 0 AND [DeputyMayApproveWhenHeadAway] = 0 AND [HeadIsAway] = 0));');
+END
+
 IF COL_LENGTH(N'dbo.Department', N'SectionId') IS NULL
 BEGIN
     ALTER TABLE [dbo].[Department] ADD [SectionId] INT NULL;
@@ -94,6 +103,7 @@ SELECT
     CASE WHEN OBJECT_ID(N'dbo.OrganizationSection', N'U') IS NOT NULL
               AND COL_LENGTH(N'dbo.Department', N'SectionId') IS NOT NULL
               AND EXISTS (SELECT 1 FROM sys.foreign_keys WHERE [name] = N'FK_Department_OrganizationSection' AND [is_not_trusted] = 0)
+              AND EXISTS (SELECT 1 FROM sys.check_constraints WHERE [name] = N'CK_OrganizationSection_SubGroupNoOwnSettings' AND [is_not_trusted] = 0)
               AND EXISTS (SELECT 1 FROM [dbo].[SchemaMigrationHistory] WHERE [ScriptName] = N'116_OrganizationSection.sql')
          THEN N'116_SCHEMA_OK' ELSE N'116_SCHEMA_INCOMPLETE' END AS RESULT,
     (SELECT COUNT(*) FROM sys.foreign_keys WHERE [name] LIKE N'FK[_]OrganizationSection[_]%' OR [name] = N'FK_Department_OrganizationSection') AS foreign_keys,
