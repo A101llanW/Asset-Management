@@ -2,7 +2,9 @@ LIVE DB CONSOLE PACKAGE — Optional_ProposedCsvCodes
 DO NOT RUN until Allan explicitly approves this exact change.
 LOCAL ONLY / STAGED ONLY. Nothing on live until that approval.
 
-Purpose: Optional. Apply proposed_room_codes_20261113.csv codes to active rooms/classes that still have no AssetTagPrefix, when the code is unique in the company. Rooms that already have a (different) code are left alone. Includes Test-WF org 13 and NIS org 21 rows from the local 13 Nov list. Idempotent.
+Purpose: Optional. Apply proposed_room_codes_20261113.csv codes to active Test-WF (org 13) rooms/classes that still have no AssetTagPrefix, when the code is unique in the company. Rooms that already have a (different) code are left alone. Idempotent.
+
+NIS org 21 is NOT in this package. Allan's chosen bare codes for NIS are in Optional_NisAllanCodes (use that package instead of the 13 Nov proposed ACA-/ENT- NIS codes).
 
 Run order (paste one file per batch into /NanoAssetSuite/Sys/Database as superadmin):
   1. 01_backup.sql              expected RESULT BACKUP_OK

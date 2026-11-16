@@ -3,7 +3,7 @@
 -- A failed guard uses RAISERROR + RETURN so nothing below it runs.
 -- The console does not show PRINT output; the last statement is a one-row RESULT.
 -- Console rules: do not use 'less-than' followed by a letter, and do not use ampersand-hash.
--- Purpose: apply proposed_room_codes_20261113.csv to empty unique active rooms
+-- Purpose: apply proposed_room_codes_20261113.csv Test-WF org 13 codes to empty unique active rooms (NIS is in Optional_NisAllanCodes)
 -- Expected RESULT: BACKUP_OK plus backup_file (and finished_server_time).
 -- Folder: SERVERPROPERTY('InstanceDefaultBackupPath'), fallback the default MSSQL Backup folder.
 -- Name: AssetManagementModuleDb_pre_ProposedCsvCodes_yyyyMMdd_HHmmss.bak (server time). Never overwrites (NOINIT; refuses a known path).
