@@ -1,5 +1,18 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-17 08:32 EAT - Razor fixes for sections views + combined Desktop\Publish kit (116 + 117) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No push, no PR, nothing on live. Follows the combined main merges (b7bcba6) and the STAGED 08:15 entry (cdc5c5b). :8095 throwaway smoke and :8080 publish are not done in this commit.
+- Razor compile fixes on local main (mechanical escaping only; no logic or design change):
+  - `27a4b031cff10c037422f04b580347723208aaa0`: `Views/Departments/Index.cshtml` `@section.SectionGroupLabel` -> `@(section.SectionGroupLabel)` (aspnet_compiler: unexpected "." after section keyword).
+  - `924d697ce427c7dc6aaad6f70747d8a0e2e0544d`: `Views/Settings/AssetTags.cshtml` `@if` -> `if` inside `@using (Html.BeginForm ...)` (aspnet_compiler: unexpected "if" after "@").
+- Scan: `git diff acaefc8..dfec311 --name-only -- '*.cshtml'` listed 14 views. A tighter scan of the initial code region of every `@using` block across 202 cshtml files found only the AssetTags `@if` (Index was already fixed). aspnet_compiler then passed with 0 errors.
+- Tests on `924d697` (EAT): Release 0 errors; vstest 2135 total / 2127 passed / 8 skipped / 0 failed. Focused TagInitials + RoomCode + catalog + OrganizationSection: 92 passed. Node 6 test files passed, 0 failed.
+- Desktop\Publish rebuilt from `924d697` after a successful aspnet_compiler run (exit 0). 332 files (was 328 on the acaefc8 kit; sections views added), no root Web.config, Views and Areas/Platform/Views web.configs kept, no App_Data, no secret-name or secret-content hits. Microsoft.Web.Infrastructure.dll SHA256 `FE18F4259C947C1FD6D74F1827370E72D7AD09AEFB4B720AF227333583E0169F`. AssetManagement.Web.dll SHA256 `0F6BE35720D1EB516404082D953A8A38A2D965E1E6306D6840611F3E3D724DD3`. Desktop\Publish.zip SHA256 `CEF4FC719907281B2344A56AA6A712F85E92F6FE522176BF552631041A7A9E3D` (4,463,656 bytes).
+- Previous kit preserved as Desktop\Publish_acaefc8 / Publish_acaefc8.zip (Web.dll SHA256 `E611DDF23D45482CBEF401EA9658F18734504FEB122291288999F9E3676E9C69` unchanged).
+- Local DB: 116 already applied, 117 already applied (backup `AssetManagementModuleDb_pre_117_20261117_081446.bak`). Live 116 and 117 kits still not run. feature/room-code-required stayed at `65f04cb`. feature/company-sections stayed at `dfec311` (the same two Razor typos remain on that branch; they were committed straight on local main).
+- NOT published to :8080 / IIS in this commit, no push, no PR. NIS / Test-WF data scripts still not run.
+
 ## 2026-11-17 08:15 EAT - combined local main: Departments.EditRoomCode (117) + company-managed sections (116) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No push, no PR, nothing on live. Desktop\Publish rebuild and the :8095 throwaway smoke follow this commit. :8080 is not done in this commit.
