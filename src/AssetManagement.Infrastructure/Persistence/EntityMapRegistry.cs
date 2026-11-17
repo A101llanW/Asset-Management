@@ -61,6 +61,7 @@ namespace AssetManagement.Infrastructure.Persistence
             Register(typeof(WebhookSubscription));
             Register(typeof(WebhookDelivery));
             Register(typeof(Organization));
+            Register(typeof(OrganizationSection)); // migration 116
             Register(typeof(OrganizationLicense));
             Register(typeof(OrganizationLicenseHistory));
             Register(typeof(TemporaryCredential), "TemporaryCredentials");
