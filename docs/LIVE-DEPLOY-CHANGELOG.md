@@ -1,5 +1,20 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-17 08:15 EAT - combined local main: Departments.EditRoomCode (117) + company-managed sections (116) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No push, no PR, nothing on live. Desktop\Publish rebuild and the :8095 throwaway smoke follow this commit. :8080 is not done in this commit.
+- Merges into local main (bundle backups already taken; feature refs were not moved):
+  - feature/room-code-tags `199e9fa` (Departments.EditRoomCode) merged at `18f48e58c39a05316e1f32799f42781915ad6969` (parents `acaefc8` + `199e9fa`). Bundle `C:\Users\allan\Documents\Examples\CodexAsset-backups\main_pre_merge_editroomcode_acaefc8_20261117_080112.bundle`.
+  - feature/company-sections `dfec311` (migration 116 + kit) merged at `b7bcba6d8a801b11b9e9e6ef5162b7b5e01a3209` (parents `18f48e5` + `dfec311`). Bundle `C:\Users\allan\Documents\Examples\CodexAsset-backups\main_pre_merge_sections_18f48e5_20261117_080320.bundle`.
+  - feature/room-code-required stayed at `65f04cb1bd97fe39d9213e0d18190782e1d1d1ae`.
+- Conflict resolve: changelog newest-first. Tag resolver keeps (1) the asset's own stored room code, (2) rename-history fallback (Q1 C) when that room/class has no stored code, (3) parent stored override (nearest first), (4) company SectionId prefix from migration 116, (5) tenant, (6) derived. Create / CreateSimilar and the generator load the section catalog and history fallback. The rename tool still does not apply section prefixes; it only protects tags that already start with one, so a section prefix change never retags printed labels.
+- Review: no blocking risk. Section admin remains `Settings.Manage` (116 adds no Roles right). New companies start with zero sections and the section UI stays hidden until sections exist. 116 leaves old `Department.Section` / `*Head` columns in place; code reads `SectionId`. kit116 Grade-to-Year and NIS/Test-WF data scripts were not run.
+- Tests on combined main `b7bcba6`: Release 0 errors (343 warnings); vstest 2135 total / 2127 passed / 8 skipped / 0 failed (was 2093 / 2085 / 8 / 0 after EditRoomCode; +42 from sections). Focused TagInitials + RoomCode + catalog + OrganizationSection: 92 passed, 0 failed. Node 6 test files passed, 0 failed.
+- Local DB `AssetManagementModuleDb` on `localhost\SQLEXPRESS`: 116 already applied (restore point `AssetManagementModuleDb_pre_116_20261116_120014.bak`, not re-run). 117 applied after a COPY_ONLY backup `C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup\AssetManagementModuleDb_pre_117_20261117_081446.bak` (79,917,568 bytes, SHA256 `42C2D021146D9FCB5290A4488CD869D562EDD387D05FC5A98CD01D0C0EAE52A2`, BACKUP_OK 08:14:47 EAT). 117 result: PermissionRows=1, Company Admin grants 10/10, OtherRoleGrants=0, Platform Admin grants=0, history row present, 116 history still present.
+- Live kits (NOT RUN): 116 already in the tree from the sections merge (`database/scripts/ops/LiveDB_Update_20261116_116`). New 117 package `database/scripts/ops/LiveDB_Update_20261117_117` (01_backup, 01b_backup_check, 02_precheck, 03_117_DepartmentsEditRoomCode, 04_verify, rollback). Console-rule scan passed (no GO, no SET NOEXEC, no less-than followed by a letter, no ampersand-hash).
+- Seed grant unchanged: system Company Admin only, not Platform Admin. Right is `Departments.EditRoomCode` ("Edit room and class codes"), assignable to any role on the Roles page.
+- NOT published to :8080 / IIS in this commit, Desktop\Publish not rebuilt in this commit, no push, no PR. NIS / Test-WF data scripts still not run.
+
 ## 2026-11-17 08:00 EAT - Departments.EditRoomCode (own Roles-page right to change room/class codes) - feature/room-code-tags, STAGED only, not merged to main in this commit - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No push, no PR, no :8080 publish, no UAC, nothing on live, no printing, no secrets. Staged data scripts were not run. feature/room-code-required stayed at 65f04cb.
