@@ -1,5 +1,15 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-17 08:55 EAT - Register OrganizationSection in EntityMapRegistry + rebuilt combined Desktop\Publish kit - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No push, no PR, nothing on live. Follows the Razor STAGED 08:32 entry (3e89e6e). :8095 throwaway smoke and :8080 publish are not done in this commit.
+- Runtime fix on local main (mechanical registration only; no logic or design change): `c4cdb98913eb9686bea31354f74ddf69e0f5ae3d` adds `Register(typeof(OrganizationSection));` to `EntityMapRegistry` (migration 116). The :8095 throwaway smoke against the previous kit hit a yellow-screen 500 on Departments/Edit: "No entity map registered for OrganizationSection" when `DepartmentService.GetById` loaded the section catalog. OrganizationSection was the only ITenantEntity missing from the registry; OrganizationPurgeSql already deleted that table, and the drift test skipped unregistered types.
+- Tests on `c4cdb98` (EAT): Release 0 errors; vstest 2135 total / 2127 passed / 8 skipped / 0 failed. Focused TagInitials + RoomCode + catalog + OrganizationSection: 92 passed. Node 6 test files passed, 0 failed.
+- Desktop\Publish rebuilt from `c4cdb98` after a successful aspnet_compiler run (exit 0). 332 files, no root Web.config, Views and Areas/Platform/Views web.configs kept, no App_Data, no secret-name or secret-content hits. Microsoft.Web.Infrastructure.dll SHA256 `FE18F4259C947C1FD6D74F1827370E72D7AD09AEFB4B720AF227333583E0169F`. AssetManagement.Web.dll SHA256 `D6F8C62BDBC2040188B7441129ECA4A25E22DC0EE4C3F88B0B9F366FD583EECF`. Desktop\Publish.zip SHA256 `4A3D632932F337A55782E376343FC93B2847763F1E43056DED3496A171B34CF8` (4,463,679 bytes). Infrastructure.dll SHA256 `447E0C652CA2AD9DDA55A73F7EE25A0540CF85C3463BB237AB95B14733725C4F`.
+- Previous kit preserved as Desktop\Publish_acaefc8 / Publish_acaefc8.zip (Web.dll SHA256 `E611DDF23D45482CBEF401EA9658F18734504FEB122291288999F9E3676E9C69` unchanged).
+- Local DB: 116 and 117 already applied. Live 116 and 117 kits still not run. feature/room-code-required stayed at `65f04cb`. feature/company-sections stayed at `dfec311`.
+- NOT published to :8080 / IIS in this commit, no push, no PR. NIS / Test-WF data scripts still not run.
+
 ## 2026-11-17 08:32 EAT - Razor fixes for sections views + combined Desktop\Publish kit (116 + 117) - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No push, no PR, nothing on live. Follows the combined main merges (b7bcba6) and the STAGED 08:15 entry (cdc5c5b). :8095 throwaway smoke and :8080 publish are not done in this commit.
