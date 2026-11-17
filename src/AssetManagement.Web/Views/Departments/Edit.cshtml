@@ -145,7 +145,7 @@
         @Html.TextBoxFor(m => m.Code, new { @class = "form-control" })
         @Html.ValidationMessageFor(m => m.Code, "", new { @class = "text-danger small" })
     </div>
-    // Tag-to-register phase 2 (2026-11-13): Tag initials = Department.AssetTagPrefix. Editable for Settings.Manage only.
+    // Tag initials = Department.AssetTagPrefix. Editable for Departments.EditRoomCode (its own right on the Roles page).
     // (Plain statements: this is inside the BeginForm code block, where a nested @{ } block does not compile.)
     var tagInfo = ViewBag.TagInitialsInfo as DepartmentTagInitialsVm;
     var canEditTagInitials = ViewBag.CanEditTagInitials is bool && (bool)ViewBag.CanEditTagInitials;
@@ -195,7 +195,7 @@
             }
             else
             {
-                <span>Only administrators can change tag initials.</span>
+                <span>You need the Departments.EditRoomCode permission to change tag initials.</span>
             }
         </div>
     </div>

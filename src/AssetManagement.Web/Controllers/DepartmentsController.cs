@@ -5,6 +5,7 @@ using System.Web.Mvc;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Helpers;
+using AssetManagement.Application.Security;
 using AssetManagement.Application.Services;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Entities;
@@ -414,7 +415,7 @@ namespace AssetManagement.Web.Controllers
                     : "Department updated.";
                 if (initialsToSave != null)
                 {
-                    var saved = _departmentService.SaveTagInitials(model.Id, initialsToSave.Value.Value, HasPermission("Settings.Manage"));
+                    var saved = _departmentService.SaveTagInitials(model.Id, initialsToSave.Value.Value, HasPermission(RoomCodeEditPermissions.Edit));
                     TempData["Message"] = TempData["Message"] + " Tag initials " + (saved.Normalized == null ? "cleared (inherit)" : "set to " + saved.Normalized)
                         + ". " + AssetTagInitialsRules.NewTagsOnlyHint;
                     if (!string.IsNullOrWhiteSpace(saved.Warning))
@@ -434,15 +435,16 @@ namespace AssetManagement.Web.Controllers
         }
 
         /// <summary>
-        /// Tag-to-register phase 2: Tag initials (Department.AssetTagPrefix) are saved only for Settings.Manage. For anyone
-        /// else the posted value is ignored (the box is read-only for them). An unchanged value is never re-validated, so an
-        /// older override that predates the stricter rules does not block other edits. Returns the value to save, or null.
+        /// Tag initials (Department.AssetTagPrefix) are saved only for Departments.EditRoomCode (its own right,
+        /// assignable on the Roles page; not Departments.Edit and not Settings.Manage). For anyone else the posted
+        /// value is ignored (the box is read-only for them). An unchanged value is never re-validated, so an older
+        /// override that predates the stricter rules does not block other edits. Returns the value to save, or null.
         /// </summary>
         private KeyValuePair<int, string>? ResolveTagInitialsChange(DepartmentVm model)
         {
             var stored = _departmentService.GetById(model.Id);
             var storedInitials = stored == null ? null : AssetTagPrefixResolver.NormalizePrefix(stored.TagInitials);
-            if (!HasPermission("Settings.Manage"))
+            if (!HasPermission(RoomCodeEditPermissions.Edit))
             {
                 model.TagInitials = storedInitials;
                 ModelState.Remove(nameof(DepartmentVm.TagInitials));
@@ -908,7 +910,7 @@ namespace AssetManagement.Web.Controllers
             ViewBag.DepartmentKindSelectList = BuildDepartmentKindSelectList(model.DepartmentKind);
             ViewBag.SectionOptions = BuildSectionSelectList(model.Section);
             ViewBag.TagInitialsInfo = model.Id > 0 ? _departmentService.GetTagInitialsInfo(model.Id) : null;
-            ViewBag.CanEditTagInitials = HasPermission("Settings.Manage");
+            ViewBag.CanEditTagInitials = HasPermission(RoomCodeEditPermissions.Edit);
             var stored = model.Id > 0 ? _departmentService.GetById(model.Id) : null;
             ViewBag.OriginalDepartmentKind = DepartmentKindSelectListBuilder.ToOptionValue(
                 stored != null ? stored.DepartmentKind : model.DepartmentKind);

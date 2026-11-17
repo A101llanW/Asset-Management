@@ -49,7 +49,7 @@ namespace AssetManagement.Application.Security
             new ModulePermissionDefinition(Roles, "Roles & Permissions", "Role templates, permission assignment, and approval-stage role choices.",
                 new[] { "Roles.View", "Roles.Create", "Roles.Edit", "Roles.Delete", "Permissions.Assign" }),
             new ModulePermissionDefinition(Departments, "Departments and Classes", "Department, year and class structure and ownership.",
-                new[] { "Departments.View", "Departments.Create", "Departments.Edit", "Departments.Delete" }),
+                new[] { "Departments.View", "Departments.Create", "Departments.Edit", "Departments.EditRoomCode", "Departments.Delete" }),
             new ModulePermissionDefinition(Suppliers, "Suppliers", "Supplier profiles, catalog items, and procurement links.",
                 new[] { "Suppliers.View", "Suppliers.Create", "Suppliers.Edit", "Suppliers.Delete" }),
             new ModulePermissionDefinition(Documents, "Documents", "Asset attachments and document upload or download.",

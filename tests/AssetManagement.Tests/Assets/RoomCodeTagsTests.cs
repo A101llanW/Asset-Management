@@ -254,6 +254,87 @@ namespace AssetManagement.Tests.Assets
             Assert.IsFalse(AssetTagRenameRoomPrefixSaver.IsEnabled(new Dictionary<string, string> { { AssetTagRenameRoomPrefixSaver.SettingKey, "false" } }));
         }
 
+
+        [Test]
+        public void SaveChangedRoomCode_DoesNotRetagOrTouchHistoryOrOldSequence_NextAssetUsesNewCodeAtRightNumber_OldCodeNotReusedForThatRoom()
+        {
+            // Stored ENT-ART (60 used, counter 60) plus leftover ENT-STUDIO-007 in the company and a counter of 3
+            // for that new prefix, so the next number is max(3, 7) + 1 = 8. Rename history still says ENT-ART and
+            // must not win once the room has a stored code. Save must not rewrite AssetTag values or history.
+            var history = History(ArtRoomId, "ENT-ART");
+            var h = CreateHarness(artPrefix: "ENT-ART", history: history, seedEntArtCount: 60);
+            h.Sequence.SetLastValue("ENT-STUDIO", 3);
+            var now = DateTime.UtcNow;
+            h.Uow.Seed(new Asset
+            {
+                Id = 9000,
+                OrganizationId = 1,
+                AssetTag = "ENT-STUDIO-007",
+                AssetName = "Leftover studio tag",
+                CategoryId = 1,
+                AssetTypeId = ChairType,
+                AssetSubTypeId = FoldableChair,
+                DepartmentId = MusicRoomId,
+                Currency = "KES",
+                CurrentStatus = AssetStatus.InStore,
+                IsActive = true,
+                CreatedAt = now
+            });
+
+            var tagsBefore = h.Uow.Repository<Asset>().GetAll().Select(x => x.Id + "=" + x.AssetTag).OrderBy(x => x).ToList();
+            var countBefore = tagsBefore.Count;
+            Assert.AreEqual(60, h.Sequence.GetLastOrDefault("ENT-ART", -1));
+
+            var departments = new DepartmentService(
+                h.Uow,
+                new NoOpDepartmentScopeService(),
+                new FakeReferenceDataCache(),
+                new FakeOrganizationScopeService(),
+                new NoOpAuditWriter());
+
+            var result = departments.SaveTagInitials(ArtRoomId, "ent-studio", callerCanEditRoomCode: true);
+
+            Assert.AreEqual("ENT-STUDIO", result.Normalized);
+            Assert.AreEqual("ENT-STUDIO", h.Uow.Repository<Department>().GetById(ArtRoomId).AssetTagPrefix);
+
+            var tagsAfterSave = h.Uow.Repository<Asset>().GetAll().Select(x => x.Id + "=" + x.AssetTag).OrderBy(x => x).ToList();
+            Assert.AreEqual(countBefore, tagsAfterSave.Count, "existing asset count must not change");
+            CollectionAssert.AreEqual(tagsBefore, tagsAfterSave, "existing AssetTag values must not change");
+            Assert.AreEqual(60, h.Sequence.GetLastOrDefault("ENT-ART", -1), "old prefix AssetTagSequence row stays as is");
+            Assert.AreEqual(61, h.Sequence.PeekNext(1, "ENT-ART"));
+            Assert.AreEqual(3, h.Sequence.GetLastOrDefault("ENT-STUDIO", -1), "new prefix counter is not reset or overwritten on save");
+            Assert.AreEqual("ENT-ART", history[ArtRoomId], "rename-batch history is not touched");
+
+            var tree = h.Uow.Repository<Department>().GetAll().ToDictionary(x => x.Id);
+            var resolution = AssetTagPrefixResolver.ResolveWithOptions(
+                ArtRoomId,
+                tree,
+                new AssetTagPrefixResolver.Options
+                {
+                    UseRenameHistoryFallback = true,
+                    RenameHistoryPrefixes = history
+                });
+            Assert.AreEqual("ENT-STUDIO", resolution.Prefix);
+            Assert.AreEqual(AssetTagPrefixResolver.SourceRoomOverride, resolution.Source);
+
+            var createdId = h.Service.Create(CreateModel(ArtRoomId));
+            var created = h.Uow.Repository<Asset>().GetById(createdId);
+            Assert.AreEqual("ENT-STUDIO-008", created.AssetTag);
+            Assert.AreEqual(ArtRoomId, created.DepartmentId);
+
+            var unchanged = h.Uow.Repository<Asset>().GetAll()
+                .Where(x => x.Id != createdId)
+                .Select(x => x.Id + "=" + x.AssetTag)
+                .OrderBy(x => x)
+                .ToList();
+            CollectionAssert.AreEqual(tagsBefore, unchanged);
+            Assert.IsFalse(h.Uow.Repository<Asset>().GetAll().Any(x => x.DepartmentId == ArtRoomId && x.Id == createdId && x.AssetTag.StartsWith("ENT-ART-", StringComparison.OrdinalIgnoreCase)));
+
+            var secondId = h.Service.Create(CreateModel(ArtRoomId));
+            Assert.AreEqual("ENT-STUDIO-009", h.Uow.Repository<Asset>().GetById(secondId).AssetTag);
+            Assert.AreEqual(60, h.Sequence.GetLastOrDefault("ENT-ART", -1));
+        }
+
         private sealed class Harness
         {
             public AssetService Service { get; set; }
@@ -460,6 +541,17 @@ namespace AssetManagement.Tests.Assets
             public void SetLastValue(string prefix, int lastValue)
             {
                 _last[prefix] = lastValue;
+            }
+
+            public int GetLastOrDefault(string prefix, int defaultValue)
+            {
+                int last;
+                if (_last.TryGetValue(prefix, out last))
+                {
+                    return last;
+                }
+
+                return defaultValue;
             }
 
             public int AllocateNext(int organizationId, string prefix)

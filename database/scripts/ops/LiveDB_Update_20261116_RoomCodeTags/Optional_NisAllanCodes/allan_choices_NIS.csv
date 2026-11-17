@@ -1,0 +1,78 @@
+room_id,room_name,chosen_code
+1493,Administration,ADMIN
+1518,Beryl's Class,BER
+1517,Examinations,EXAM
+1516,Library,LIB
+1508,Art room,ART
+1509,Music Room,MUSIC
+1534,Year 10A,Y10A
+1535,Year 10B,Y10B
+1537,Year 11A,Y11A
+1538,Year 11B,Y11B
+1539,Year 11C,Y11C
+1540,Year 11D,Y11D
+1542,Year 12A,Y12A
+1543,Year 12B,Y12B
+1544,Year 12C,Y12C
+1546,Year 13A,Y13A
+1547,Year 13B,Y13B
+1548,Year 13C,Y13C
+1549,Year 13D,Y13D
+1551,Year 2A,Y2A
+1552,Year 2B,Y2B
+1553,Year 2C,Y2C
+1555,Year 3A,Y3A
+1556,Year 3B,Y3B
+1557,Year 3C,Y3C
+1559,Year 4A,Y4A
+1560,Year 4B,Y4B
+1561,Year 4C,Y4C
+1563,Year 5A,Y5A
+1564,Year 5B,Y5B
+1565,Year 5C,Y5C
+1567,Year 6A,Y6A
+1568,Year 6B,Y6B
+1570,Year 7A,Y7A
+1571,Year 7B,Y7B
+1572,Year 7C,Y7C
+1573,Year 7D,Y7D
+1575,Year 8A,Y8A
+1576,Year 8B,Y8B
+1577,Year 8C,Y8C
+1579,Year 9A,Y9A
+1580,Year 9B,Y9B
+1581,Year 9C,Y9C
+2703,Farm A,FARMA
+2704,Farm B,FARMB
+2698,Galaxy A,GALAXYA
+2699,Galaxy B,GALAXYB
+2700,Galaxy C,GALAXYC
+2701,Jungle A,JUNGLEA
+2702,Jungle B,JUNGLEB
+2705,Rainbow,RAINBOW
+1510,Biology Lab,BIOLAB
+1511,Biology Prep room,BIOPREP
+1512,Chemistry Lab,CHEMLAB
+1513,Chemistry prep room,CHEMPREP
+1515,Food Lab,FOODLAB
+1514,Physics Lab,PHYLAB
+1519,Meet Room,MEET
+1520,Reception Area,RECEP
+1521,S/H Teacher's office,SH
+1507,Boarding,BOARDING
+1504,Counselling,COUNSEL
+1502,Dining,DINING
+1494,Information Technology,IT
+1505,Learning Support,LS
+1503,Sports,SPORT
+1532,wellness,WELL
+1531,counsellor's office,COUOFF
+1523,AV Room,AV
+1522,ICT,ICT
+1526,James IT Office,ITOFFICE
+1524,Media room,MEDIA
+1525,Studio Room,STUDIO
+1527,Field,FIELD
+1528,Green Area,GREENAREA
+1529,Green Field,GFIELD
+1530,Sport's office,SPORTS

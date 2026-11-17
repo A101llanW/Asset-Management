@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using AssetManagement.Application.Security;
@@ -33,7 +33,7 @@ namespace AssetManagement.Tests.Departments
             Assert.AreEqual("Departments", ModulePermissionCatalog.Departments);
             Assert.AreEqual("Departments and Classes", module.DisplayName);
             CollectionAssert.AreEquivalent(
-                new[] { "Departments.View", "Departments.Create", "Departments.Edit", "Departments.Delete" },
+                new[] { "Departments.View", "Departments.Create", "Departments.Edit", "Departments.EditRoomCode", "Departments.Delete" },
                 ModulePermissionCatalog.PermissionCodesForModule(ModulePermissionCatalog.Departments));
         }
 

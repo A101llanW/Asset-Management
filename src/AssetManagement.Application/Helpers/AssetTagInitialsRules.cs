@@ -18,7 +18,7 @@ namespace AssetManagement.Application.Helpers
         public const int MinLength = 2;
         public const int MaxLength = AssetTagPrefixResolver.MaxPrefixLength; // 20
 
-        public const string NewTagsOnlyHint = "Changing the initials only affects new tags. Existing tags never change.";
+        public const string NewTagsOnlyHint = "Changing the code only affects new tags. Existing tags keep their current code.";
 
         public const string RequiredOnCreateMessage = "Tag initials are required when creating a room. They must be unique in the company.";
 

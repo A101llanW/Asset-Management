@@ -34,6 +34,8 @@ namespace AssetManagement.Web.Helpers
                         return "Assign role permissions";
                     case "Settings.Manage":
                         return "Manage settings";
+                    case "Departments.EditRoomCode":
+                        return "Edit room and class codes";
                 }
             }
 

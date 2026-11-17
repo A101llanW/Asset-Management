@@ -30,8 +30,8 @@ namespace AssetManagement.Application.Contracts
         /// <summary>Create room or class: Tag initials are required and unique in the company.</summary>
         AssetManagement.Application.Helpers.AssetTagInitialsRules.Check CheckTagInitialsForCreate(string rawInitials);
 
-        /// <summary>Saves Department.AssetTagPrefix (Settings.Manage only) and audits old/new. Never touches existing asset tags.</summary>
-        AssetManagement.Application.Helpers.AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanManageSettings);
+        /// <summary>Saves Department.AssetTagPrefix (Departments.EditRoomCode only) and audits old/new. Never touches existing asset tags, rename-batch history, or the old prefix's AssetTagSequence row.</summary>
+        AssetManagement.Application.Helpers.AssetTagInitialsRules.Check SaveTagInitials(int departmentId, string rawInitials, bool callerCanEditRoomCode);
 
         /// <summary>Active children that a Kind/Parent change would make invalid, with valid new-parent candidates.</summary>
         DepartmentKindChangeImpactVm GetKindChangeImpact(int id, AssetManagement.Domain.Enums.DepartmentKind newKind, int? newParentId);
