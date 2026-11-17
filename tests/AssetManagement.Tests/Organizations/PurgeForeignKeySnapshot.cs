@@ -154,6 +154,16 @@ namespace AssetManagement.Tests.Organizations
             new ForeignKeyEdge("FK_Department_PrepHeadUser", "Department", "PrepHeadUserId", "Users", "NO_ACTION"),
             new ForeignKeyEdge("FK_Department_SeniorHeadUser", "Department", "SeniorHeadUserId", "Users", "NO_ACTION"),
             new ForeignKeyEdge("FK_Department_KgHeadUser", "Department", "KgHeadUserId", "Users", "NO_ACTION"),
+
+            // Migration 116_OrganizationSection.sql (company-managed sections). The two composite keys
+            // (SectionId/ParentSectionId + OrganizationId) show one row per column.
+            new ForeignKeyEdge("FK_OrganizationSection_Organization", "OrganizationSection", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_OrganizationSection_Parent", "OrganizationSection", "ParentSectionId", "OrganizationSection", "NO_ACTION"),
+            new ForeignKeyEdge("FK_OrganizationSection_Parent", "OrganizationSection", "OrganizationId", "OrganizationSection", "NO_ACTION"),
+            new ForeignKeyEdge("FK_OrganizationSection_HeadUser", "OrganizationSection", "HeadUserId", "Users", "NO_ACTION"),
+            new ForeignKeyEdge("FK_OrganizationSection_DeputyUser", "OrganizationSection", "DeputyHeadUserId", "Users", "NO_ACTION"),
+            new ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "SectionId", "OrganizationSection", "NO_ACTION"),
+            new ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "OrganizationId", "OrganizationSection", "NO_ACTION"),
         };
     }
 }

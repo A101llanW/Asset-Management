@@ -52,9 +52,12 @@ namespace AssetManagement.Tests.Catalog
             SeedSubType(2279, TablesType, "Teachers table");
             SeedSubType(2282, TablesType, "Student table");
             _uow.Seed(new AssetSubType { Id = 3000, OrganizationId = OtherOrg, AssetTypeId = ChairsType, Name = "Other company chair", Brand = "", Model = "", IsActive = true });
-            _uow.Seed(new Department { Id = 1, OrganizationId = Org, Name = "PP1", Section = DepartmentSection.KG, IsActive = true });
-            _uow.Seed(new Department { Id = 2, OrganizationId = Org, Name = "Grade 4", Section = DepartmentSection.Prep, IsActive = true });
-            _uow.Seed(new Department { Id = 3, OrganizationId = Org, Name = "Form 1", Section = DepartmentSection.SeniorSchool, IsActive = true });
+            _uow.Seed(new OrganizationSection { Id = 1, OrganizationId = Org, Code = "KG", Name = "KG", DisplayOrder = 1, IsActive = true });
+            _uow.Seed(new OrganizationSection { Id = 2, OrganizationId = Org, Code = "PREP", Name = "Prep", DisplayOrder = 2, IsActive = true });
+            _uow.Seed(new OrganizationSection { Id = 3, OrganizationId = Org, Code = "SENIOR", Name = "Senior School", DisplayOrder = 3, IsActive = true });
+            _uow.Seed(new Department { Id = 1, OrganizationId = Org, Name = "PP1", SectionId = 1, IsActive = true });
+            _uow.Seed(new Department { Id = 2, OrganizationId = Org, Name = "Year 4", SectionId = 2, IsActive = true });
+            _uow.Seed(new Department { Id = 3, OrganizationId = Org, Name = "Form 1", SectionId = 3, IsActive = true });
         }
 
         private void SeedSubType(int id, int typeId, string name, bool active = true)
@@ -256,7 +259,7 @@ namespace AssetManagement.Tests.Catalog
             {
                 "2 available as linked item Assistant teacher chair in KG",
                 "1 available as linked item Assistant teacher chair in Prep",
-                "1 available as linked item Assistant teacher chair in company custody"
+                "1 available as linked item Assistant teacher chair in company custody / school-wide"
             }, hints);
 
             SeedAsset(7, 2267, 3, AssetStatus.InStore);
@@ -294,10 +297,10 @@ namespace AssetManagement.Tests.Catalog
             {
                 SubTypeSectionCounts = new List<SubTypeSectionCountVm>
                 {
-                    new SubTypeSectionCountVm { AssetSubTypeId = 2267, Section = DepartmentSection.SeniorSchool, Count = 40, TotalCost = 4000m },
-                    new SubTypeSectionCountVm { AssetSubTypeId = 2271, Section = DepartmentSection.KG, Count = 12, TotalCost = 600m },
-                    new SubTypeSectionCountVm { AssetSubTypeId = 2271, Section = DepartmentSection.Prep, Count = 8, TotalCost = 400m },
-                    new SubTypeSectionCountVm { AssetSubTypeId = 2472, Section = null, Count = 3, TotalCost = 0m }
+                    new SubTypeSectionCountVm { AssetSubTypeId = 2267, SectionId = 3, Count = 40, TotalCost = 4000m },
+                    new SubTypeSectionCountVm { AssetSubTypeId = 2271, SectionId = 1, Count = 12, TotalCost = 600m },
+                    new SubTypeSectionCountVm { AssetSubTypeId = 2271, SectionId = 2, Count = 8, TotalCost = 400m },
+                    new SubTypeSectionCountVm { AssetSubTypeId = 2472, SectionId = null, Count = 3, TotalCost = 0m }
                 }
             };
             var report = new ReportService(_uow, new PermissiveDepartmentScopeService(), new PermissiveMetricsService(), new FakeDashboardQueryService(),
@@ -356,11 +359,21 @@ namespace AssetManagement.Tests.Catalog
         {
             return new List<SubTypeSectionCountVm>
             {
-                new SubTypeSectionCountVm { AssetSubTypeId = 1, Section = DepartmentSection.SeniorSchool, Count = 5 },
-                new SubTypeSectionCountVm { AssetSubTypeId = 2, Section = DepartmentSection.KG, Count = 2 },
-                new SubTypeSectionCountVm { AssetSubTypeId = 3, Section = DepartmentSection.Prep, Count = 1 },
-                new SubTypeSectionCountVm { AssetSubTypeId = null, Section = null, Count = 4 }
+                new SubTypeSectionCountVm { AssetSubTypeId = 1, SectionId = 3, Count = 5 },
+                new SubTypeSectionCountVm { AssetSubTypeId = 2, SectionId = 1, Count = 2 },
+                new SubTypeSectionCountVm { AssetSubTypeId = 3, SectionId = 2, Count = 1 },
+                new SubTypeSectionCountVm { AssetSubTypeId = null, SectionId = null, Count = 4 }
             };
+        }
+
+        private static SectionCatalog Sections()
+        {
+            return new SectionCatalog(new[]
+            {
+                new OrganizationSection { Id = 1, OrganizationId = 1, Code = "KG", Name = "KG", DisplayOrder = 1, IsActive = true },
+                new OrganizationSection { Id = 2, OrganizationId = 1, Code = "PREP", Name = "Prep", DisplayOrder = 2, IsActive = true },
+                new OrganizationSection { Id = 3, OrganizationId = 1, Code = "SENIOR", Name = "Senior School", DisplayOrder = 3, IsActive = true }
+            });
         }
 
         private static Dictionary<int, AssetSubTypeLinkInfo> Links()
@@ -376,8 +389,8 @@ namespace AssetManagement.Tests.Catalog
             Assert.AreEqual(3, rows.Count);
             var chair = rows.Single(x => x.ItemName == "Student chair");
             Assert.IsTrue(chair.IsLinked);
-            Assert.AreEqual(2, chair.Kg);
-            Assert.AreEqual(5, chair.Senior);
+            Assert.AreEqual(2, chair.CountFor(1));
+            Assert.AreEqual(5, chair.CountFor(3));
             Assert.AreEqual(7, chair.Total);
             Assert.AreEqual("Assistant teacher chair + Student chair (Plastic)", chair.LinkedWith);
             Assert.AreEqual(LinkedItemReportBuilder.NoSubTypeLabel, rows.Last().ItemName, "no sub-type sorts last");
@@ -414,14 +427,14 @@ namespace AssetManagement.Tests.Catalog
         {
             var hints = AssetSubTypeLinkRules.BuildStockHints(0, "Teachers table", new[]
             {
-                new KeyValuePair<DepartmentSection?, int>(DepartmentSection.SeniorSchool, 1),
-                new KeyValuePair<DepartmentSection?, int>(null, 2),
-                new KeyValuePair<DepartmentSection?, int>(DepartmentSection.KG, 3)
-            });
+                new KeyValuePair<int?, int>(3, 1),
+                new KeyValuePair<int?, int>(null, 2),
+                new KeyValuePair<int?, int>(1, 3)
+            }, Sections());
             Assert.AreEqual("3 available as linked item Teachers table in KG", hints[0]);
             Assert.AreEqual(3, hints.Count);
-            StringAssert.EndsWith("in company custody", hints[2]);
-            CollectionAssert.IsEmpty(AssetSubTypeLinkRules.BuildStockHints(1, "x", new[] { new KeyValuePair<DepartmentSection?, int>(DepartmentSection.KG, 3) }));
+            StringAssert.EndsWith("in company custody / school-wide", hints[2]);
+            CollectionAssert.IsEmpty(AssetSubTypeLinkRules.BuildStockHints(1, "x", new[] { new KeyValuePair<int?, int>(1, 3) }, Sections()));
         }
 
         [Test]
@@ -483,7 +496,7 @@ namespace AssetManagement.Tests.Catalog
         public void SectionCounts_GroupBySubTypeAndDepartmentSection()
         {
             StringAssert.Contains("LEFT JOIN [Department] d ON d.[Id] = a.[DepartmentId]", AssetQueryService.SubTypeSectionCountsSelectSql);
-            StringAssert.Contains("d.[Section] AS DeptSection", AssetQueryService.SubTypeSectionCountsSelectSql);
+            StringAssert.Contains("d.[SectionId] AS DeptSectionId", AssetQueryService.SubTypeSectionCountsSelectSql);
         }
 
         [TestCase("AssetSubTypeLinkMember", "AssetSubTypeLinkGroup")]

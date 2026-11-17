@@ -80,10 +80,10 @@ namespace AssetManagement.Tests.Helpers
         private static List<DepartmentVm> SchoolWithKg()
         {
             var list = School();
-            list.Add(new DepartmentVm { Id = 50, Name = "KG", Code = "KG", DepartmentKind = DepartmentKind.Grade, Section = DepartmentSection.KG, IsActive = true });
-            list.Add(new DepartmentVm { Id = 51, Name = "KG homerooms", Code = "ACADEMIC-GRADEKGHR", ParentDepartmentId = 1, DepartmentKind = DepartmentKind.SubDepartment, Section = DepartmentSection.KG, IsActive = true });
-            list.Add(new DepartmentVm { Id = 53, Name = "Galaxy B", Code = "ACADEMICGR-GALAXYB", ParentDepartmentId = 51, DepartmentKind = DepartmentKind.Room, Section = DepartmentSection.KG, IsActive = true, IsRequisitionTarget = true });
-            list.Add(new DepartmentVm { Id = 52, Name = "Galaxy A", Code = "ACADEMICGR-GALAXYA", ParentDepartmentId = 51, DepartmentKind = DepartmentKind.Room, Section = DepartmentSection.KG, IsActive = true, IsRequisitionTarget = true });
+            list.Add(new DepartmentVm { Id = 50, Name = "KG", Code = "KG", DepartmentKind = DepartmentKind.Grade, SectionId = 1, IsActive = true });
+            list.Add(new DepartmentVm { Id = 51, Name = "KG homerooms", Code = "ACADEMIC-GRADEKGHR", ParentDepartmentId = 1, DepartmentKind = DepartmentKind.SubDepartment, SectionId = 1, IsActive = true });
+            list.Add(new DepartmentVm { Id = 53, Name = "Galaxy B", Code = "ACADEMICGR-GALAXYB", ParentDepartmentId = 51, DepartmentKind = DepartmentKind.Room, SectionId = 1, IsActive = true, IsRequisitionTarget = true });
+            list.Add(new DepartmentVm { Id = 52, Name = "Galaxy A", Code = "ACADEMICGR-GALAXYA", ParentDepartmentId = 51, DepartmentKind = DepartmentKind.Room, SectionId = 1, IsActive = true, IsRequisitionTarget = true });
             return list;
         }
 

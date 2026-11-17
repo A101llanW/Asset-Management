@@ -98,8 +98,8 @@ namespace AssetManagement.Application.Helpers
                 + ". Pick different initials.";
         }
 
-        /// <summary>Warning only (never blocks): the initials equal the tenant prefix or a section prefix (Prep / Senior / KG).</summary>
-        public static string SectionClashWarning(string normalized, string tenantPrefix, IDictionary<DepartmentSection, string> sectionPrefixes)
+        /// <summary>Warning only (never blocks): the initials equal the tenant prefix or a company section's tag prefix.</summary>
+        public static string SectionClashWarning(string normalized, string tenantPrefix, IDictionary<string, string> sectionPrefixes)
         {
             if (string.IsNullOrWhiteSpace(normalized))
             {
@@ -112,7 +112,7 @@ namespace AssetManagement.Application.Helpers
                 {
                     if (string.Equals(AssetTagPrefixResolver.NormalizePrefix(pair.Value), normalized, StringComparison.Ordinal))
                     {
-                        return "Note: " + normalized + " is also the " + DepartmentSectionHelper.Label(pair.Key)
+                        return "Note: " + normalized + " is also the " + pair.Key
                             + " section prefix, so tags from both will share one number series.";
                     }
                 }
@@ -133,7 +133,7 @@ namespace AssetManagement.Application.Helpers
             string raw,
             IEnumerable<Department> departments,
             string tenantPrefix,
-            IDictionary<DepartmentSection, string> sectionPrefixes)
+            IDictionary<string, string> sectionPrefixes)
         {
             var check = ValidateFormat(raw);
             if (!check.IsValid || check.Normalized == null)
@@ -158,7 +158,7 @@ namespace AssetManagement.Application.Helpers
             string raw,
             IEnumerable<Department> departments,
             string tenantPrefix,
-            IDictionary<DepartmentSection, string> sectionPrefixes)
+            IDictionary<string, string> sectionPrefixes)
         {
             if (string.IsNullOrWhiteSpace(raw))
             {
@@ -178,7 +178,7 @@ namespace AssetManagement.Application.Helpers
             string raw,
             IEnumerable<Department> departments,
             string tenantPrefix,
-            IDictionary<DepartmentSection, string> sectionPrefixes,
+            IDictionary<string, string> sectionPrefixes,
             bool isRoomKind,
             string currentNormalized)
         {

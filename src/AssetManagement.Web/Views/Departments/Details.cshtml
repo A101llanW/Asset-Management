@@ -94,26 +94,14 @@
                     <dd class="col-sm-7">@Model.Code</dd>
                     <dt class="col-sm-5">Kind</dt>
                     <dd class="col-sm-7">@DepartmentOrgHierarchyDisplay.FormatDepartmentKind(Model.DepartmentKind)</dd>
-                    <dt class="col-sm-5">Section</dt>
-                    <dd class="col-sm-7">@AssetManagement.Application.Helpers.DepartmentSectionHelper.Label(Model.Section)</dd>
-                    @{
-                        var sectionHeadRows = ViewBag.SectionHeadRows as IList<AssetManagement.Application.Helpers.DepartmentSectionHeadRow>;
-                    }
-                    @if (sectionHeadRows != null)
+                    @if ((ViewBag.UsesSections as bool?) ?? false)
                     {
-                        foreach (var headRow in sectionHeadRows)
+                        <dt class="col-sm-5">Section</dt>
+                        <dd class="col-sm-7">@ViewBag.SectionLabel</dd>
+                        if (ViewBag.SectionApproverText != null)
                         {
-                            <dt class="col-sm-5">Head (@headRow.SectionLabel)</dt>
-                            <dd class="col-sm-7" data-am-section-head="@headRow.Section">
-                                @if (headRow.IsFallback)
-                                {
-                                    <span class="text-muted small">@headRow.Source</span>
-                                }
-                                else
-                                {
-                                    <span>@headRow.HeadName</span> <span class="text-muted small">(@headRow.Source)</span>
-                                }
-                            </dd>
+                            <dt class="col-sm-5">Section approver (if the Section Head step is used)</dt>
+                            <dd class="col-sm-7" data-am-section-approver>@ViewBag.SectionApproverText</dd>
                         }
                     }
                     <dt class="col-sm-5">Status</dt>

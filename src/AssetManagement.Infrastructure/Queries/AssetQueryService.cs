@@ -845,13 +845,13 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
 
         /// <summary>
         /// Linked-items report (migration 114): assets per sub-type and section, tenant/department scoped like the
-        /// asset register. Section is NULL for assets with no department (company custody).
+        /// asset register. SectionId (migration 116) is NULL for company custody or a unit with no section.
         /// </summary>
         public IList<SubTypeSectionCountVm> GetSubTypeSectionCounts(AssetFilterVm filter)
         {
             var scope = ResolveScope(filter);
             var sql = SubTypeSectionCountsSelectSql + BuildWhereClause(filter) + @"
-GROUP BY a.[AssetSubTypeId], d.[Section]";
+GROUP BY a.[AssetSubTypeId], d.[SectionId]";
             var result = new List<SubTypeSectionCountVm>();
             using (var connection = _connectionFactory.CreateConnection())
             {
@@ -868,7 +868,7 @@ GROUP BY a.[AssetSubTypeId], d.[Section]";
                             result.Add(new SubTypeSectionCountVm
                             {
                                 AssetSubTypeId = reader["AssetSubTypeId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["AssetSubTypeId"]),
-                                Section = reader["DeptSection"] == DBNull.Value ? (DepartmentSection?)null : (DepartmentSection)Convert.ToInt32(reader["DeptSection"]),
+                                SectionId = reader["DeptSectionId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["DeptSectionId"]),
                                 Count = SqlQueryHelper.GetInt32(reader, "UnitCount"),
                                 TotalCost = SqlQueryHelper.GetDecimal(reader, "TotalCost")
                             });
@@ -880,7 +880,7 @@ GROUP BY a.[AssetSubTypeId], d.[Section]";
             return result;
         }
 
-        internal const string SubTypeSectionCountsSelectSql = @"SELECT a.[AssetSubTypeId], d.[Section] AS DeptSection, COUNT(*) AS UnitCount, ISNULL(SUM(a.[AcquisitionCost]), 0) AS TotalCost
+        internal const string SubTypeSectionCountsSelectSql = @"SELECT a.[AssetSubTypeId], d.[SectionId] AS DeptSectionId, COUNT(*) AS UnitCount, ISNULL(SUM(a.[AcquisitionCost]), 0) AS TotalCost
 FROM [Asset] a
 LEFT JOIN [Department] d ON d.[Id] = a.[DepartmentId]";
 
@@ -1241,6 +1241,9 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
         /// <summary>Asset list "Missing sub-type" filter: assets still to be classified to a sub-type.</summary>
         internal const string MissingSubTypeClause = "a.[AssetSubTypeId] IS NULL";
 
+        /// <summary>Migration 116: the asset's unit is in section @FilterSection or one of its sub-groups (same company).</summary>
+        internal const string SectionFilterClause = "a.[DepartmentId] IN (SELECT sd.[Id] FROM [Department] sd WHERE sd.[OrganizationId] = a.[OrganizationId] AND sd.[SectionId] IS NOT NULL AND (sd.[SectionId] = @FilterSection OR sd.[SectionId] IN (SELECT sg.[Id] FROM [OrganizationSection] sg WHERE sg.[OrganizationId] = a.[OrganizationId] AND sg.[ParentSectionId] = @FilterSection)))";
+
         internal static string BuildWhereClause(AssetFilterVm filter)
         {
             var clauses = new List<string>
@@ -1290,8 +1293,8 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
 
                 if (filter.Section.HasValue)
                 {
-                    // Prep / Senior school (migration 106): assets whose own department is in that section (same tenant).
-                    clauses.Add("a.[DepartmentId] IN (SELECT sd.[Id] FROM [Department] sd WHERE sd.[OrganizationId] = a.[OrganizationId] AND sd.[Section] = @FilterSection)");
+                    // Migration 116: assets whose own unit is in that company section, or in one of its sub-groups (same tenant).
+                    clauses.Add(SectionFilterClause);
                 }
 
                 if (filter.CreatedFromUtc.HasValue)
@@ -1390,7 +1393,7 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
             SqlQueryHelper.AddParameter(command, "@FilterDepartmentId",
                 filter.DepartmentId.HasValue ? (object)filter.DepartmentId.Value : DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@FilterSection",
-                filter.Section.HasValue ? (object)(int)filter.Section.Value : DBNull.Value);
+                filter.Section.HasValue ? (object)filter.Section.Value : DBNull.Value);
             SqlQueryHelper.AddParameter(command, "@CategoryId",
                 filter.CategoryId.HasValue ? (object)filter.CategoryId.Value : DBNull.Value);
             if (filter.DepartmentIds != null)

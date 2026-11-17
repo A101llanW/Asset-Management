@@ -45,8 +45,10 @@
         ?? new Dictionary<DepartmentKind, int>();
     Func<DepartmentKind, int> kindCountOf = k => kindCounts.ContainsKey(k) ? kindCounts[k] : 0;
     Func<DepartmentVm, int> childCountOf = d => d != null && d.Children != null ? d.Children.Count : 0;
-    // KG first, then Prep, then Senior school. Headings only appear when the tree really has more than one section.
-    var showSectionHeadings = treeSections.Select(s => s.SectionGroup).Distinct().Count() > 1;
+    // Migration 116: the company's sections in its own order, then school-wide. Headings only appear when the tree
+    // really has more than one group; a company without sections never sees a Section column or heading.
+    var showSectionHeadings = treeSections.Select(s => s.SectionGroupId).Distinct().Count() > 1;
+    var usesSections = (ViewBag.UsesSections as bool?) ?? false;
 }
 @if (canCreateDepartment)
 {
@@ -116,15 +118,17 @@ else if (viewMode == "tree")
             <button type="button" class="btn btn-sm btn-outline-secondary" id="am-dept-expand-cycle" data-am-dept-expand-cycle>Expand hierarchy</button>
         </div>
     </div>
-    DepartmentSection? lastSectionGroup = null;
+    int? lastSectionGroup = null;
+    var firstSectionGroup = true;
     foreach (var section in treeSections)
     {
-        if (showSectionHeadings && lastSectionGroup != section.SectionGroup)
+        if (showSectionHeadings && (firstSectionGroup || lastSectionGroup != section.SectionGroupId))
         {
-            lastSectionGroup = section.SectionGroup;
-            <h5 class="mt-4 mb-2 am-dept-section-heading" data-am-section-heading="@DepartmentSectionHelper.ToQueryValue(section.SectionGroup)">@DepartmentSectionHelper.Label(section.SectionGroup)</h5>
+            firstSectionGroup = false;
+            lastSectionGroup = section.SectionGroupId;
+            <h5 class="mt-4 mb-2 am-dept-section-heading" data-am-section-heading="@(section.SectionGroupId.HasValue ? section.SectionGroupId.Value.ToString() : "none")">@section.SectionGroupLabel</h5>
         }
-        <div class="card card-kpi mb-3" data-am-dept-section data-am-section-group="@DepartmentSectionHelper.ToQueryValue(section.SectionGroup)">
+        <div class="card card-kpi mb-3" data-am-dept-section data-am-section-group="@(section.SectionGroupId.HasValue ? section.SectionGroupId.Value.ToString() : "none")">
             <div class="card-header bg-light fw-semibold">@(GradeDisplay.ToYear(section.Title))</div>
             <div class="card-body p-0">
                 <table class="table mb-0 am-dept-tree-table">
@@ -249,14 +253,17 @@ else
     <div class="card card-kpi">
         <div class="card-body p-0">
             <table class="table mb-0">
-                <thead class="table-light"><tr><th>Name</th><th>Kind</th><th>Section</th><th>Parent</th><th>Mode</th><th>Requisitions by</th><th>Flow</th><th>Description</th><th>Status</th><th></th></tr></thead>
+                <thead class="table-light"><tr><th>Name</th><th>Kind</th>@if (usesSections){<th>Section</th>}<th>Parent</th><th>Mode</th><th>Requisitions by</th><th>Flow</th><th>Description</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var item in Model)
                 {
                     <tr>
                         <td>@GradeDisplay.ToYear(item.Name)</td>
                         <td>@Html.DepartmentKindBadge(item.DepartmentKind)</td>
-                        <td>@DepartmentSectionHelper.Label(item.Section)</td>
+                        @if (usesSections)
+                        {
+                            <td>@(item.SectionLabel ?? SectionCatalog.NoSectionLabel)</td>
+                        }
                         <td>@(string.IsNullOrWhiteSpace(item.ParentDepartmentName) ? "\u2014" : GradeDisplay.ToYear(item.ParentDepartmentName))</td>
                         @if (DepartmentHierarchyRules.ShowsRequisitionFlowColumns(item.DepartmentKind))
                         {

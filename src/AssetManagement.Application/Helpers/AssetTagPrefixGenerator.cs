@@ -52,8 +52,9 @@ namespace AssetManagement.Application.Helpers
             }
 
             var departments = unitOfWork.Repository<Department>().GetAll().ToDictionary(x => x.Id);
-            // Section prefix (Prep / Senior school, migration 106) and the per-level segment switches (migration 104) both come from GetOptions.
-            var options = AssetTagPrefixResolver.GetOptions(settings);
+            // Section prefix (company section, migration 116; new tags only) and the per-level segment switches
+            // (migration 104) both come from GetOptions. Rename-history fallback (Q1 C) is applied on top.
+            var options = AssetTagPrefixResolver.GetOptions(settings, AssetManagement.Application.Services.OrganizationSectionService.LoadCatalog(unitOfWork));
             AssetTagRenameHistoryFallback.ApplyToOptions(options, settings, renameHistoryPrefixes);
             var resolution = AssetTagPrefixResolver.ResolveWithOptions(departmentId, departments, options);
             var repository = unitOfWork.Repository<Asset>();

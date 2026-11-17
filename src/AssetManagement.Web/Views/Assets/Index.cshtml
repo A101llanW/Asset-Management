@@ -824,7 +824,7 @@ else
                     subDepartmentId: @(listFilter.SubDepartmentId.HasValue ? listFilter.SubDepartmentId.Value.ToString() : "null"),
                     filterRoomId: @(listFilter.FilterRoomId.HasValue ? listFilter.FilterRoomId.Value.ToString() : "null"),
                     includeSubUnits: @(listFilter.IncludeSubUnits.HasValue ? (listFilter.IncludeSubUnits.Value ? "true" : "false") : "null"),
-                    section: @Html.Raw(listFilter.Section.HasValue ? Newtonsoft.Json.JsonConvert.SerializeObject(DepartmentSectionHelper.ToQueryValue(listFilter.Section.Value)) : "null"),
+                    section: @Html.Raw(listFilter.Section.HasValue ? listFilter.Section.Value.ToString() : "null"),
                     status: @(listFilter.Status.HasValue ? ((int)listFilter.Status.Value).ToString() : "null")
                 }
             };

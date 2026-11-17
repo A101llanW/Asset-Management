@@ -63,6 +63,9 @@ namespace AssetManagement.Web.Controllers
                 filter = new AssetFilterVm();
             }
 
+            // Migration 116: keep old ?Section=Prep links working (name / code resolved to the company's section id).
+            filter.Section = ResolveSectionQueryToken(filter.Section, Request == null || Request.QueryString == null ? null : Request.QueryString["Section"]);
+
             // Department popup (2026-11-09): Department -> Sub-department -> Room, checked against the user's scoped units.
             var visibleUnits = BuildDepartmentService().GetAll().ToList();
             filter = AssetUnitFilter.Apply(filter, visibleUnits);

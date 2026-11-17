@@ -338,7 +338,22 @@ FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_obje
         {
             var steps = OrganizationPurgeSql.GetSteps();
             var problems = new List<string>();
-            foreach (var fk in edges)
+            var edgeList = edges.ToList();
+
+            // A composite key (e.g. SectionId + OrganizationId) is not enforced once any of its
+            // columns is NULL, so nulling one column of the key first handles every column of it.
+            var nulledKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var fk in edgeList)
+            {
+                var p = DeleteIndex(steps, fk.Parent);
+                var n = NullIndex(steps, fk.Child, fk.Column);
+                if (p >= 0 && n >= 0 && n < p)
+                {
+                    nulledKeys.Add(fk.Name);
+                }
+            }
+
+            foreach (var fk in edgeList)
             {
                 var parentIdx = DeleteIndex(steps, fk.Parent);
                 if (parentIdx < 0 || fk.DeleteAction != "NO_ACTION" || string.Equals(fk.Child, fk.Parent, StringComparison.OrdinalIgnoreCase))
@@ -348,7 +363,7 @@ FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_obje
 
                 var childIdx = DeleteIndex(steps, fk.Child);
                 var nulledIdx = NullIndex(steps, fk.Child, fk.Column);
-                if (!((childIdx >= 0 && childIdx < parentIdx) || (nulledIdx >= 0 && nulledIdx < parentIdx)))
+                if (!((childIdx >= 0 && childIdx < parentIdx) || (nulledIdx >= 0 && nulledIdx < parentIdx) || nulledKeys.Contains(fk.Name)))
                 {
                     problems.Add(fk.Name + " (" + fk.Child + "." + fk.Column + " -> " + fk.Parent + ")");
                 }
@@ -408,6 +423,7 @@ FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_obje
         [TestCase("Roles")]
         [TestCase("Department")]
         [TestCase("Asset")]
+        [TestCase("OrganizationSection")]
         public void EveryTableReferencing_IsInThePlan(string parent)
         {
             var steps = OrganizationPurgeSql.GetSteps();
@@ -425,6 +441,35 @@ FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_obje
         {
             var fake = new[] { new PurgeForeignKeySnapshot.ForeignKeyEdge("FK_Fake", "NotInPlan", "AssetId", "Asset", "NO_ACTION") };
             CollectionAssert.AreEqual(new[] { "FK_Fake (NotInPlan.AssetId -> Asset)" }, PurgePlanForeignKeyChecker.FindUnhandled(fake));
+        }
+
+        [Test]
+        public void SectionKeys_AreClearedBeforeSectionsAndSectionsBeforeUsers()
+        {
+            var steps = OrganizationPurgeSql.GetSteps();
+            var sections = PurgePlanForeignKeyChecker.DeleteIndex(steps, "OrganizationSection");
+            Assert.Greater(sections, 0);
+            Assert.Less(PurgePlanForeignKeyChecker.NullIndex(steps, "Department", "SectionId"), sections);
+            Assert.Less(PurgePlanForeignKeyChecker.NullIndex(steps, "OrganizationSection", "ParentSectionId"), sections);
+            Assert.Less(sections, PurgePlanForeignKeyChecker.DeleteIndex(steps, "Users"));
+            Assert.Less(sections, PurgePlanForeignKeyChecker.DeleteIndex(steps, "Department"));
+        }
+
+        [Test]
+        public void Checker_CompositeKey_IsHandledWhenAnyColumnIsNulledFirst_AndFlaggedOtherwise()
+        {
+            var handled = new[]
+            {
+                new PurgeForeignKeySnapshot.ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "SectionId", "OrganizationSection", "NO_ACTION"),
+                new PurgeForeignKeySnapshot.ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "OrganizationId", "OrganizationSection", "NO_ACTION")
+            };
+            CollectionAssert.IsEmpty(PurgePlanForeignKeyChecker.FindUnhandled(handled));
+
+            var notHandled = new[]
+            {
+                new PurgeForeignKeySnapshot.ForeignKeyEdge("FK_X", "Department", "OrganizationId", "OrganizationSection", "NO_ACTION")
+            };
+            CollectionAssert.AreEqual(new[] { "FK_X (Department.OrganizationId -> OrganizationSection)" }, PurgePlanForeignKeyChecker.FindUnhandled(notHandled));
         }
 
         [Test]

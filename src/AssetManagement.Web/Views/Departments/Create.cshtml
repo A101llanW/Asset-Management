@@ -27,9 +27,9 @@
                     ? "Create Class"
                     : "Create Department";
     var pageSubtitle = isGradeSetup
-        ? "Add one year (for example Prep, G00). Pick its Section so Prep stays apart from Senior school."
+        ? (sectionOptions != null ? "Add one year (for example Year 7, G07) and pick its section." : "Add one year (for example Year 7, G07).")
         : isClassSetup
-        ? "Add one class under an existing year. It takes the year's Section."
+        ? (sectionOptions != null ? "Add one class under an existing year. It takes the year's section." : "Add one class under an existing year.")
         : createSetupMode == DepartmentService.SetupModeSubDepartment
         ? "Add a sub-department under " + lockedParentName + "."
         : createSetupMode == DepartmentService.SetupModeRoom
@@ -86,8 +86,8 @@
     {
         <div class="mb-3" id="setup-section-row">
             <label class="form-label" for="department-section-select">Section</label>
-            @Html.DropDownListFor(m => m.Section, sectionOptions, new { @class = "form-select", id = "department-section-select" })
-            <div class="form-text" id="section-help">KG, Prep and Senior school are kept apart in the tree, the asset register and reports. Existing departments stay Senior school.</div>
+            @Html.DropDownListFor(m => m.SectionId, sectionOptions, "Same as the parent (or school-wide)", new { @class = "form-select", id = "department-section-select" })
+            <div class="form-text" id="section-help">Sections are set up on Settings &gt; Sections. Each section is kept apart in the tree, the asset register and reports.</div>
         </div>
     }
     <div id="setup-shared-identity" style="@(showSharedIdentity ? null : "display:none;")">
@@ -143,7 +143,7 @@
                 <option value="">-- Select year --</option>
                 @foreach (var grade in gradeOptions)
                 {
-                    <option value="@grade.Id" data-section="@AssetManagement.Application.Helpers.DepartmentSectionHelper.ToQueryValue(AssetManagement.Application.Helpers.DepartmentSectionHelper.Normalize(grade.Section))" @(Model.ParentDepartmentId == grade.Id ? "selected" : null)>@AssetManagement.Application.Helpers.DepartmentLabelHelper.FormatCodeName(grade.Code, grade.Name) (@AssetManagement.Application.Helpers.DepartmentSectionHelper.Label(grade.Section))</option>
+                    <option value="@grade.Id" data-section="@(grade.SectionId.HasValue ? grade.SectionId.Value.ToString() : string.Empty)" @(Model.ParentDepartmentId == grade.Id ? "selected" : null)>@AssetManagement.Application.Helpers.GradeDisplay.ToYear(AssetManagement.Application.Helpers.DepartmentLabelHelper.FormatCodeName(grade.Code, grade.Name))@(string.IsNullOrWhiteSpace(grade.SectionLabel) ? string.Empty : " (" + grade.SectionLabel + ")")</option>
                 }
             </select>
         </div>
@@ -262,7 +262,7 @@
                 }
             }
             if (sectionRow) {
-                // Sub-departments and rooms under a locked parent inherit its Section, so the select is hidden and not posted.
+                // Sub-departments and rooms under a locked parent inherit its section, so the select is hidden and not posted.
                 var showSection = !(lockedParentId && (isSub || isRoom));
                 sectionRow.style.display = showSection ? '' : 'none';
                 setDisabled(sectionRow, !showSection);
@@ -273,7 +273,7 @@
                 setDisabled(codeRow, !showCode);
                 if (codeHelp) {
                     codeHelp.textContent = (isRoom && !lockedParentId) ? 'Independent rooms require a unique code.'
-                        : isGradeOne ? 'Required and unique, up to 20 letters or digits (Prep = G00, Year 3 = G03).'
+                        : isGradeOne ? 'Required and unique, up to 20 letters or digits (Year 3 = G03).'
                         : isClassOne ? 'Optional. Blank = generated from the year code and the class name.'
                         : '';
                 }
@@ -307,11 +307,11 @@
                 }
             }
             if (nameInput) {
-                nameInput.placeholder = isSub ? 'Comp Lab - Senior' : (isRoom ? 'Conference Room A' : (isGradeOne ? 'Prep' : (isClassOne ? 'Prep Red' : '')));
+                nameInput.placeholder = isSub ? 'Comp Lab - Senior' : (isRoom ? 'Conference Room A' : (isGradeOne ? 'Year 7' : (isClassOne ? '7 Red' : '')));
             }
         }
         if (classGradeSelect && sectionSelect) {
-            // A class takes its grade's Section: follow the grade picker (still editable afterwards).
+            // A class takes its year's section: follow the year picker (still editable afterwards).
             classGradeSelect.addEventListener('change', function () {
                 var opt = classGradeSelect.options[classGradeSelect.selectedIndex];
                 var value = opt ? opt.getAttribute('data-section') : '';

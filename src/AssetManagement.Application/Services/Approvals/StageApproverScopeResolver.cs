@@ -39,8 +39,8 @@ namespace AssetManagement.Application.Services
         CatalogPath = 6,
 
         /// <summary>
-        /// Migration 107: the stage role is the Department Head role and the request's unit (or the nearest ancestor)
-        /// has a head set for the unit's section (Prep / Senior school). Only that person, whatever their own role.
+        /// Migration 116: a "Section Head" stage. Only the head (or the permitted deputy) of the unit's company section,
+        /// whatever their own role. An empty set means nobody may approve: the stage waits (see BlockedReason).
         /// </summary>
         SectionHead = 7
     }
@@ -51,7 +51,13 @@ namespace AssetManagement.Application.Services
         private readonly HashSet<string> _ids;
 
         public StageApproverScope(StageApproverScopeKind kind, int? resolvedDepartmentId, IEnumerable<string> userIds)
+            : this(kind, resolvedDepartmentId, userIds, null)
         {
+        }
+
+        public StageApproverScope(StageApproverScopeKind kind, int? resolvedDepartmentId, IEnumerable<string> userIds, string blockedReason)
+        {
+            BlockedReason = blockedReason;
             Kind = kind;
             ResolvedDepartmentId = resolvedDepartmentId;
             UserIds = (userIds ?? Enumerable.Empty<string>())
@@ -63,6 +69,15 @@ namespace AssetManagement.Application.Services
         }
 
         public StageApproverScopeKind Kind { get; private set; }
+
+        /// <summary>Migration 116: why nobody may approve this stage (Section Head stage only); null otherwise.</summary>
+        public string BlockedReason { get; private set; }
+
+        /// <summary>True for a Section Head stage: only the listed head / deputy may act; nobody else, not even admins.</summary>
+        public bool IsSectionStage
+        {
+            get { return Kind == StageApproverScopeKind.SectionHead; }
+        }
 
         /// <summary>True when the approver was chosen as a section head: approval does not require holding the stage role.</summary>
         public bool BypassesRoleCheck
@@ -106,6 +121,8 @@ namespace AssetManagement.Application.Services
         private readonly Func<IEnumerable<UserVm>> _usersFactory;
         private readonly Func<int, Department> _departmentById;
         private readonly Func<int, string> _roleNameById;
+        private readonly Func<SectionCatalog> _sectionsFactory;
+        private SectionCatalog _sections;
         private readonly Dictionary<int, string> _roleNames = new Dictionary<int, string>();
         private IList<UserVm> _users;
         private readonly Dictionary<int, Department> _departments = new Dictionary<int, Department>();
@@ -115,12 +132,23 @@ namespace AssetManagement.Application.Services
         {
         }
 
-        /// <param name="roleNameById">Role name lookup; when given, Department Head stages use section heads first (migration 107).</param>
+        /// <param name="roleNameById">Role name lookup; needed to recognise Section Head stages (migration 116).</param>
         public StageApproverScopeResolver(Func<IEnumerable<UserVm>> usersFactory, Func<int, Department> departmentById, Func<int, string> roleNameById)
+            : this(usersFactory, departmentById, roleNameById, null)
+        {
+        }
+
+        /// <param name="sectionsFactory">The company's sections (migration 116); null = none.</param>
+        public StageApproverScopeResolver(
+            Func<IEnumerable<UserVm>> usersFactory,
+            Func<int, Department> departmentById,
+            Func<int, string> roleNameById,
+            Func<SectionCatalog> sectionsFactory)
         {
             _usersFactory = usersFactory;
             _departmentById = departmentById;
             _roleNameById = roleNameById;
+            _sectionsFactory = sectionsFactory;
         }
 
         /// <summary>Resolver over the tenant-filtered user list (IUserService) and the unit of work's departments.</summary>
@@ -133,7 +161,8 @@ namespace AssetManagement.Application.Services
                 {
                     var role = unitOfWork == null ? null : unitOfWork.Repository<Role>().GetById(id);
                     return role == null ? null : role.Name;
-                });
+                },
+                () => OrganizationSectionService.LoadCatalog(unitOfWork));
         }
 
         /// <summary>One-shot convenience for <see cref="Create"/> + <see cref="Resolve"/>.</summary>
@@ -171,6 +200,13 @@ namespace AssetManagement.Application.Services
         /// </summary>
         public StageApproverScope Resolve(int? stageRoleId, string namedUserId, int? requestDepartmentId, bool catalogPathFirst)
         {
+            // Migration 116: a Section Head stage goes to the unit's section head / deputy ONLY (no named person, no role
+            // holders, no fallback). Nobody eligible = an empty scope with the reason; the request waits.
+            if (stageRoleId.HasValue && stageRoleId.Value > 0 && SectionApprovalRules.IsSectionStageRoleName(GetRoleName(stageRoleId.Value)))
+            {
+                return ResolveSectionStage(requestDepartmentId);
+            }
+
             if (!string.IsNullOrWhiteSpace(namedUserId))
             {
                 // rel1009g: a named person who has been deactivated no longer approves; fall back to the stage role.
@@ -191,20 +227,6 @@ namespace AssetManagement.Application.Services
             var holders = GetUsers()
                 .Where(x => x != null && x.IsActive && x.RoleId == roleId && !string.IsNullOrWhiteSpace(x.Id))
                 .ToList();
-
-            // Migration 107: Department Head stage -> the section head (Prep / Senior) of the unit or nearest ancestor,
-            // checked level by level BEFORE that level's role holders. No section head anywhere = old behaviour below.
-            var useSectionHeads = requestDepartmentId.HasValue
-                && requestDepartmentId.Value > 0
-                && DepartmentHeadAssignmentRules.IsDepartmentHeadRoleName(GetRoleName(roleId));
-            if (useSectionHeads)
-            {
-                var sectionScope = ResolveSectionHeadChain(requestDepartmentId.Value, holders);
-                if (sectionScope != null)
-                {
-                    return sectionScope;
-                }
-            }
 
             if (catalogPathFirst && holders.Count > 0)
             {
@@ -243,47 +265,23 @@ namespace AssetManagement.Application.Services
             return new StageApproverScope(StageApproverScopeKind.Organization, null, holders.Select(x => x.Id));
         }
 
-        /// <summary>
-        /// Walks unit -> ancestors. At each level: that level's section head (active user) wins; else that level's
-        /// role holders. Returns null only when NO level has a section head (caller then runs the normal rule).
-        /// </summary>
-        private StageApproverScope ResolveSectionHeadChain(int requestDepartmentId, IList<UserVm> holders)
+        /// <summary>Migration 116: the head / deputy of the request unit's section (see <see cref="SectionApprovalRules"/>).</summary>
+        private StageApproverScope ResolveSectionStage(int? requestDepartmentId)
         {
-            var start = GetDepartment(requestDepartmentId);
-            if (start == null)
+            var unit = requestDepartmentId.HasValue && requestDepartmentId.Value > 0 ? GetDepartment(requestDepartmentId.Value) : null;
+            var sectionId = unit == null ? null : SectionCatalog.EffectiveSectionId(unit, GetDepartment);
+            var result = SectionApprovalRules.Resolve(sectionId, GetSections(), IsActiveUser);
+            return new StageApproverScope(StageApproverScopeKind.SectionHead, requestDepartmentId, result.UserIds, result.BlockedReason);
+        }
+
+        private SectionCatalog GetSections()
+        {
+            if (_sections == null)
             {
-                return null;
+                _sections = (_sectionsFactory == null ? null : _sectionsFactory()) ?? SectionCatalog.Empty;
             }
 
-            var section = DepartmentSectionHelper.Normalize(start.Section);
-            var match = DepartmentSectionHeads.Resolve(requestDepartmentId, section, GetDepartment, IsActiveUser);
-            if (match == null)
-            {
-                return null;
-            }
-
-            // A role holder placed on a level BELOW the section head's department is nearer and still wins.
-            var visited = new HashSet<int>();
-            int? current = requestDepartmentId;
-            var depth = 0;
-            while (current.HasValue && current.Value > 0 && depth < match.Depth && visited.Add(current.Value))
-            {
-                var levelId = current.Value;
-                var atLevel = holders.Where(x => x.DepartmentId == levelId).Select(x => x.Id).ToList();
-                if (atLevel.Count > 0)
-                {
-                    return new StageApproverScope(
-                        depth == 0 ? StageApproverScopeKind.Department : StageApproverScopeKind.AncestorDepartment,
-                        levelId,
-                        atLevel);
-                }
-
-                var department = GetDepartment(levelId);
-                current = department == null ? null : department.ParentDepartmentId;
-                depth++;
-            }
-
-            return new StageApproverScope(StageApproverScopeKind.SectionHead, match.DepartmentId, new[] { match.UserId });
+            return _sections;
         }
 
         private bool IsActiveUser(string userId)

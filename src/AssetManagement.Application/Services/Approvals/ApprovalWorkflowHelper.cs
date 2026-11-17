@@ -102,6 +102,24 @@ namespace AssetManagement.Application.Services
                 && !string.IsNullOrWhiteSpace(actor)
                 && string.Equals(requester, actor, StringComparison.OrdinalIgnoreCase);
 
+            // Migration 116: a Section Head stage is approved by the section head (or the permitted deputy) ONLY:
+            // no admin bypass, no break-glass, no self-approval, no role holders.
+            if (approverScope != null && approverScope.IsSectionStage)
+            {
+                if (isSelfApproval)
+                {
+                    throw new BusinessException(GetSelfApprovalMessage(processCode));
+                }
+
+                if (!approverScope.Contains(actor))
+                {
+                    throw new BusinessException(approverScope.BlockedReason
+                        ?? "Only the section head (or the deputy, when the section allows it) may approve this stage.");
+                }
+
+                return;
+            }
+
             if (isSelfApproval)
             {
                 if (!bypassesApprovalRoleCheck || !IsAdminSelfApprovalAllowed(unitOfWork))
@@ -149,7 +167,7 @@ namespace AssetManagement.Application.Services
                 return;
             }
 
-            // Migration 107: a section head (Prep / Senior) approves the Department Head stage whatever their own role.
+            // Migration 116: section head / deputy (handled above); kept for any other role-free scope.
             if (approverScope != null && approverScope.BypassesRoleCheck)
             {
                 if (!approverScope.Contains(actor))
@@ -290,6 +308,12 @@ namespace AssetManagement.Application.Services
                 && !string.IsNullOrWhiteSpace(currentUserId)
                 && string.Equals(NormalizeUserId(requesterUserId), NormalizeUserId(currentUserId), StringComparison.OrdinalIgnoreCase);
 
+            // Migration 116: Section Head stage = the head / permitted deputy only (never the requester, admins or role holders).
+            if (approverScope != null && approverScope.IsSectionStage)
+            {
+                return !isMine && approverScope.Contains(currentUserId);
+            }
+
             if (isMine)
             {
                 return bypassesApprovalRoleCheck && IsAdminSelfApprovalAllowed(unitOfWork);
@@ -307,7 +331,7 @@ namespace AssetManagement.Application.Services
                 return true;
             }
 
-            // Migration 107: section head of the request's unit acts on the Department Head stage regardless of role.
+            // A role-free scope (section head) acts regardless of role.
             if (approverScope != null && approverScope.BypassesRoleCheck)
             {
                 return approverScope.Contains(currentUserId);

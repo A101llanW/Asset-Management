@@ -5,6 +5,7 @@
     var departments = hub != null && hub.Departments != null ? hub.Departments : new System.Collections.Generic.List<AssetManagement.Application.ViewModels.ReportLookupVm>();
     var categories = hub != null && hub.Categories != null ? hub.Categories : new System.Collections.Generic.List<AssetManagement.Application.ViewModels.ReportLookupVm>();
     var key = Model.Key;
+    var sectionLookups = hub != null && hub.Sections != null ? hub.Sections : new System.Collections.Generic.List<AssetManagement.Application.ViewModels.ReportLookupVm>();
 }
 <div class="row g-2">
     @if (Model.SupportsDateRange)
@@ -60,15 +61,16 @@
             </div>
         </div>
     }
-    @if (Model.SupportsDepartmentFilter)
+    @if (Model.SupportsDepartmentFilter && sectionLookups.Count > 0)
     {
         <div class="col-md-4">
             <label class="form-label small mb-1" for="section-@key">Section</label>
             <select class="form-select form-select-sm am-report-section" id="section-@key" data-report-key="@key">
                 <option value="">All sections</option>
-                <option value="KG">KG</option>
-                <option value="Prep">Prep</option>
-                <option value="SeniorSchool">Senior school</option>
+                @foreach (var sectionLookup in sectionLookups)
+                {
+                    <option value="@sectionLookup.Id">@sectionLookup.Name</option>
+                }
             </select>
             <div class="form-text small mb-0">Combines with the departments ticked.</div>
         </div>

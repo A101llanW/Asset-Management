@@ -23,8 +23,8 @@ namespace AssetManagement.Tests
                 new Department { Id = 2, Name = "Classroom G7B", Code = "G7B", ParentDepartmentId = 1, DepartmentKind = DepartmentKind.Class },
                 new Department { Id = 3, Name = "Year 13", Code = "G13", DepartmentKind = DepartmentKind.Grade },
                 new Department { Id = 4, Name = "Classroom G13D", Code = "G13D", ParentDepartmentId = 3, DepartmentKind = DepartmentKind.Class },
-                new Department { Id = 10, Name = "Prep", Code = "G00", DepartmentKind = DepartmentKind.Grade, Section = DepartmentSection.Prep },
-                new Department { Id = 11, Name = "Prep Red", Code = "G00R", ParentDepartmentId = 10, DepartmentKind = DepartmentKind.Class, Section = DepartmentSection.Prep }
+                new Department { Id = 10, Name = "Prep", Code = "G00", DepartmentKind = DepartmentKind.Grade, SectionId = 2 },
+                new Department { Id = 11, Name = "Prep Red", Code = "G00R", ParentDepartmentId = 10, DepartmentKind = DepartmentKind.Class, SectionId = 2 }
             }.ToDictionary(x => x.Id);
         }
 
@@ -43,7 +43,7 @@ namespace AssetManagement.Tests
                 UseDepartmentSegment = true,
                 UseSubDepartmentSegment = false,
                 UseRoomSegment = true,
-                SectionPrefixes = new Dictionary<DepartmentSection, string> { { DepartmentSection.Prep, "PP" } }
+                SectionPrefixes = new Dictionary<int, string> { { 2, "PP" } }
             };
             Assert.AreEqual("G7-G7B", AssetTagPrefixResolver.ResolveWithOptions(2, Tree(), options).Prefix);
             Assert.AreEqual("G13-G13D", AssetTagPrefixResolver.ResolveWithOptions(4, Tree(), options).Prefix);
@@ -58,7 +58,7 @@ namespace AssetManagement.Tests
                 UseDepartmentSegment = true,
                 UseSubDepartmentSegment = true,
                 UseRoomSegment = true,
-                SectionPrefixes = new Dictionary<DepartmentSection, string> { { DepartmentSection.Prep, "PP" } }
+                SectionPrefixes = new Dictionary<int, string> { { 2, "PP" } }
             };
             foreach (var id in new[] { 1, 2, 3, 4 })
             {

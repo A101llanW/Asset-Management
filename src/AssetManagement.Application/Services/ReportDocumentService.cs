@@ -21,7 +21,7 @@ namespace AssetManagement.Application.Services
             }
 
             request.NormalizeMultiSelectFilters();
-            // Section filter (Prep / Senior school): every builder filters on DepartmentIds, so the section is
+            // Section filter (company section or sub-group, migration 116): every builder filters on DepartmentIds, so the section is
             // resolved to the department ids inside it (intersected with any explicit departments). The summary
             // line is rebuilt afterwards from the request as the user posted it.
             ReportExportRequestVm summaryRequest = null;
@@ -123,7 +123,7 @@ namespace AssetManagement.Application.Services
                 }
             };
             var displayRows = new List<IList<string>>();
-            var sections = ReportSectionColumn.LoadSections(_unitOfWork.Repository<Department>().GetAll());
+            var sections = ReportSectionColumn.LoadSections(_unitOfWork.Repository<Department>().GetAll(), OrganizationSectionService.LoadCatalog(_unitOfWork));
             decimal totalValue = 0m;
             var unpricedCount = 0;
             var statusCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1171,9 +1171,10 @@ namespace AssetManagement.Application.Services
         /// </summary>
         private void ApplySectionFilter(ReportExportRequestVm request)
         {
-            var section = request.Section.Value;
+            // Migration 116: a section includes its sub-groups.
+            var expanded = OrganizationSectionService.LoadCatalog(_unitOfWork).ExpandIds(request.Section.Value);
             var sectionIds = _unitOfWork.Repository<Department>().GetAll()
-                .Where(x => x.Section == section)
+                .Where(x => x.SectionId.HasValue && expanded.Contains(x.SectionId.Value))
                 .Select(x => x.Id)
                 .Distinct()
                 .ToList();
@@ -1214,7 +1215,7 @@ namespace AssetManagement.Application.Services
             var parts = new List<string>();
             if (request.Section.HasValue)
             {
-                parts.Add("Section: " + DepartmentSectionHelper.Label(request.Section));
+                parts.Add("Section: " + (OrganizationSectionService.LoadCatalog(_unitOfWork).Label(request.Section) ?? "#" + request.Section.Value));
             }
 
             if (request.DepartmentIds != null && request.DepartmentIds.Count > 0)

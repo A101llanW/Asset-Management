@@ -46,9 +46,11 @@ SELECT TOP 1
     (SELECT MIN(r.[ReceivedDate]) FROM [AssetReceiving] r
       WHERE r.[AssetId] = a.[Id] AND r.[OrganizationId] = a.[OrganizationId] AND r.[IsActive] = 1) AS ReceivedDate,
     a.[DepartmentId],
-    d.[Section],
-    CASE WHEN EXISTS (SELECT 1 FROM [Department] dp
-      WHERE dp.[OrganizationId] = a.[OrganizationId] AND dp.[IsActive] = 1 AND dp.[Section] <> 0) THEN 1 ELSE 0 END AS OrganizationUsesPrep,
+    (SELECT CASE WHEN sp.[Id] IS NULL THEN sx.[Name] ELSE sp.[Name] + N' / ' + sx.[Name] END
+       FROM [OrganizationSection] sx LEFT JOIN [OrganizationSection] sp ON sp.[Id] = sx.[ParentSectionId]
+      WHERE sx.[Id] = d.[SectionId] AND sx.[OrganizationId] = a.[OrganizationId]) AS SectionLabel,
+    CASE WHEN EXISTS (SELECT 1 FROM [OrganizationSection] os
+      WHERE os.[OrganizationId] = a.[OrganizationId] AND os.[IsActive] = 1) THEN 1 ELSE 0 END AS OrganizationUsesSections,
     ph.[FilePath] AS PhotoFilePath,
     ph.[ContentType] AS PhotoContentType,
     ph.[DocumentType] AS PhotoDocumentType,
@@ -223,8 +225,8 @@ WHERE a.[IsActive] = 1
                 PurchaseDate = record["PurchaseDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(record["PurchaseDate"]),
                 ReceivedDate = record["ReceivedDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(record["ReceivedDate"]),
                 DepartmentId = record["DepartmentId"] == DBNull.Value ? (int?)null : Convert.ToInt32(record["DepartmentId"]),
-                Section = record["Section"] == DBNull.Value ? (DepartmentSection?)null : (DepartmentSection)Convert.ToInt32(record["Section"]),
-                OrganizationUsesPrep = Convert.ToInt32(record["OrganizationUsesPrep"]) == 1,
+                SectionLabel = GetString(record, "SectionLabel"),
+                OrganizationUsesSections = Convert.ToInt32(record["OrganizationUsesSections"]) == 1,
                 PhotoFilePath = GetString(record, "PhotoFilePath"),
                 PhotoContentType = GetString(record, "PhotoContentType"),
                 PhotoDocumentType = GetString(record, "PhotoDocumentType"),

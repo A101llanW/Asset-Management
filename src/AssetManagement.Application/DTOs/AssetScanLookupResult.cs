@@ -49,10 +49,11 @@ namespace AssetManagement.Application.DTOs
 
         public int? DepartmentId { get; set; }
 
-        public DepartmentSection? Section { get; set; }
+        /// <summary>Migration 116: the unit's company section ("Senior School / O levels"); null = none.</summary>
+        public string SectionLabel { get; set; }
 
-        /// <summary>True when the organisation has at least one active Prep unit (the Section row is shown only then).</summary>
-        public bool OrganizationUsesPrep { get; set; }
+        /// <summary>Migration 116: true when the company has at least one active section (the Section row is shown only then).</summary>
+        public bool OrganizationUsesSections { get; set; }
 
         public string PhotoFilePath { get; set; }
 

@@ -150,8 +150,16 @@ namespace AssetManagement.Application.Services
                 PendingApprovalCount = _metricsService.CountPendingApprovals(PendingApprovalCountMode.GlobalPending),
                 ReportDefinitions = BuildReportDefinitions(),
                 Departments = departments,
-                Categories = categories
+                Categories = categories,
+                Sections = BuildSectionLookups()
             };
+        }
+
+        /// <summary>Migration 116: the company's active sections and sub-groups for the report Section filter (empty = hidden).</summary>
+        private IList<ReportLookupVm> BuildSectionLookups()
+        {
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            return catalog.Ordered(true).Select(x => new ReportLookupVm { Id = x.Id, Name = catalog.Label(x.Id) }).ToList();
         }
 
         private int CountCustodyMovementsForHub(DateTime fromDate, DateTime toDate)
@@ -283,7 +291,7 @@ namespace AssetManagement.Application.Services
                 {
                     Key = LinkedItemsReportKey,
                     Title = "Item Counts by Section",
-                    Description = "Units per sub-type in KG, Prep and Senior school. Linked items are counted together (untick to list each sub-type).",
+                    Description = "Units per sub-type in each of your sections. Linked items are counted together (untick to list each sub-type).",
                     Section = "Asset & custody",
                     ThemeColor = "#0b7285",
                     SupportsDepartmentFilter = true,
@@ -305,7 +313,7 @@ namespace AssetManagement.Application.Services
                     "AcquisitionCost", "PurchaseDate", "SerialNumber"
                 }
             };
-            var sections = ReportSectionColumn.LoadSections(_unitOfWork.Repository<Department>().GetAll());
+            var sections = ReportSectionColumn.LoadSections(_unitOfWork.Repository<Department>().GetAll(), OrganizationSectionService.LoadCatalog(_unitOfWork));
 
             var exportResult = _assetQueryService.StreamExport(new AssetFilterVm(), "tag", "asc", asset =>
             {

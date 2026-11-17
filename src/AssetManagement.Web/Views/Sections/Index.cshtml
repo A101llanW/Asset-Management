@@ -1,0 +1,89 @@
+@model System.Collections.Generic.IList<AssetManagement.Application.ViewModels.OrganizationSectionRowVm>
+@using System.Linq
+@{
+    ViewBag.Title = "Sections";
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Sections",
+    Subtitle = "Your company's own school sections and sub-groups. Units (departments, years, classes, rooms) are assigned to a section; units with no section are school-wide.",
+    PrimaryActionUrl = Url.Action("Create"),
+    PrimaryActionLabel = "Add section",
+    SecondaryActionUrl = Url.Action("Index", "Settings"),
+    SecondaryActionLabel = "Settings"
+})
+@if (!Model.Any())
+{
+    <div class="card card-kpi">
+        <div class="card-body am-empty-state">
+            <p class="mb-1 fw-medium">No sections yet.</p>
+            <p class="text-muted small mb-0">Without sections the app works as one school: no Section filters, columns or approval steps are shown. Add a section to split the tree, the asset register and reports.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="mb-2">
+        <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Assign")" id="am-sections-assign">Assign units to a section</a>
+    </div>
+    <div class="card card-kpi mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="am-sections-table">
+                <thead class="table-light">
+                    <tr><th>Order</th><th>Section</th><th>Code</th><th>Tag prefix</th><th>Head</th><th>Deputy</th><th>Approval</th><th>Sees all assets</th><th>Units</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model)
+                    {
+                        <tr data-am-section-id="@row.Id">
+                            <td>@row.DisplayOrder</td>
+                            <td>@(row.IsSubGroup ? "\u2003" : string.Empty)@row.Label</td>
+                            <td>@row.Code</td>
+                            @if (row.IsSubGroup)
+                            {
+                                <td colspan="5" class="small text-muted" data-am-subgroup-uses-parent>Grouping and filtering only: uses @(row.ParentName ?? "its section")'s tag prefix, head, deputy, approval and visibility.</td>
+                            }
+                            else
+                            {
+                                <td>@(string.IsNullOrWhiteSpace(row.TagPrefix) ? "\u2014" : row.TagPrefix)</td>
+                                <td>@(row.HeadName ?? "\u2014")@(row.HeadIsAway ? " (away)" : string.Empty)</td>
+                                <td>@(row.DeputyName ?? "\u2014")</td>
+                                <td class="small">@(row.DeputyMayApproveWhenHeadAway ? "Head; deputy while head is away" : "Head only (strict)")</td>
+                                <td class="small">@(row.HeadSeesAllAssets ? "Head" : string.Empty)@(row.HeadSeesAllAssets && row.DeputySeesAllAssets ? ", " : string.Empty)@(row.DeputySeesAllAssets ? "Deputy" : string.Empty)@(!row.HeadSeesAllAssets && !row.DeputySeesAllAssets ? "\u2014" : string.Empty)</td>
+                            }
+                            <td>@row.UnitCount</td>
+                            <td><span class="badge bg-@(row.IsActive ? "success" : "secondary")">@(row.IsActive ? "Active" : "Inactive")</span></td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("Edit", new { id = row.Id })">Edit</a>
+                                @if (!row.IsSubGroup)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("Create", new { parentSectionId = row.Id })">Add sub-group</a>
+                                }
+                                @using (Html.BeginForm("SetActive", "Sections", new { id = row.Id, active = !row.IsActive }, FormMethod.Post, new { @class = "d-inline" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-@(row.IsActive ? "danger" : "success")">@(row.IsActive ? "Deactivate" : "Activate")</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+<div class="card card-kpi mb-3" id="am-sections-help">
+    <div class="card-header">How sections work</div>
+    <div class="card-body small">
+        <ul class="mb-0">
+            <li>Sections are not departments: they group units for filters, reports, tag prefixes and (optionally) one approval step.</li>
+            <li>A sub-group (one level only) belongs to a section and is for grouping and filtering only. Filters and reports can pick a section (with its sub-groups) or one sub-group. A sub-group has no head, deputy, approval or visibility settings and no tag prefix of its own: its section's apply.</li>
+            <li><strong>Section Head approval step (optional, off by default)</strong>: it is used only where you add the role "Section Head" (room and unit requests) or "Section Head (incl. person requests)" as a stage in an approval flow. Without that stage, requests are never held for a section head, even when no head is set. Where the stage is placed, only the head of the request's section may approve it, or the deputy while the head is marked away when "Deputy may approve while the head is away" is on. Nobody else can approve that step: not the HOD, not a Company Admin.</li>
+            <li>Only where the stage is placed: if nobody is eligible (no head, head away with no eligible deputy, or the person is inactive) the request waits at that step and shows the reason. It never passes on its own.</li>
+            <li>A request for a unit with no section skips the Section Head step when the flow has other stages.</li>
+            <li>"Sees all assets" lets the head or deputy see every asset of the section in Assets, Bulk Label Print, reports and the room picker.</li>
+            <li>A tag prefix applies to NEW assets only. Existing tags are never changed, and the Asset tag rename tool never renames a tag that starts with a section prefix.</li>
+            <li>A section that still has units, open requests or assets cannot be deactivated. Move its units first.</li>
+        </ul>
+    </div>
+</div>

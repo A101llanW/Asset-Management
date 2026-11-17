@@ -63,6 +63,7 @@ namespace AssetManagement.Application.Services
         {
             NormalizeSubTypeIdentity(model);
             ValidateModel(model, null);
+            EnsureNoSectionInName(model.Name);
             var entity = MapToEntity(model);
             entity.CreatedAt = DateTime.UtcNow;
             _unitOfWork.Repository<AssetSubType>().Add(entity);
@@ -79,6 +80,11 @@ namespace AssetManagement.Application.Services
             }
             NormalizeSubTypeIdentity(model);
             ValidateModel(model, entity.Id);
+            // Migration 116: only a NEW or CHANGED name is checked, so an old name never blocks other edits.
+            if (!string.Equals((entity.Name ?? string.Empty).Trim(), (model.Name ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                EnsureNoSectionInName(model.Name);
+            }
             // Linked items (migration 114): a linked sub-type keeps its type (every member shares the group's type),
             // and a deactivated sub-type leaves its linked item.
             var linkAvailable = _linkService != null && _linkService.IsAvailable;
@@ -207,6 +213,20 @@ namespace AssetManagement.Application.Services
             if (string.IsNullOrEmpty(model.ItemModel) && !string.IsNullOrWhiteSpace(model.Name))
             {
                 model.ItemModel = AssetSubTypeNormalizer.NormalizeModel(model.Name);
+            }
+        }
+
+        /// <summary>
+        /// Migration 116 (Allan): a sub-type is the same item in every section, so its name must not carry a section
+        /// name or code ("KG chair" -> "Chair"); the section comes from where the asset is.
+        /// </summary>
+        private void EnsureNoSectionInName(string name)
+        {
+            var hit = SectionRules.FindSectionNameInSubTypeName(name, OrganizationSectionService.LoadCatalog(_unitOfWork).All);
+            if (hit != null)
+            {
+                throw new BusinessException("The sub-type name must not include the section name \"" + hit
+                    + "\". Use one sub-type for every section; the section comes from the asset's room or unit.");
             }
         }
 

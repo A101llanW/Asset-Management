@@ -74,7 +74,7 @@ namespace AssetManagement.Web.Controllers
 
             if (TenantUrlHelper.IsValidTenantSlug(tenant))
             {
-                // QA S1.8: /{tenant}/Assets?Section=Prep keeps its filters on the way to Index.
+                // QA S1.8: /{tenant}/Assets?Section=... keeps its filters on the way to Index.
                 return TenantUrlHelper.CreateTenantRedirect(tenant, controllerName, "Index", null, TenantUrlHelper.QueryToCarry(Request));
             }
 
@@ -673,17 +673,55 @@ namespace AssetManagement.Web.Controllers
             return new SelectList(items, "Value", "Text", selectedDepartmentId);
         }
 
-        /// <summary>Prep / Senior school options (Prep first). Values are the enum names so ?Section=Prep binds directly.</summary>
-        protected static SelectList BuildSectionSelectList(AssetManagement.Domain.Enums.DepartmentSection? selected)
+        /// <summary>
+        /// Migration 116: the company's own ACTIVE sections in display order (sub-groups as "Section / Sub-group"), values
+        /// are section ids. Null when the company has no active sections, so every screen hides the Section control.
+        /// </summary>
+        protected SelectList BuildSectionSelectList(int? selected)
         {
-            var items = AssetManagement.Application.Helpers.DepartmentSectionHelper.Options()
-                .Select(x => new { Value = AssetManagement.Application.Helpers.DepartmentSectionHelper.ToQueryValue(x.Key), Text = x.Value })
+            var catalog = LoadSectionCatalog();
+            if (!catalog.HasActiveSections)
+            {
+                return null;
+            }
+
+            // A unit already in a now-inactive section keeps it listed (marked), so saving the form never drops it.
+            var items = catalog.Ordered(false)
+                .Where(x => x.IsActive || (selected.HasValue && x.Id == selected.Value))
+                .Select(x => new { Value = x.Id.ToString(), Text = catalog.Label(x.Id) + (x.IsActive ? string.Empty : " (inactive)") })
                 .ToList();
-            return new SelectList(
-                items,
-                "Value",
-                "Text",
-                selected.HasValue ? AssetManagement.Application.Helpers.DepartmentSectionHelper.ToQueryValue(selected.Value) : null);
+            return new SelectList(items, "Value", "Text", selected.HasValue ? selected.Value.ToString() : null);
+        }
+
+        /// <summary>Migration 116: the current company's sections (empty before migration 116 or for a company without any).</summary>
+        protected AssetManagement.Application.Helpers.SectionCatalog LoadSectionCatalog()
+        {
+            return AssetManagement.Application.Services.OrganizationSectionService.LoadCatalog(UnitOfWork);
+        }
+
+        /// <summary>
+        /// Migration 116: old links such as ?Section=Prep (a name or code instead of an id) still work: the token is
+        /// matched against the company's section codes / names. Unknown tokens are ignored (no filter).
+        /// </summary>
+        protected int? ResolveSectionQueryToken(int? bound, string rawQueryValue)
+        {
+            if (bound.HasValue || string.IsNullOrWhiteSpace(rawQueryValue))
+            {
+                return bound;
+            }
+
+            int parsed;
+            if (int.TryParse(rawQueryValue.Trim(), out parsed))
+            {
+                return parsed;
+            }
+
+            if (ModelState != null && ModelState.ContainsKey("Section"))
+            {
+                ModelState["Section"].Errors.Clear();
+            }
+
+            return LoadSectionCatalog().ResolveToken(rawQueryValue);
         }
 
         protected SelectList BuildAssetFilterDepartmentSelectList(int? selectedDepartmentId = null)

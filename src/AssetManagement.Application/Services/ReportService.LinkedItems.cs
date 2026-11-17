@@ -8,8 +8,8 @@ using AssetManagement.Domain.Entities;
 namespace AssetManagement.Application.Services
 {
     /// <summary>
-    /// "Item Counts by Section" (linked items, migration 114): units per sub-type in KG / Prep / Senior school /
-    /// company custody. Linked sub-types are one row by default (request.CombineLinked = false lists them separately,
+    /// "Item Counts by Section" (linked items, migration 114): units per sub-type in each company section /
+    /// school-wide or company custody. Linked sub-types are one row by default (request.CombineLinked = false lists them separately,
     /// each row naming the linked item it belongs to). Same tenant + department scope as the asset register.
     /// </summary>
     public partial class ReportService
@@ -30,31 +30,34 @@ namespace AssetManagement.Application.Services
             var links = _linkService != null && _linkService.IsAvailable
                 ? _linkService.GetMemberMap()
                 : new Dictionary<int, AssetSubTypeLinkInfo>();
-            var rows = LinkedItemReportBuilder.Build(counts, LoadSubTypeInfo(counts), links, combine);
+            // Migration 116: one column per top-level company section (sub-groups roll up), then school-wide / custody.
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            var columns = catalog.Ordered(false).Where(x => !x.ParentSectionId.HasValue || catalog.Get(x.ParentSectionId) == null).ToList();
+            var rows = LinkedItemReportBuilder.Build(counts, LoadSubTypeInfo(counts), links, combine, catalog);
 
-            var headers = new List<string> { "Item", "Category", "Type", combine ? "Linked sub-types" : "Linked item", "KG", "Prep", "Senior school", "Company custody", "Total", "Cost" };
-            var csvRows = new List<string[]>
-            {
-                new[] { "Item", "Category", "Type", combine ? "LinkedSubTypes" : "LinkedItem", "KG", "Prep", "SeniorSchool", "CompanyCustody", "Total", "AcquisitionCost" }
-            };
+            var headers = new List<string> { "Item", "Category", "Type", combine ? "Linked sub-types" : "Linked item" };
+            headers.AddRange(columns.Select(x => x.Name));
+            headers.AddRange(new[] { columns.Count == 0 ? "Units" : "School-wide / custody", "Total", "Cost" });
+            var csvHeader = new List<string> { "Item", "Category", "Type", combine ? "LinkedSubTypes" : "LinkedItem" };
+            csvHeader.AddRange(columns.Select(x => x.Name));
+            csvHeader.AddRange(new[] { columns.Count == 0 ? "Units" : "SchoolWideOrCustody", "Total", "AcquisitionCost" });
+            var csvRows = new List<string[]> { csvHeader.ToArray() };
             var displayRows = new List<IList<string>>();
             foreach (var row in rows)
             {
-                var values = new[]
+                var values = new List<string>
                 {
                     row.ItemName ?? string.Empty,
                     row.CategoryName ?? string.Empty,
                     row.TypeName ?? string.Empty,
-                    row.LinkedWith ?? string.Empty,
-                    row.Kg.ToString(),
-                    row.Prep.ToString(),
-                    row.Senior.ToString(),
-                    row.NoSection.ToString(),
-                    row.Total.ToString(),
-                    CurrencyFormatter.Format(row.TotalCost)
+                    row.LinkedWith ?? string.Empty
                 };
-                csvRows.Add(values);
-                displayRows.Add(values);
+                values.AddRange(columns.Select(x => row.CountFor(x.Id).ToString()));
+                values.Add(row.NoSection.ToString());
+                values.Add(row.Total.ToString());
+                values.Add(CurrencyFormatter.Format(row.TotalCost));
+                csvRows.Add(values.ToArray());
+                displayRows.Add(values.ToArray());
             }
 
             var linkedRows = rows.Count(x => x.IsLinked);
@@ -70,7 +73,7 @@ namespace AssetManagement.Application.Services
                 FilterSummary = BuildFilterSummary(request),
                 FooterNote = links.Count == 0
                     ? "No linked items are set up (Settings > Linked items)."
-                    : "Linked items are set up on Settings > Linked items. Section comes from each unit's department; no department = company custody.",
+                    : "Linked items are set up on Settings > Linked items. Section comes from each unit; a unit with no section or no unit = school-wide / custody.",
                 Headers = headers,
                 Rows = displayRows,
                 CsvRows = csvRows,

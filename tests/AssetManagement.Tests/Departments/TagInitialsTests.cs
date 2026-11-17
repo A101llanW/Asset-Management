@@ -81,7 +81,7 @@ namespace AssetManagement.Tests.Departments
         [Test]
         public void SectionPrefixMatch_OnlyWarns()
         {
-            var sections = new Dictionary<DepartmentSection, string> { { DepartmentSection.Prep, "PP" } };
+            var sections = new Dictionary<string, string> { { "Prep", "PP" } };
             var check = AssetTagInitialsRules.Evaluate(4, 1, "pp", new List<Department>(), "NIS", sections);
             Assert.IsTrue(check.IsValid);
             StringAssert.Contains("Prep", check.Warning);

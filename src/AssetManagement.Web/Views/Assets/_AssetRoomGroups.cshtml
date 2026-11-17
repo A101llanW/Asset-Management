@@ -19,7 +19,7 @@
     if (listFilter.DepartmentId.HasValue) { filterQuery["DepartmentId"] = listFilter.DepartmentId.Value.ToString(); }
     // Department popup (2026-11-09): SubDepartmentId / FilterRoomId / IncludeSubUnits so the lazy levels see the same assets.
     AssetManagement.Application.Helpers.AssetUnitFilter.WriteQuery(filterQuery, listFilter);
-    if (listFilter.Section.HasValue) { filterQuery["Section"] = AssetManagement.Application.Helpers.DepartmentSectionHelper.ToQueryValue(listFilter.Section.Value); }
+    if (listFilter.Section.HasValue) { filterQuery["Section"] = listFilter.Section.Value.ToString(); }
     if (listFilter.CategoryId.HasValue) { filterQuery["CategoryId"] = listFilter.CategoryId.Value.ToString(); }
     if (listFilter.AssetTypeId.HasValue) { filterQuery["AssetTypeId"] = listFilter.AssetTypeId.Value.ToString(); }
     if (listFilter.AssetSubTypeId.HasValue) { filterQuery["AssetSubTypeId"] = listFilter.AssetSubTypeId.Value.ToString(); }

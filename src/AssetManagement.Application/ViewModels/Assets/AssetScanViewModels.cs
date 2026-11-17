@@ -49,9 +49,11 @@ namespace AssetManagement.Application.ViewModels
 
         public int? DepartmentId { get; set; }
 
-        public DepartmentSection? Section { get; set; }
+        /// <summary>Migration 116: the unit's company section label; null = none.</summary>
+        public string SectionLabel { get; set; }
 
-        public bool OrganizationUsesPrep { get; set; }
+        /// <summary>Migration 116: the company has at least one active section.</summary>
+        public bool OrganizationUsesSections { get; set; }
 
         public string PhotoFilePath { get; set; }
 

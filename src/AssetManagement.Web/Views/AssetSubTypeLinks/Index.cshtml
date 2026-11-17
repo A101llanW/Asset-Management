@@ -8,7 +8,7 @@
 @Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
 {
     Title = "Linked items",
-    Subtitle = "Sub-types of the same asset type that are one physical item under different names (e.g. a Senior school chair and the KG / Prep chair). Reports, the asset list grouped by sub-type and search count them together.",
+    Subtitle = "Sub-types of the same asset type that are one physical item under different names (e.g. a student chair and an assistant teacher chair that are the same chair). Reports, the asset list grouped by sub-type and search count them together.",
     PrimaryActionUrl = available && canManage ? Url.Action("Create") : null,
     PrimaryActionLabel = available && canManage ? "Link sub-types" : null,
     SecondaryActionUrl = Url.Action("Index", "Settings"),

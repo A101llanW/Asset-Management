@@ -1,109 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
-using AssetManagement.Domain.Enums;
 
 namespace AssetManagement.Application.Helpers
 {
     /// <summary>
-    /// Section (KG / Prep / Senior school) labels, parsing, ordering and the grade sort number (migration 106; KG = migration 111).
-    /// A null section always means Senior school: that is what every pre-existing row is.
+    /// Year ordering and the report section filter helper. Since migration 116 sections are company-managed
+    /// (<see cref="SectionCatalog"/>); nothing here names a section.
     /// </summary>
     public static class DepartmentSectionHelper
     {
-        public const string KgLabel = "KG";
-        public const string PrepLabel = "Prep";
-        public const string SeniorLabel = "Senior school";
-
-        /// <summary>Every section in display order: KG, then Prep, then Senior school.</summary>
-        public static readonly DepartmentSection[] All = { DepartmentSection.KG, DepartmentSection.Prep, DepartmentSection.SeniorSchool };
-
-        private static readonly Regex GradeCodeRegex = new Regex(
+        private static readonly Regex YearCodeRegex = new Regex(
             @"^G(\d{1,2})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-        public static DepartmentSection Normalize(DepartmentSection? section)
-        {
-            return section ?? DepartmentSection.SeniorSchool;
-        }
-
-        public static string Label(DepartmentSection? section)
-        {
-            switch (Normalize(section))
-            {
-                case DepartmentSection.KG:
-                    return KgLabel;
-                case DepartmentSection.Prep:
-                    return PrepLabel;
-                default:
-                    return SeniorLabel;
-            }
-        }
-
-        /// <summary>KG first (0), then Prep (1), then Senior school (2).</summary>
-        public static int Rank(DepartmentSection? section)
-        {
-            switch (Normalize(section))
-            {
-                case DepartmentSection.KG:
-                    return 0;
-                case DepartmentSection.Prep:
-                    return 1;
-                default:
-                    return 2;
-            }
-        }
-
-        /// <summary>Accepts KG, Kindergarten, Prep, Senior, SeniorSchool, "Senior school", 0, 1 and 2 (case-insensitive). Blank or unknown = null.</summary>
-        public static DepartmentSection? ParseOrNull(string raw)
-        {
-            var text = (raw ?? string.Empty).Trim().Replace(" ", string.Empty).Replace("_", string.Empty);
-            if (text.Length == 0)
-            {
-                return null;
-            }
-
-            if (string.Equals(text, "KG", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(text, "Kindergarten", StringComparison.OrdinalIgnoreCase)
-                || text == "2")
-            {
-                return DepartmentSection.KG;
-            }
-
-            if (string.Equals(text, "Prep", StringComparison.OrdinalIgnoreCase) || text == "1")
-            {
-                return DepartmentSection.Prep;
-            }
-
-            if (string.Equals(text, "Senior", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(text, "SeniorSchool", StringComparison.OrdinalIgnoreCase)
-                || text == "0")
-            {
-                return DepartmentSection.SeniorSchool;
-            }
-
-            return null;
-        }
-
-        /// <summary>Value used in query strings and form posts (enum name).</summary>
-        public static string ToQueryValue(DepartmentSection section)
-        {
-            switch (section)
-            {
-                case DepartmentSection.KG:
-                    return "KG";
-                case DepartmentSection.Prep:
-                    return "Prep";
-                default:
-                    return "SeniorSchool";
-            }
-        }
-
-        /// <summary>The grade number in a G## code (G00 = 0, G05 = 5); null for any other code.</summary>
+        /// <summary>The Year number in a G## code (G00 = 0, G05 = 5); null for any other code.</summary>
         public static int? ParseGradeNumber(string code)
         {
-            var match = GradeCodeRegex.Match((code ?? string.Empty).Trim());
+            var match = YearCodeRegex.Match((code ?? string.Empty).Trim());
             return match.Success
                 ? (int?)int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
                 : null;
@@ -138,16 +52,6 @@ namespace AssetManagement.Application.Helpers
             }
 
             return effective;
-        }
-
-        public static IList<KeyValuePair<DepartmentSection, string>> Options()
-        {
-            return new List<KeyValuePair<DepartmentSection, string>>
-            {
-                new KeyValuePair<DepartmentSection, string>(DepartmentSection.KG, KgLabel),
-                new KeyValuePair<DepartmentSection, string>(DepartmentSection.Prep, PrepLabel),
-                new KeyValuePair<DepartmentSection, string>(DepartmentSection.SeniorSchool, SeniorLabel)
-            };
         }
     }
 }

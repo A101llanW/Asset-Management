@@ -36,8 +36,8 @@ namespace AssetManagement.Tests.Assets
                 ReceivedDate = new DateTime(2026, 2, 3),
                 DepartmentId = 9,
                 DepartmentName = "Grade 7B",
-                Section = DepartmentSection.SeniorSchool,
-                OrganizationUsesPrep = true,
+                SectionLabel = "Senior School",
+                OrganizationUsesSections = true,
                 CustodianEmail = "teacher@example.com",
                 AcquisitionCost = 12500m,
                 Currency = "kes",
@@ -81,7 +81,7 @@ namespace AssetManagement.Tests.Assets
             Assert.AreEqual("Year 7", Row(card, "location-grade"));
             Assert.AreEqual("7B", Row(card, "location-class"));
             Assert.AreEqual("Room 12", Row(card, "location-room"));
-            Assert.AreEqual("Senior school", Row(card, "section"));
+            Assert.AreEqual("Senior School", Row(card, "section"));
             Assert.AreEqual("In store", Row(card, "status"));
             Assert.AreEqual("Repair needed", Row(card, "condition"));
             Assert.AreEqual("3 Feb 2026", Row(card, "received"), "receiving date wins over the purchase date");
@@ -228,17 +228,20 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
-        public void Section_ShownForEveryAssetWithADepartment_EvenWhenOrganisationHasNoPrep()
+        public void Section_ShownWhenTheCompanyUsesSections_HiddenWithZeroSections()
         {
             var lookup = SampleLookup();
-            lookup.Section = DepartmentSection.Prep;
+            lookup.SectionLabel = "Prep";
             Assert.AreEqual("Prep", Row(AssetScanCardBuilder.Build(lookup, null), "section"));
             Assert.AreEqual("Prep", Row(AssetScanCardBuilder.Build(lookup, AssetScanViewer.Anonymous), "section"));
 
-            // QA Q7.2: a tenant without active Prep units still shows the Section row.
-            lookup.OrganizationUsesPrep = false;
-            lookup.Section = DepartmentSection.SeniorSchool;
-            Assert.AreEqual("Senior school", Row(AssetScanCardBuilder.Build(lookup, AssetScanViewer.Anonymous), "section"));
+            // A unit with no section in a company that uses sections: school-wide.
+            lookup.SectionLabel = null;
+            Assert.AreEqual(SectionCatalog.NoSectionLabel, Row(AssetScanCardBuilder.Build(lookup, AssetScanViewer.Anonymous), "section"));
+
+            // Migration 116: a company with zero sections has no Section row at all.
+            lookup.OrganizationUsesSections = false;
+            Assert.IsNull(Row(AssetScanCardBuilder.Build(lookup, AssetScanViewer.Anonymous), "section"));
         }
 
         [TestCase(false, false)]
