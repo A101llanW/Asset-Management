@@ -1,5 +1,16 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-17 09:14 EAT - published combined room-code right (117) + company-managed sections (116) to localhost:8080 - LOCAL IIS ONLY, LIVE NOT TOUCHED
+
+- Published the Desktop\Publish kit built from `c4cdb98913eb9686bea31354f74ddf69e0f5ae3d` (STAGED changelog `2c8d36cfa166b250a6ef35251aeb9dcdfcb77adc`) to local IIS :8080. UAC was fired once and accepted at 09:07 EAT; it was not re-fired. No push, no PR, nothing on live.
+- IIS backup: `C:\inetpub\_backups\AssetManagement_root_pre_c4cdb98_20261117_090629` (1,093 files).
+- Web.config SHA256 before and after: `27426D6E91024DEC055C07EE1D54ACB35A97317BE49F7A281B4D2DA39CF7D4D3` (unchanged). AssetManagement.Web.dll SHA256 before: `837B3F44884F302A20D4D4C7290F8E95A4905D260C2CA9A7215E4D9689F89896`; after: `D6F8C62BDBC2040188B7441129ECA4A25E22DC0EE4C3F88B0B9F366FD583EECF`.
+- Copy was add/overwrite only: 332 kit files, 0 hash mismatches, no root Web.config, App_Data and smtp.secrets.config untouched. Microsoft.Web.Infrastructure.dll SHA256 `FE18F4259C947C1FD6D74F1827370E72D7AD09AEFB4B720AF227333583E0169F` present after copy. App pool AssetManagement was stopped, then started.
+- Local DB already had migrations 116 and 117. In the same elevated run, the three ACL-locked `C:\TEMP\combined_8095_pw_*.txt` files were deleted.
+- :8080 smoke (09:12-09:13 EAT) on Test-WF used throwaway non-system roles only (no privileged MFA; Web.config was not changed; no department or tag saves). Roles Edit for Company Admin shows "Edit room and class codes" on the full page. A role without that right gets a locked Tag initials field; a role with it can edit the field. The Sections page loads (6 sections). The Departments tree shows Year naming (stored name Grade 7A). Every sections-touched view returned HTTP 200, not a login wall or 500. No print requests; ports 9100/9101 were not touched. Throwaway users, roles and grants were deleted afterwards (0 left). Room 251 prefix stayed empty. Org 13 tag count+checksum stayed `2676|-1522458825`. Pre-smoke COPY_ONLY DB backup: `C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup\AssetManagementModuleDb_pre_8080_smoke_20261117_091156.bak`.
+- Screenshots: `C:\Users\allan\Documents\Examples\CodexAsset-artifacts\combined-116-117\screens_8080\`.
+- Live 116 and 117 kits still not run. feature/room-code-required stayed at `65f04cb`. NIS / Test-WF data scripts were not run.
+
 ## 2026-11-17 08:55 EAT - Register OrganizationSection in EntityMapRegistry + rebuilt combined Desktop\Publish kit - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No push, no PR, nothing on live. Follows the Razor STAGED 08:32 entry (3e89e6e). :8095 throwaway smoke and :8080 publish are not done in this commit.
