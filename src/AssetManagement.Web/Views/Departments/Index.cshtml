@@ -126,7 +126,7 @@ else if (viewMode == "tree")
         {
             firstSectionGroup = false;
             lastSectionGroup = section.SectionGroupId;
-            <h5 class="mt-4 mb-2 am-dept-section-heading" data-am-section-heading="@(section.SectionGroupId.HasValue ? section.SectionGroupId.Value.ToString() : "none")">@section.SectionGroupLabel</h5>
+            <h5 class="mt-4 mb-2 am-dept-section-heading" data-am-section-heading="@(section.SectionGroupId.HasValue ? section.SectionGroupId.Value.ToString() : "none")">@(section.SectionGroupLabel)</h5>
         }
         <div class="card card-kpi mb-3" data-am-dept-section data-am-section-group="@(section.SectionGroupId.HasValue ? section.SectionGroupId.Value.ToString() : "none")">
             <div class="card-header bg-light fw-semibold">@(GradeDisplay.ToYear(section.Title))</div>
