@@ -51,7 +51,7 @@
     @Html.AntiForgeryToken()
     @Html.ValidationSummary(false, "", new { @class = "text-danger" })
 
-    @if (Model.SectionPrefixes != null && Model.SectionPrefixes.Count > 0)
+    if (Model.SectionPrefixes != null && Model.SectionPrefixes.Count > 0)
     {
         <div class="card mb-3" id="sectionPrefixCard">
             <div class="card-header">Section prefixes</div>
