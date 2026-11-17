@@ -50,7 +50,7 @@ Seams (do not scatter this logic into each add path):
 
 ## Editing a stored room or class code
 
-Users with `Departments.Edit` (the same right the room or department Edit screen already uses; no new right) can change Tag initials (`Department.AssetTagPrefix`) on that screen. `SaveTagInitials` also checks this right, so the server enforces it and not only the UI. Users without the right cannot change the code.
+Users with `Departments.EditRoomCode` (its own right on the Roles page, assignable to any role; not `Departments.Edit` and not `Settings.Manage`) can change Tag initials (`Department.AssetTagPrefix`) on that screen. The field is read-only without the right. `SaveTagInitials` also checks this right, so the server enforces it and not only the UI. Users without the right cannot change the code. The room or department Edit screen itself still requires `Departments.Edit`.
 
 Saving a changed code never retags existing assets and does not touch existing `AssetTag` values, rename-batch history, or the old prefix's `AssetTagSequence` row. Only tags generated after the save use the new code. Numbering for the new code is `max(counter for the new prefix, highest used NNN for the new prefix in the company) + 1`. A room or class code can be changed but not cleared; departments and sub-departments can still clear back to inherit. Codes stay unique per company among active units (case-insensitive, trimmed). Once a room has a stored code, that stored code beats rename-history fallback.
 

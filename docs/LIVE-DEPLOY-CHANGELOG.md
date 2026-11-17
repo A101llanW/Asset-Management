@@ -2,6 +2,16 @@
 
 
 
+
+
+## 2026-11-17 08:00 EAT - Departments.EditRoomCode (own Roles-page right to change room/class codes) - feature/room-code-tags, STAGED only, not merged to main in this commit - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
+
+- Scope: local only. No push, no PR, no :8080 publish, no UAC, nothing on live, no printing, no secrets. Staged data scripts were not run. feature/room-code-required stayed at 65f04cb.
+- Right: new `Departments.EditRoomCode` ("Edit room and class codes"), assignable to any role on the Roles page under Departments and Classes, the same pattern as `Reports.LabelPrints`. It is not tied to `Departments.Edit` or `Settings.Manage`. The Edit screen field is read-only without the right; `SaveTagInitials` and `ResolveTagInitialsChange` enforce it on the server (posted changes are ignored without the right; the service rejects a save). The department Edit screen itself still requires `Departments.Edit`.
+- Seed (migration **117** `117_DepartmentsEditRoomCode.sql`): inserts the permission if missing and grants it to every system "Company Admin" role (they already bypass tenant permissions; the grant keeps the Roles matrix truthful). Not granted to Platform Admin. 116 is OrganizationSection (already on the local DB; do not reuse).
+- Saving a changed code never retags existing assets and does not touch existing `AssetTag` values, rename-batch history, or the old prefix's `AssetTagSequence` row. Room/class codes stay unique per company and cannot be blank once set. Audited as `Departments.TagInitialsChanged`.
+- Tests: Release build 0 errors; vstest 2093 total / 2085 passed / 8 skipped / 0 failed (was 2091 / 2083 / 8 / 0; +2 catalog/migration 117 tests; Departments module list updated). Node 6 test files passed, 0 failed.
+- NOT published to :8080 / IIS, Desktop\Publish not rebuilt in this commit, no push, no PR.
 ## 2026-11-16 15:13 EAT - Departments.Edit can change a room or class code; existing tags stay as they are - feature/room-code-tags, STAGED only, not merged to main - LOCAL ONLY - STAGED, NOT PUBLISHED, LIVE NOT TOUCHED
 
 - Scope: local only. No push, no PR, no :8080 publish, no UAC, nothing on live, no printing, no writes to the real local DB, no secrets. Staged data scripts were not run. feature/room-code-required stayed at 65f04cb. This commit is on feature/room-code-tags only; it is not merged to main. Desktop\Publish was not rebuilt.

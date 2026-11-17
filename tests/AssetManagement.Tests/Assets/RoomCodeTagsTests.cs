@@ -292,7 +292,7 @@ namespace AssetManagement.Tests.Assets
                 new FakeOrganizationScopeService(),
                 new NoOpAuditWriter());
 
-            var result = departments.SaveTagInitials(ArtRoomId, "ent-studio", callerCanEditDepartment: true);
+            var result = departments.SaveTagInitials(ArtRoomId, "ent-studio", callerCanEditRoomCode: true);
 
             Assert.AreEqual("ENT-STUDIO", result.Normalized);
             Assert.AreEqual("ENT-STUDIO", h.Uow.Repository<Department>().GetById(ArtRoomId).AssetTagPrefix);
