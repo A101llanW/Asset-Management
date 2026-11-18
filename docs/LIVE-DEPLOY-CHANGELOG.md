@@ -1,5 +1,26 @@
 # LIVE DEPLOY CHANGELOG
 
+## 2026-11-18 - LIVE DB: kits 116 + 117 APPLIED on NanoAssetSuite, 2026-11-18 (EAT)
+
+- Allan's direct approval: 9:07 AM EAT, 2026-11-18. DB only; no app publish. The live app is still `bd08175`. Desktop\Publish (`c4cdb98`) is pending. No push, no PR.
+- Run through the /Sys/Database console as Allan's SuperAdmin, in order, on live NanoAssetSuite / AssetManagementModuleDb: `LiveDB_Update_20261116_116` then `LiveDB_Update_20261117_117`.
+- Kit 116:
+  - Backup: `AssetManagementModuleDb_pre_116_20261118_091433.bak` (set 3057, COPY_ONLY, checksum, 90.5 MB).
+  - 02_precheck_NIS_org21: READY.
+  - 03a_schema_116: 116_SCHEMA_OK (5 FKs, 3 indexes).
+  - 03b_sections_NIS_org21: SECTIONS_116_OK - 6 sections, KG Year id 1624 created, 8 classes moved, 8 refs moved, 1614 deleted, 68 units sectioned, 64 school-wide, 0 bak rows, 12 names renamed, 2 stage roles.
+  - 04_verify_NIS_org21: ALL_PASS.
+  - 02c_precheck_unit_names: READY.
+  - 03c_unit_names: UNIT_NAMES_116_OK - 6 companies, 163 names, 33 descriptions.
+  - 04c_verify_unit_names: ALL_PASS (Units=450).
+  - Snapshot unchanged: Assets=11774, TagChecksum=1046061214, PrintItems=633, PrintBatches=75, OpenRequisitions=15.
+- Kit 117:
+  - Backups: `AssetManagementModuleDb_pre_117_20261118_091739.bak` and an extra `AssetManagementModuleDb_pre_117_20261118_091750.bak` (set 3059; an accidental re-run of 01, harmless).
+  - 02_precheck: READY.
+  - 03_117_DepartmentsEditRoomCode: 117_OK - permission Departments.EditRoomCode Id 74, 7 Company Admin grants, 0 other grants, history Id 119.
+  - 04_verify: ALL_PASS.
+- Rollback: restore the matching COPY_ONLY backup with the site stopped (116: `AssetManagementModuleDb_pre_116_20261118_091433.bak`; 117: `AssetManagementModuleDb_pre_117_20261118_091739.bak`).
+
 ## 2026-11-17 09:14 EAT - published combined room-code right (117) + company-managed sections (116) to localhost:8080 - LOCAL IIS ONLY, LIVE NOT TOUCHED
 
 - Published the Desktop\Publish kit built from `c4cdb98913eb9686bea31354f74ddf69e0f5ae3d` (STAGED changelog `2c8d36cfa166b250a6ef35251aeb9dcdfcb77adc`) to local IIS :8080. UAC was fired once and accepted at 09:07 EAT; it was not re-fired. No push, no PR, nothing on live.
