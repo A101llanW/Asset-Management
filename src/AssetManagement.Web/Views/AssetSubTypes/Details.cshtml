@@ -99,6 +99,7 @@
                             <thead>
                                 <tr class="bg-light text-secondary small">
                                     <th class="ps-3">Tag / Code</th>
+                            @Html.AssetPhotoHeader()
                                     <th>Name</th>
                                     <th>Department / Room</th>
                                     <th>Custodian</th>
@@ -113,6 +114,7 @@
                                     var statusLabel = asset.CurrentStatus.ToString().Replace("AwaitingApproval", "Pending Approval").Replace("InStore", "In Store").Replace("UnderMaintenance", "Under Maintenance");
                                     <tr data-asset-id="@asset.Id">
                                         <td class="ps-3 fw-medium">@asset.AssetTag</td>
+                                <td class="am-photo-col">@Html.AssetPhotoThumb(asset.Id, asset.AssetName)</td>
                                         <td>@asset.AssetName</td>
                                         <td>@(string.IsNullOrWhiteSpace(asset.DepartmentName) ? "Company custody" : AssetManagement.Application.Helpers.GradeDisplay.ToYear(asset.DepartmentName))</td>
                                         <td>@DisplayText.FormatCustodian(asset.CurrentCustodianName, asset.CurrentStatus)</td>

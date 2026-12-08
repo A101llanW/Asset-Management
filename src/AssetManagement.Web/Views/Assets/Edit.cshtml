@@ -17,7 +17,7 @@
     BackLabel = "Back to Asset"
 })
 
-@using (Html.BeginForm())
+@using (Html.BeginForm(null, null, FormMethod.Post, new { enctype = "multipart/form-data" }))
 {
     @Html.AntiForgeryToken()
     @Html.HiddenFor(m => m.Id)
@@ -76,6 +76,8 @@
     </div>
 
     @Html.Partial("_AssetDepreciationFields", Model)
+
+    @Html.Partial("_AssetPhotoField", (int?)Model.Id)
 
     <div class="card card-kpi mb-3">
         <div class="card-header">Request Approval Paths</div>

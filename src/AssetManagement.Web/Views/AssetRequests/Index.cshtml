@@ -44,6 +44,7 @@
                         <th>#</th>
                         <th>Requester</th>
                         <th>Department</th>
+                        @Html.AssetPhotoHeader()
                         <th>Asset / category</th>
                         <th>@Html.SortLink("Status", "status", currentSort, currentDirection)</th>
                         <th>@Html.SortLink("Submitted", "created", currentSort, currentDirection)</th>
@@ -59,6 +60,7 @@
                             <td>@item.Id</td>
                             <td>@item.RequestedByName</td>
                             <td>@(string.IsNullOrWhiteSpace(item.DepartmentName) ? DisplayText.Empty : GradeDisplay.ToYear(item.DepartmentName))</td>
+                            <td class="am-photo-col">@Html.AssetPhotoThumb(item.RequestedAssetId, item.RequestedAssetName)</td>
                             <td>@(string.IsNullOrWhiteSpace(item.RequestedAssetName) ? (item.CategoryName ?? DisplayText.Empty) : item.RequestedAssetName)</td>
                             <td><span class="badge bg-secondary">@item.Status</span></td>
                             <td>@KenyaTimeHelper.FormatUtc(item.CreatedAt, KenyaTimeHelper.ShortTimestampFormat)</td>
@@ -68,7 +70,7 @@
                 }
                 else
                 {
-                    <tr><td colspan="7" class="text-muted p-4">No asset requests match these filters.</td></tr>
+                    <tr><td colspan="8" class="text-muted p-4">No asset requests match these filters.</td></tr>
                 }
                 </tbody>
             </table>

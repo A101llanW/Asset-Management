@@ -57,6 +57,7 @@ else
                     <thead class="table-light">
                         <tr>
                             <th>@Html.SortLink("Asset Tag", "tag", currentSort, currentDirection)</th>
+                    @Html.AssetPhotoHeader()
                             <th>@Html.SortLink("Name", "name", currentSort, currentDirection)</th>
                             <th>@Html.SortLink("Department", "department", currentSort, currentDirection)</th>
                             <th>Custodian</th>
@@ -69,6 +70,7 @@ else
                     {
                         <tr>
                             <td><span class="am-tag-pill">@item.AssetTag</span></td>
+                        <td class="am-photo-col">@Html.AssetPhotoThumb(item.Id, item.AssetName)</td>
                             <td>@item.AssetName</td>
                             <td>@(string.IsNullOrWhiteSpace(item.DepartmentName) ? "Company custody" : GradeDisplay.ToYear(item.DepartmentName))</td>
                             <td>@(string.IsNullOrWhiteSpace(item.CurrentCustodianName) ? DisplayText.Empty : item.CurrentCustodianName)</td>

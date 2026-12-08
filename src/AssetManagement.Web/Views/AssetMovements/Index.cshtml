@@ -74,12 +74,13 @@ else
 {
     <div class="table-responsive">
     <table class="table mb-0 table-sm" id="amMovementsTable">
-        <thead class="table-light"><tr><th>When (@eatLabel)</th><th>Asset</th><th>Movement</th><th>From</th><th>To</th><th>Performed by</th><th>Notes</th><th>Batch</th></tr></thead>
+        <thead class="table-light"><tr><th>When (@eatLabel)</th>@Html.AssetPhotoHeader()<th>Asset</th><th>Movement</th><th>From</th><th>To</th><th>Performed by</th><th>Notes</th><th>Batch</th></tr></thead>
         <tbody>
         @foreach (var r in Model.Rows)
         {
             <tr>
                 <td class="text-nowrap">@KenyaTimeHelper.FormatUtc(r.OccurredAtUtc, KenyaTimeHelper.ShortTimestampFormat)</td>
+                <td class="am-photo-col">@Html.AssetPhotoThumb(r.AssetId, r.AssetName)</td>
                 <td><a href="@Url.Action("Details", "Assets", new { id = r.AssetId })">@r.AssetTag</a><div class="small text-muted">@r.AssetName</div></td>
                 <td>@r.MovementTypeLabel</td>
                 <td>@(GradeDisplay.ToYear(r.FromDepartmentName) ?? "\u2014")@if (!string.IsNullOrWhiteSpace(r.FromCustodianUserId)) {<div class="small text-muted">@(r.FromCustodianName ?? r.FromCustodianUserId)</div>}</td>

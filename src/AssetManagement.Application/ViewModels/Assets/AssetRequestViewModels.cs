@@ -50,6 +50,9 @@ namespace AssetManagement.Application.ViewModels
 
         public string CategoryName { get; set; }
 
+        /// <summary>2026-12-08 asset photo column: the requested asset, for its photo in the list.</summary>
+        public int? RequestedAssetId { get; set; }
+
         public string RequestedAssetTag { get; set; }
 
         public string RequestedAssetName { get; set; }

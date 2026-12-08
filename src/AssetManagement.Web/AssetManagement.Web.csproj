@@ -170,6 +170,8 @@
     <Compile Include="Controllers\AssetScanController.cs" />
     <Compile Include="Controllers\AssetsController.cs" />
     <Compile Include="Controllers\AssetsController.CreateSimilar.cs" />
+    <Compile Include="Controllers\AssetsController.Photo.cs" />
+    <Compile Include="Controllers\AssetPhotosController.cs" />
     <Compile Include="Controllers\InsurancePoliciesController.cs" />
     <Compile Include="Controllers\AssignmentsController.cs" />
     <Compile Include="Controllers\CustodianController.cs" />
@@ -261,6 +263,8 @@
     <Compile Include="Helpers\TenantRouteConstraint.cs" />
     <Compile Include="Helpers\SessionEndLoginUrl.cs" />
     <Compile Include="Helpers\TenantUrlHelper.cs" />
+    <Compile Include="Helpers\AssetPhotoHtmlHelpers.cs" />
+    <Compile Include="Helpers\AssetPhotoImageResizer.cs" />
     <Compile Include="Helpers\HelpVideoFiles.cs" />
     <Compile Include="Helpers\HelpVideoStreamResult.cs" />
     <Compile Include="Helpers\Mvc3HtmlHelpers.cs" />
@@ -325,6 +329,7 @@
     <Content Include="Content\css\help-videos.css" />
     <Content Include="Content\css\am-animations.css" />
     <Content Include="Content\css\am-modules.css" />
+    <Content Include="Content\css\am-asset-photo.css" />
     <Content Include="Content\css\fonts.css" />
     <Content Include="Content\fonts\inter-latin.woff2" />
     <Content Include="Content\fonts\inter-latin-ext.woff2" />
@@ -341,6 +346,7 @@
     <Content Include="Scripts\app\role-templates.js" />
     <Content Include="Scripts\app\list-bulk.js" />
     <Content Include="Scripts\app\assets-by-room.js" />
+    <Content Include="Scripts\app\asset-photo.js" />
     <Content Include="Scripts\app\assets-grouped.js" />
     <Content Include="Scripts\app\approval-approver-picker.js" />
     <Content Include="Scripts\app\approval-process-matrix.js" />
@@ -449,6 +455,7 @@
     <Content Include="Views\Assets\CreateSimilar.cshtml" />
     <Content Include="Views\Assets\CreateSimilarResult.cshtml" />
     <Content Include="Views\Assets\_CreatedAssetsList.cshtml" />
+    <Content Include="Views\Assets\_AssetPhotoField.cshtml" />
     <Content Include="Views\Assets\_AssetClassificationFields.cshtml" />
     <Content Include="Views\Assets\Details.cshtml" />
     <Content Include="Views\Assets\PrintLabel.cshtml" />

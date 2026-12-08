@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="@Url.Content("~/Content/bootstrap.min.css")" />
     <link rel="stylesheet" href="@Url.Content("~/Content/css/site.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/site.css")).Ticks" />
     <link rel="stylesheet" href="@Url.Content("~/Content/css/am-modules.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/am-modules.css")).Ticks" />
+    <link rel="stylesheet" href="@Url.Content("~/Content/css/am-asset-photo.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/am-asset-photo.css")).Ticks" />
     @if (Request.IsAuthenticated)
     {
         <link rel="stylesheet" href="@Url.Content("~/Content/css/am-animations.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/am-animations.css")).Ticks" />
@@ -304,6 +305,15 @@
     @if (Request.IsAuthenticated)
     {
         <script src="@Url.Content("~/Scripts/app/asset-search-suggest.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-search-suggest.js")).Ticks"></script>
+    }
+    @if (Request.IsAuthenticated)
+    {
+        @* 2026-12-08 asset photo column: list thumbnails and the full-photo pop-up (company-scoped endpoints). *@
+        <div id="amAssetPhotoConfig" hidden="hidden"
+             data-index-url="@TenantUrlHelper.TenantRouteUrl(Url, "Index", "AssetPhotos")"
+             data-thumb-url="@TenantUrlHelper.TenantRouteUrl(Url, "Thumb", "AssetPhotos")"
+             data-full-url="@TenantUrlHelper.TenantRouteUrl(Url, "Full", "AssetPhotos")"></div>
+        <script src="@Url.Content("~/Scripts/app/asset-photo.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-photo.js")).Ticks"></script>
     }
     @if (Request.IsAuthenticated)
     {

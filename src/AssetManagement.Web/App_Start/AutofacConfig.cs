@@ -35,6 +35,9 @@ namespace AssetManagement.Web.App_Start
             builder.RegisterType<SqlConnectionFactory>().As<ISqlConnectionFactory>().InstancePerHttpRequest();
             builder.RegisterType<UnitOfWork>().As<IUnitOfWork>().As<IUnitOfWorkEnlistment>().InstancePerHttpRequest();
             builder.RegisterType<AssetScanLookupRepository>().As<IAssetScanLookupRepository>().InstancePerHttpRequest();
+            // 2026-12-08 asset photo column: company-scoped list photos (AssetPhotosController).
+            builder.RegisterType<AssetPhotoRepository>().As<IAssetPhotoRepository>().InstancePerHttpRequest();
+            builder.RegisterType<AssetPhotoService>().As<IAssetPhotoService>().InstancePerHttpRequest();
             builder.RegisterType<HttpCurrentUserContext>().As<ICurrentUserContext>().InstancePerHttpRequest();
             builder.RegisterType<AuditWriter>().As<IAuditWriter>().InstancePerHttpRequest();
             builder.RegisterType<OutboxWriter>().As<IOutboxWriter>().InstancePerHttpRequest();
