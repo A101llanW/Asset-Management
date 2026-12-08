@@ -75,6 +75,21 @@ namespace AssetManagement.Web.Controllers
             return View(model);
         }
 
+        /// <summary>
+        /// The asset classification picker (Assets Create, Edit and Create similar) builds its type list from the per-organization
+        /// ReferenceDataCache (5 minutes). Drop that list whenever a type is added or changed here, so a new or empty type
+        /// shows in the picker straight away. Scoped to the current organization only.
+        /// </summary>
+        private void InvalidateAssetTypeLists()
+        {
+            var orgId = ResolveCurrentOrganizationId();
+            var cache = BuildReferenceDataCache();
+            if (orgId.HasValue && cache != null)
+            {
+                cache.InvalidateCategories(orgId.Value);
+            }
+        }
+
         public ActionResult Create(int? categoryId = null, string returnUrl = null)
         {
             var model = new AssetTypeVm
@@ -113,6 +128,7 @@ namespace AssetManagement.Web.Controllers
 
             UnitOfWork.Repository<AssetType>().Add(entity);
             UnitOfWork.SaveChanges();
+            InvalidateAssetTypeLists();
             TempData["Message"] = "Asset type created.";
             TempData["Guidance"] = "Next step: use this type when creating or editing assets in the selected category.";
             return RedirectToAction("Details", new { id = entity.Id, returnUrl = ViewBag.ReturnUrl });
@@ -167,6 +183,7 @@ namespace AssetManagement.Web.Controllers
             ApplyAssetTypeDepreciation(entity, model);
             UnitOfWork.Repository<AssetType>().Update(entity);
             UnitOfWork.SaveChanges();
+            InvalidateAssetTypeLists();
             TempData["Message"] = "Asset type updated.";
             return RedirectToReturnUrl(returnUrl, "Details", null, new { id = model.Id });
         }
@@ -197,12 +214,7 @@ namespace AssetManagement.Web.Controllers
                 });
 
                 // Cached category/type lists (ReferenceDataCache) must show the new type on the next page load.
-                var orgId = ResolveCurrentOrganizationId();
-                var cache = BuildReferenceDataCache();
-                if (orgId.HasValue && cache != null)
-                {
-                    cache.InvalidateCategories(orgId.Value);
-                }
+                InvalidateAssetTypeLists();
 
                 return Json(new
                 {
