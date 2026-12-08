@@ -8,13 +8,15 @@
  *
  * One request per page asks which assets have a photo (AssetPhotos/Index). Thumbnails load only when they
  * come near the screen. Assets with no photo keep the placeholder; a failed image also falls back to it.
- * Hover opens the pop-up and moving the mouse away closes it. A tap or click keeps it open until the
- * close button, Esc or a click outside the photo.
+ * Hover opens the pop-up. It stays open while the pointer moves from the thumbnail into the pop-up and
+ * while the pointer is over it, and closes a moment after the pointer leaves both. A tap or click keeps it
+ * open until the close button, Esc or a click outside the photo.
  *
  * 2026-12-08 several photos per asset (Allan): an asset can have many photos. The list thumbnail shows the
  * list photo (the newest) and a small count badge when there are more. The pop-up is a slideshow of all the
  * photos: next / back arrows, the Left and Right arrow keys, swipe on touch screens and a counter like "2 / 5".
- * On hover it moves to the next photo by itself; after a tap or click the user moves through the photos.
+ * On hover it moves to the next photo by itself, and stops while the pointer is over the pop-up, so the
+ * arrows can be clicked at once. After a tap or click the user moves through the photos.
  * With one photo there are no arrows and no counter.
  */
 (function (window, document) {
@@ -40,6 +42,10 @@
     var MAX_IDS_PER_REQUEST = 200;
     var HOVER_OPEN_DELAY_MS = 120;
     var HOVER_SLIDE_MS = 2200;
+    // Time to move the pointer from a thumbnail into the pop-up before it closes. Also the time the pointer must
+    // rest on another thumbnail before an open pop-up moves to that asset (so crossing rows does not switch it).
+    var HOVER_CLOSE_DELAY_MS = 450;
+    var HOVER_SWITCH_DELAY_MS = 450;
     var SWIPE_MIN_PX = 40;
     var PLACEHOLDER_SVG = '<svg class="am-asset-thumb__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M21 16l-5-5-8 8"></path></svg>';
     var ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/pjpeg", "image/png", "image/gif"];
@@ -66,7 +72,9 @@
     var modalPrev = null;
     var modalNext = null;
     var modalCounter = null;
-    var modalHint = null;
+    var modalDialog = null;
+    var closeTimer = null;
+    var pointerInDialog = false;
     var slides = [];
     var slideIndex = 0;
     var slideAssetId = 0;
@@ -453,7 +461,7 @@
 
     function startSlideTimer() {
         stopSlideTimer();
-        if (!pinned && slides.length > 1 && modal && !modal.hidden) {
+        if (!pinned && !pointerInDialog && slides.length > 1 && modal && !modal.hidden) {
             slideTimer = window.setInterval(function () { showSlide(slideIndex + 1); }, HOVER_SLIDE_MS);
         }
     }
@@ -485,7 +493,6 @@
         modalNext.hidden = !many;
         modalCounter.hidden = !many;
         modalCounter.textContent = many ? (slideIndex + 1) + " / " + total : "";
-        modalHint.hidden = !many || pinned;
         var name = openFor ? assetNameOf(openFor) : "";
         var label = name ? "Photo of " + name : "Asset photo";
         modalImg.alt = many ? label + ", " + (slideIndex + 1) + " of " + total : label;
@@ -499,6 +506,27 @@
             showSlide(slideIndex + delta);
             startSlideTimer();
         }
+    }
+
+    function inDialog(node) {
+        return !!(modalDialog && node && node.nodeType && modalDialog.contains(node));
+    }
+
+    function cancelHoverClose() {
+        if (closeTimer) {
+            window.clearTimeout(closeTimer);
+            closeTimer = null;
+        }
+    }
+
+    function scheduleHoverClose() {
+        cancelHoverClose();
+        closeTimer = window.setTimeout(function () {
+            closeTimer = null;
+            if (!pinned && !pointerInDialog) {
+                closeModal();
+            }
+        }, HOVER_CLOSE_DELAY_MS);
     }
 
     function ensureModal() {
@@ -521,7 +549,6 @@
             + '</div>'
             + '<div class="am-photo-modal__counter" aria-live="polite" hidden></div>'
             + '<figcaption class="am-photo-modal__caption"></figcaption>'
-            + '<div class="am-photo-modal__hint" hidden>Click the photo to move through all the photos.</div>'
             + "</figure>";
         document.body.appendChild(modal);
         modalImg = modal.querySelector(".am-photo-modal__img");
@@ -530,7 +557,7 @@
         modalPrev = modal.querySelector("[data-am-photo-prev]");
         modalNext = modal.querySelector("[data-am-photo-next]");
         modalCounter = modal.querySelector(".am-photo-modal__counter");
-        modalHint = modal.querySelector(".am-photo-modal__hint");
+        modalDialog = modal.querySelector(".am-photo-modal__dialog");
         modal.addEventListener("click", function (event) {
             var node = event.target;
             while (node && node !== modal) {
@@ -547,6 +574,10 @@
                     return;
                 }
                 node = node.parentNode;
+            }
+            // A click on the photo of a hover pop-up keeps it open (same as a click on the thumbnail).
+            if (!pinned && openFor && inDialog(event.target)) {
+                openModal(openFor, true);
             }
         });
         var frame = modal.querySelector(".am-photo-modal__frame");
@@ -581,6 +612,7 @@
         }
         ensureModal();
         window.clearTimeout(hoverTimer);
+        cancelHoverClose();
 
         if (pin && !pinned) {
             focusBeforeOpen = document.activeElement;
@@ -623,6 +655,8 @@
 
     function closeModal() {
         window.clearTimeout(hoverTimer);
+        cancelHoverClose();
+        pointerInDialog = false;
         stopSlideTimer();
         slideAssetId = 0;
         slides = [];
@@ -645,18 +679,50 @@
     }
 
     document.addEventListener("mouseover", function (event) {
+        if (modal && !modal.hidden && inDialog(event.target)) {
+            // The pointer is over the hover pop-up: keep it open and stop the slideshow so the arrows can be used.
+            if (!pinned && !pointerInDialog) {
+                pointerInDialog = true;
+                cancelHoverClose();
+                window.clearTimeout(hoverTimer);
+                stopSlideTimer();
+            }
+            return;
+        }
         var el = closestThumb(event.target);
         if (!el || !el.classList.contains("has-photo") || pinned) {
             return;
         }
         if (openFor === el) {
+            cancelHoverClose();
+            window.clearTimeout(hoverTimer);
             return;
         }
         window.clearTimeout(hoverTimer);
-        hoverTimer = window.setTimeout(function () { openModal(el, false); }, HOVER_OPEN_DELAY_MS);
+        var isOpen = modal && !modal.hidden;
+        if (isOpen) {
+            // Keep the open pop-up while the pointer rests here; it moves to this asset after the switch delay.
+            cancelHoverClose();
+        }
+        var delay = isOpen ? HOVER_SWITCH_DELAY_MS : HOVER_OPEN_DELAY_MS;
+        hoverTimer = window.setTimeout(function () { openModal(el, false); }, delay);
     });
 
     document.addEventListener("mouseout", function (event) {
+        if (modal && !modal.hidden && inDialog(event.target)) {
+            if (inDialog(event.relatedTarget)) {
+                return;
+            }
+            // The pointer left the pop-up: start the slideshow again and close soon, unless it is back on the thumbnail.
+            pointerInDialog = false;
+            if (!pinned) {
+                startSlideTimer();
+                if (!(openFor && event.relatedTarget && openFor.contains(event.relatedTarget))) {
+                    scheduleHoverClose();
+                }
+            }
+            return;
+        }
         var el = closestThumb(event.target);
         if (!el) {
             return;
@@ -665,8 +731,8 @@
             return;
         }
         window.clearTimeout(hoverTimer);
-        if (!pinned && openFor === el) {
-            closeModal();
+        if (!pinned && modal && !modal.hidden) {
+            scheduleHoverClose();
         }
     });
 

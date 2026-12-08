@@ -84,7 +84,7 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    /* Hover mode: the pop-up does not take the mouse, so moving off the thumbnail closes it. */
+    /* Hover mode: the backdrop does not take the mouse, so the list stays usable; only the photo box does. */
     pointer-events: none;
 }
 
@@ -93,6 +93,11 @@
 }
 
 .am-photo-modal.is-pinned {
+    pointer-events: auto;
+}
+
+/* The photo box takes the mouse in hover mode too, so its arrows and counter work without a click first. */
+.am-photo-modal__dialog {
     pointer-events: auto;
 }
 
@@ -248,8 +253,7 @@
 }
 
 .am-photo-modal__nav[hidden],
-.am-photo-modal__counter[hidden],
-.am-photo-modal__hint[hidden] {
+.am-photo-modal__counter[hidden] {
     display: none;
 }
 
@@ -263,8 +267,3 @@
     font-weight: 600;
 }
 
-.am-photo-modal__hint {
-    margin-top: 0.25rem;
-    color: #64748b;
-    font-size: 0.75rem;
-}
