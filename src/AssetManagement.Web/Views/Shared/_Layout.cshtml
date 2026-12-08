@@ -311,6 +311,7 @@
         @* 2026-12-08 asset photo column: list thumbnails and the full-photo pop-up (company-scoped endpoints). *@
         <div id="amAssetPhotoConfig" hidden="hidden"
              data-index-url="@TenantUrlHelper.TenantRouteUrl(Url, "Index", "AssetPhotos")"
+             data-list-url="@TenantUrlHelper.TenantRouteUrl(Url, "List", "AssetPhotos")"
              data-thumb-url="@TenantUrlHelper.TenantRouteUrl(Url, "Thumb", "AssetPhotos")"
              data-full-url="@TenantUrlHelper.TenantRouteUrl(Url, "Full", "AssetPhotos")"></div>
         <script src="@Url.Content("~/Scripts/app/asset-photo.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-photo.js")).Ticks"></script>

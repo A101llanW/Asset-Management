@@ -11,6 +11,8 @@ namespace AssetManagement.Application.Services
     /// 2026-12-08 asset photo column. Every read is limited to the company of the signed-in user
     /// (IOrganizationScopeService); with no company (for example a platform page) nothing is returned.
     /// Only "Asset photo..." images are used: the same type the public scan card already shows.
+    /// 2026-12-08 several photos per asset: an asset can have many photos. The newest one is the list photo;
+    /// all of them (newest first) show in the pop-up slideshow.
     /// </summary>
     public class AssetPhotoService : IAssetPhotoService
     {
@@ -25,10 +27,20 @@ namespace AssetManagement.Application.Services
 
         public IDictionary<int, int> GetPhotoVersions(IEnumerable<int> assetIds)
         {
-            var result = new Dictionary<int, int>();
-            foreach (var photo in Load(AssetPhotoRules.NormalizeAssetIds(assetIds)).Values)
+            return GetPhotoSummaries(assetIds).ToDictionary(x => x.Key, x => x.Value.PrimaryDocumentId);
+        }
+
+        public IDictionary<int, AssetPhotoSummary> GetPhotoSummaries(IEnumerable<int> assetIds)
+        {
+            var result = new Dictionary<int, AssetPhotoSummary>();
+            foreach (var pair in Load(AssetPhotoRules.NormalizeAssetIds(assetIds)))
             {
-                result[photo.AssetId] = photo.DocumentId;
+                result[pair.Key] = new AssetPhotoSummary
+                {
+                    AssetId = pair.Key,
+                    PrimaryDocumentId = pair.Value[0].DocumentId,
+                    PhotoCount = pair.Value.Count
+                };
             }
 
             return result;
@@ -36,34 +48,70 @@ namespace AssetManagement.Application.Services
 
         public AssetPhotoRef GetPrimaryPhoto(int assetId)
         {
+            return GetPhotos(assetId).FirstOrDefault();
+        }
+
+        public IList<AssetPhotoRef> GetPhotos(int assetId)
+        {
             if (assetId <= 0)
+            {
+                return new List<AssetPhotoRef>();
+            }
+
+            IList<AssetPhotoRef> photos;
+            return Load(new List<int> { assetId }).TryGetValue(assetId, out photos) ? photos : new List<AssetPhotoRef>();
+        }
+
+        public AssetPhotoRef GetPhoto(int assetId, int documentId)
+        {
+            if (documentId <= 0)
             {
                 return null;
             }
 
-            AssetPhotoRef photo;
-            return Load(new List<int> { assetId }).TryGetValue(assetId, out photo) ? photo : null;
+            return GetPhotos(assetId).FirstOrDefault(x => x.DocumentId == documentId);
         }
 
-        private IDictionary<int, AssetPhotoRef> Load(IList<int> assetIds)
+        private IDictionary<int, IList<AssetPhotoRef>> Load(IList<int> assetIds)
         {
-            var empty = new Dictionary<int, AssetPhotoRef>();
+            var result = new Dictionary<int, IList<AssetPhotoRef>>();
             if (_repository == null || _organizationScope == null || assetIds == null || assetIds.Count == 0)
             {
-                return empty;
+                return result;
             }
 
             var organizationId = _organizationScope.GetCurrentOrganizationId();
             if (!organizationId.HasValue || organizationId.Value <= 0)
             {
-                return empty;
+                return result;
             }
 
-            var found = _repository.FindPrimaryPhotos(organizationId.Value, assetIds) ?? empty;
+            var found = _repository.FindPhotos(organizationId.Value, assetIds, AssetPhotoRules.MaxPhotosPerAsset);
+            if (found == null)
+            {
+                return result;
+            }
+
             var requested = new HashSet<int>(assetIds);
-            return found
-                .Where(x => requested.Contains(x.Key) && x.Value != null && x.Value.AssetId == x.Key && AssetPhotoRules.IsServable(x.Value))
-                .ToDictionary(x => x.Key, x => x.Value);
+            foreach (var pair in found)
+            {
+                if (!requested.Contains(pair.Key) || pair.Value == null)
+                {
+                    continue;
+                }
+
+                var seen = new HashSet<int>();
+                var photos = pair.Value
+                    .Where(x => x != null && x.AssetId == pair.Key && AssetPhotoRules.IsServable(x) && seen.Add(x.DocumentId))
+                    .Take(AssetPhotoRules.MaxPhotosPerAsset)
+                    .ToList();
+                if (photos.Count > 0)
+                {
+                    result[pair.Key] = photos;
+                }
+            }
+
+            return result;
         }
     }
 }

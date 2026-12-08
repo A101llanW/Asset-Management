@@ -10,6 +10,12 @@
  * come near the screen. Assets with no photo keep the placeholder; a failed image also falls back to it.
  * Hover opens the pop-up and moving the mouse away closes it. A tap or click keeps it open until the
  * close button, Esc or a click outside the photo.
+ *
+ * 2026-12-08 several photos per asset (Allan): an asset can have many photos. The list thumbnail shows the
+ * list photo (the newest) and a small count badge when there are more. The pop-up is a slideshow of all the
+ * photos: next / back arrows, the Left and Right arrow keys, swipe on touch screens and a counter like "2 / 5".
+ * On hover it moves to the next photo by itself; after a tap or click the user moves through the photos.
+ * With one photo there are no arrows and no counter.
  */
 (function (window, document) {
     "use strict";
@@ -24,6 +30,7 @@
     }
 
     var indexUrl = config.getAttribute("data-index-url") || "";
+    var listUrl = config.getAttribute("data-list-url") || "";
     var thumbUrl = config.getAttribute("data-thumb-url") || "";
     var fullUrl = config.getAttribute("data-full-url") || "";
     if (!indexUrl || !thumbUrl || !fullUrl) {
@@ -32,10 +39,14 @@
 
     var MAX_IDS_PER_REQUEST = 200;
     var HOVER_OPEN_DELAY_MS = 120;
+    var HOVER_SLIDE_MS = 2200;
+    var SWIPE_MIN_PX = 40;
     var PLACEHOLDER_SVG = '<svg class="am-asset-thumb__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M21 16l-5-5-8 8"></path></svg>';
     var ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/pjpeg", "image/png", "image/gif"];
 
     var versions = {};
+    var counts = {};
+    var photoLists = {};
     var pending = {};
     var inFlight = {};
     var flushTimer = null;
@@ -52,6 +63,15 @@
     var openFor = null;
     var pinned = false;
     var focusBeforeOpen = null;
+    var modalPrev = null;
+    var modalNext = null;
+    var modalCounter = null;
+    var modalHint = null;
+    var slides = [];
+    var slideIndex = 0;
+    var slideAssetId = 0;
+    var slideTimer = null;
+    var touchStartX = null;
 
     function withParams(base, params) {
         return base + (base.indexOf("?") === -1 ? "?" : "&") + params;
@@ -59,6 +79,31 @@
 
     function imageUrl(base, id, version) {
         return withParams(base, "id=" + encodeURIComponent(id) + "&v=" + encodeURIComponent(version));
+    }
+
+    function slideUrl(id, documentId) {
+        return withParams(fullUrl, "id=" + encodeURIComponent(id) + "&doc=" + encodeURIComponent(documentId) + "&v=" + encodeURIComponent(documentId));
+    }
+
+    function photoCountOf(id) {
+        var count = counts[id] || 0;
+        return count > 0 ? count : (versions[id] ? 1 : 0);
+    }
+
+    function setBadge(el) {
+        var old = el.querySelector(".am-asset-thumb__count");
+        if (old) {
+            old.parentNode.removeChild(old);
+        }
+        var count = el.classList.contains("has-photo") ? photoCountOf(assetIdOf(el)) : 0;
+        el.classList.toggle("has-many", count > 1);
+        if (count > 1) {
+            var badge = document.createElement("span");
+            badge.className = "am-asset-thumb__count";
+            badge.setAttribute("aria-hidden", "true");
+            badge.textContent = String(count);
+            el.appendChild(badge);
+        }
     }
 
     function closestThumb(node) {
@@ -96,14 +141,18 @@
         el.removeAttribute("tabindex");
         el.removeAttribute("role");
         el.removeAttribute("aria-label");
-        el.classList.remove("has-photo");
+        el.classList.remove("has-photo", "has-many");
         el.classList.add("is-empty");
         el.setAttribute("title", "No photo yet");
         el.innerHTML = PLACEHOLDER_SVG;
     }
 
     function markNoPhoto(el) {
-        el.classList.remove("has-photo");
+        el.classList.remove("has-photo", "has-many");
+        var badge = el.querySelector(".am-asset-thumb__count");
+        if (badge) {
+            badge.parentNode.removeChild(badge);
+        }
         el.classList.add("is-empty");
         el.removeAttribute("tabindex");
         el.removeAttribute("role");
@@ -124,8 +173,12 @@
         el.setAttribute("data-am-photo-version", String(version));
         el.setAttribute("tabindex", "0");
         el.setAttribute("role", "button");
-        el.setAttribute("aria-label", name ? "View photo of " + name : "View asset photo");
+        var count = photoCountOf(id);
+        el.setAttribute("aria-label", count > 1
+            ? "View " + count + " photos of " + (name || "the asset")
+            : (name ? "View photo of " + name : "View asset photo"));
         el.removeAttribute("title");
+        setBadge(el);
 
         if (el.getAttribute("data-am-photo-loaded") === String(version)) {
             return;
@@ -164,6 +217,7 @@
             el.innerHTML = "";
             el.appendChild(img);
             el.classList.remove("is-empty");
+            setBadge(el);
             el.setAttribute("data-am-photo-loaded", String(version));
         };
         img.onerror = function () {
@@ -188,12 +242,19 @@
             inFlight[batch[i]] = true;
         }
 
-        var finish = function (photos) {
+        var finish = function (payload) {
+            var photos = payload && payload.photos;
+            var photoCounts = payload && payload.counts;
             for (var j = 0; j < batch.length; j++) {
                 var id = batch[j];
                 delete inFlight[id];
                 var version = photos && Object.prototype.hasOwnProperty.call(photos, String(id)) ? parseInt(photos[String(id)], 10) : 0;
+                var count = photoCounts && Object.prototype.hasOwnProperty.call(photoCounts, String(id)) ? parseInt(photoCounts[String(id)], 10) : 0;
                 versions[id] = version > 0 ? version : 0;
+                counts[id] = version > 0 ? (count > 0 ? count : 1) : 0;
+                if (photoLists[id] && photoLists[id].version !== versions[id]) {
+                    delete photoLists[id];
+                }
                 applyAll(id);
             }
         };
@@ -202,7 +263,7 @@
         if (typeof window.fetch === "function") {
             window.fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" } })
                 .then(function (response) { return response.ok ? response.json() : null; })
-                .then(function (payload) { finish(payload && payload.photos); })
+                .then(function (payload) { finish(payload); })
                 .catch(function () { finish(null); });
             return;
         }
@@ -215,11 +276,11 @@
             if (xhr.readyState !== 4) {
                 return;
             }
-            var photos = null;
+            var payload = null;
             if (xhr.status >= 200 && xhr.status < 300) {
-                try { photos = JSON.parse(xhr.responseText).photos; } catch (e) { photos = null; }
+                try { payload = JSON.parse(xhr.responseText); } catch (e) { payload = null; }
             }
-            finish(photos);
+            finish(payload);
         };
         xhr.send();
     }
@@ -315,6 +376,131 @@
         }, 60);
     }
 
+    function getJson(url, done) {
+        if (typeof window.fetch === "function") {
+            window.fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" } })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (payload) { done(payload); })
+                .catch(function () { done(null); });
+            return;
+        }
+        var xhr = new window.XMLHttpRequest();
+        xhr.open("GET", url, true);
+        xhr.setRequestHeader("Accept", "application/json");
+        xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) {
+                return;
+            }
+            var payload = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try { payload = JSON.parse(xhr.responseText); } catch (e) { payload = null; }
+            }
+            done(payload);
+        };
+        xhr.send();
+    }
+
+    /* The photo document ids of one asset, newest first. One request per asset and list photo version. */
+    function loadPhotoList(id, done) {
+        var version = versions[id];
+        var cached = photoLists[id];
+        if (cached && cached.version === version) {
+            if (cached.docs) {
+                done(cached.docs);
+            } else {
+                cached.waiting.push(done);
+            }
+            return;
+        }
+        if (!listUrl || photoCountOf(id) <= 1) {
+            done([version]);
+            return;
+        }
+        var entry = { version: version, docs: null, waiting: [done] };
+        photoLists[id] = entry;
+        getJson(withParams(listUrl, "id=" + encodeURIComponent(id)), function (payload) {
+            var docs = [];
+            var list = payload && payload.photos;
+            if (list && list.length) {
+                for (var i = 0; i < list.length; i++) {
+                    var documentId = parseInt(list[i], 10);
+                    if (documentId > 0 && docs.indexOf(documentId) === -1) {
+                        docs.push(documentId);
+                    }
+                }
+            }
+            if (!docs.length) {
+                docs = [version];
+                delete photoLists[id];
+            } else {
+                entry.docs = docs;
+            }
+            var waiting = entry.waiting;
+            entry.waiting = [];
+            for (var j = 0; j < waiting.length; j++) {
+                waiting[j](docs);
+            }
+        });
+    }
+
+    function stopSlideTimer() {
+        if (slideTimer) {
+            window.clearInterval(slideTimer);
+            slideTimer = null;
+        }
+    }
+
+    function startSlideTimer() {
+        stopSlideTimer();
+        if (!pinned && slides.length > 1 && modal && !modal.hidden) {
+            slideTimer = window.setInterval(function () { showSlide(slideIndex + 1); }, HOVER_SLIDE_MS);
+        }
+    }
+
+    function preload(documentId) {
+        if (documentId && slideAssetId) {
+            var img = new window.Image();
+            img.decoding = "async";
+            img.src = slideUrl(slideAssetId, documentId);
+        }
+    }
+
+    function showSlide(index) {
+        if (!modal || !slides.length || !slideAssetId) {
+            return;
+        }
+        var total = slides.length;
+        slideIndex = ((index % total) + total) % total;
+        var src = slideUrl(slideAssetId, slides[slideIndex]);
+        modal.classList.remove("is-error");
+        modal.querySelector(".am-photo-modal__loading").textContent = "Loading photo\u2026";
+        if (modalImg.getAttribute("src") !== src) {
+            modal.classList.add("is-loading");
+            modalImg.setAttribute("src", src);
+        }
+        var many = total > 1;
+        modal.classList.toggle("has-many", many);
+        modalPrev.hidden = !many;
+        modalNext.hidden = !many;
+        modalCounter.hidden = !many;
+        modalCounter.textContent = many ? (slideIndex + 1) + " / " + total : "";
+        modalHint.hidden = !many || pinned;
+        var name = openFor ? assetNameOf(openFor) : "";
+        var label = name ? "Photo of " + name : "Asset photo";
+        modalImg.alt = many ? label + ", " + (slideIndex + 1) + " of " + total : label;
+        if (many) {
+            preload(slides[(slideIndex + 1) % total]);
+        }
+    }
+
+    function stepSlide(delta) {
+        if (slides.length > 1) {
+            showSlide(slideIndex + delta);
+            startSlideTimer();
+        }
+    }
+
     function ensureModal() {
         if (modal) {
             return;
@@ -329,21 +515,52 @@
         modal.innerHTML = '<div class="am-photo-modal__backdrop" data-am-photo-close></div>'
             + '<figure class="am-photo-modal__dialog">'
             + '<button type="button" class="am-photo-modal__close" data-am-photo-close aria-label="Close photo">&times;</button>'
-            + '<div class="am-photo-modal__frame"><div class="am-photo-modal__loading">Loading photo&hellip;</div><img class="am-photo-modal__img" alt="" /></div>'
+            + '<div class="am-photo-modal__frame"><div class="am-photo-modal__loading">Loading photo&hellip;</div><img class="am-photo-modal__img" alt="" />'
+            + '<button type="button" class="am-photo-modal__nav am-photo-modal__nav--prev" data-am-photo-prev aria-label="Previous photo" hidden>&#8249;</button>'
+            + '<button type="button" class="am-photo-modal__nav am-photo-modal__nav--next" data-am-photo-next aria-label="Next photo" hidden>&#8250;</button>'
+            + '</div>'
+            + '<div class="am-photo-modal__counter" aria-live="polite" hidden></div>'
             + '<figcaption class="am-photo-modal__caption"></figcaption>'
+            + '<div class="am-photo-modal__hint" hidden>Click the photo to move through all the photos.</div>'
             + "</figure>";
         document.body.appendChild(modal);
         modalImg = modal.querySelector(".am-photo-modal__img");
         modalCaption = modal.querySelector(".am-photo-modal__caption");
         modalClose = modal.querySelector(".am-photo-modal__close");
+        modalPrev = modal.querySelector("[data-am-photo-prev]");
+        modalNext = modal.querySelector("[data-am-photo-next]");
+        modalCounter = modal.querySelector(".am-photo-modal__counter");
+        modalHint = modal.querySelector(".am-photo-modal__hint");
         modal.addEventListener("click", function (event) {
             var node = event.target;
             while (node && node !== modal) {
+                if (node.hasAttribute && node.hasAttribute("data-am-photo-prev")) {
+                    stepSlide(-1);
+                    return;
+                }
+                if (node.hasAttribute && node.hasAttribute("data-am-photo-next")) {
+                    stepSlide(1);
+                    return;
+                }
                 if (node.hasAttribute && node.hasAttribute("data-am-photo-close")) {
                     closeModal();
                     return;
                 }
                 node = node.parentNode;
+            }
+        });
+        var frame = modal.querySelector(".am-photo-modal__frame");
+        frame.addEventListener("touchstart", function (event) {
+            touchStartX = event.touches && event.touches.length === 1 ? event.touches[0].clientX : null;
+        }, { passive: true });
+        frame.addEventListener("touchend", function (event) {
+            if (touchStartX === null || !event.changedTouches || !event.changedTouches.length) {
+                return;
+            }
+            var dx = event.changedTouches[0].clientX - touchStartX;
+            touchStartX = null;
+            if (Math.abs(dx) >= SWIPE_MIN_PX) {
+                stepSlide(dx < 0 ? 1 : -1);
             }
         });
         modalImg.addEventListener("load", function () {
@@ -368,24 +585,37 @@
         if (pin && !pinned) {
             focusBeforeOpen = document.activeElement;
         }
+        var sameAsset = openFor === el && slideAssetId === id && !modal.hidden;
         openFor = el;
         pinned = !!pin;
 
         var name = assetNameOf(el);
-        var src = imageUrl(fullUrl, id, version);
-        modal.classList.remove("is-error");
-        modal.querySelector(".am-photo-modal__loading").textContent = "Loading photo\u2026";
-        if (modalImg.getAttribute("src") !== src) {
-            modal.classList.add("is-loading");
-            modalImg.setAttribute("src", src);
+        if (!sameAsset) {
+            slideAssetId = id;
+            slides = [version];
+            slideIndex = 0;
         }
-        modalImg.alt = name ? "Photo of " + name : "Asset photo";
         modalCaption.textContent = name;
         modal.classList.toggle("is-pinned", pinned);
         modal.setAttribute("aria-modal", pinned ? "true" : "false");
         modal.hidden = false;
         modal.setAttribute("aria-hidden", "false");
         modal.classList.add("is-open");
+        showSlide(slideIndex);
+        startSlideTimer();
+        if (!sameAsset) {
+            // After the pop-up is shown: a cached list calls back at once.
+            loadPhotoList(id, function (docs) {
+                if (openFor !== el || slideAssetId !== id || !modal || modal.hidden) {
+                    return;
+                }
+                var current = slides[slideIndex];
+                slides = docs.slice(0);
+                var at = slides.indexOf(current);
+                showSlide(at >= 0 ? at : 0);
+                startSlideTimer();
+            });
+        }
         if (pinned && modalClose) {
             modalClose.focus();
         }
@@ -393,6 +623,10 @@
 
     function closeModal() {
         window.clearTimeout(hoverTimer);
+        stopSlideTimer();
+        slideAssetId = 0;
+        slides = [];
+        slideIndex = 0;
         if (!modal || modal.hidden) {
             openFor = null;
             pinned = false;
@@ -458,6 +692,12 @@
             closeModal();
             return;
         }
+        if (modal && !modal.hidden && slides.length > 1
+            && (key === "ArrowRight" || key === "Right" || key === "ArrowLeft" || key === "Left" || event.keyCode === 37 || event.keyCode === 39)) {
+            event.preventDefault();
+            stepSlide(key === "ArrowLeft" || key === "Left" || event.keyCode === 37 ? -1 : 1);
+            return;
+        }
         if (key === "Enter" || key === " " || key === "Spacebar") {
             var el = closestThumb(event.target);
             if (el && el.classList.contains("has-photo") && el === document.activeElement) {
@@ -476,14 +716,19 @@
         var holder = input.parentNode;
         var error = holder ? holder.querySelector("[data-am-asset-photo-input-error]") : null;
         var maxBytes = parseInt(input.getAttribute("data-max-bytes") || "0", 10);
-        var file = input.files.length ? input.files[0] : null;
+        var maxFiles = parseInt(input.getAttribute("data-max-files") || "0", 10);
         var message = "";
-        if (file) {
+        if (maxFiles > 0 && input.files.length > maxFiles) {
+            message = "Add at most " + maxFiles + " photos at a time.";
+        }
+        for (var i = 0; !message && i < input.files.length; i++) {
+            var file = input.files[i];
+            var prefix = input.files.length > 1 ? file.name + ": " : "";
             var type = (file.type || "").toLowerCase();
             if (type && ALLOWED_UPLOAD_TYPES.indexOf(type) === -1) {
-                message = "The photo must be a JPG, PNG or GIF image.";
+                message = prefix + "The photo must be a JPG, PNG or GIF image.";
             } else if (maxBytes > 0 && file.size > maxBytes) {
-                message = "The photo is larger than 5 MB. Use a smaller photo.";
+                message = prefix + "The photo is larger than 5 MB. Use a smaller photo.";
             }
         }
         if (message) {

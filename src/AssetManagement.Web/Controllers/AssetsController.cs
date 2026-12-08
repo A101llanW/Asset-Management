@@ -991,7 +991,7 @@ namespace AssetManagement.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermissionAuthorize("Assets.Create")]
-        public ActionResult Create([Bind(Prefix = "")] AssetCreateVm viewModel, System.Web.HttpPostedFileBase assetPhoto = null)
+        public ActionResult Create([Bind(Prefix = "")] AssetCreateVm viewModel, System.Collections.Generic.IEnumerable<System.Web.HttpPostedFileBase> assetPhoto = null)
         {
             if (viewModel == null)
             {
@@ -1013,7 +1013,7 @@ namespace AssetManagement.Web.Controllers
             PopulateDepreciationContext(viewModel);
             PopulateAssetApprovalFormOptions();
             AssetApprovalSettingsHelper.ValidateApprovalProcesses(viewModel.ApprovalProcesses, (key, message) => ModelState.AddModelError(key, message));
-            var createPhotoProblem = ValidateAssetPhoto(assetPhoto);
+            var createPhotoProblem = ValidateAssetPhotos(assetPhoto);
             if (createPhotoProblem != null)
             {
                 ModelState.AddModelError("assetPhoto", createPhotoProblem);
@@ -1028,7 +1028,7 @@ namespace AssetManagement.Web.Controllers
             {
                 viewModel.CanManageDepreciationSettings = CanManageDepreciationSettings();
                 var assetId = _assetService.Create(viewModel);
-                var createPhotoError = SaveAssetPhoto(assetId, assetPhoto);
+                var createPhotoError = SaveAssetPhotos(assetId, assetPhoto);
                 if (createPhotoError != null)
                 {
                     TempData["Error"] = createPhotoError;
@@ -1187,7 +1187,7 @@ namespace AssetManagement.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermissionAuthorize("Assets.Edit")]
-        public ActionResult Edit([Bind(Prefix = "")] AssetEditVm viewModel, System.Web.HttpPostedFileBase assetPhoto = null)
+        public ActionResult Edit([Bind(Prefix = "")] AssetEditVm viewModel, System.Collections.Generic.IEnumerable<System.Web.HttpPostedFileBase> assetPhoto = null)
         {
             var assetEntity = UnitOfWork.Repository<Asset>().GetById(viewModel.Id);
             AssetTaxInputHelper.ApplyTaxInput(viewModel);
@@ -1197,7 +1197,7 @@ namespace AssetManagement.Web.Controllers
             PopulateDepreciationContext(viewModel, assetEntity);
             PopulateAssetApprovalFormOptions(assetEntity == null ? null : assetEntity.OrganizationId);
             AssetApprovalSettingsHelper.ValidateApprovalProcesses(viewModel.ApprovalProcesses, (key, message) => ModelState.AddModelError(key, message));
-            var editPhotoProblem = ValidateAssetPhoto(assetPhoto);
+            var editPhotoProblem = ValidateAssetPhotos(assetPhoto);
             if (editPhotoProblem != null)
             {
                 ModelState.AddModelError("assetPhoto", editPhotoProblem);
@@ -1212,7 +1212,7 @@ namespace AssetManagement.Web.Controllers
             {
                 viewModel.CanManageDepreciationSettings = CanManageDepreciationSettings();
                 _assetService.Update(viewModel);
-                var editPhotoError = SaveAssetPhoto(viewModel.Id, assetPhoto);
+                var editPhotoError = SaveAssetPhotos(viewModel.Id, assetPhoto);
                 if (editPhotoError != null)
                 {
                     TempData["Error"] = editPhotoError;

@@ -11,7 +11,7 @@ using AssetManagement.Infrastructure.Queries;
 namespace AssetManagement.Infrastructure.Repositories
 {
     /// <summary>
-    /// 2026-12-08 asset photo column: one query per list page. The asset and the document must both belong to
+    /// 2026-12-08 asset photo column: one query per list page (several photos per asset, newest first). The asset and the document must both belong to
     /// @OrganizationId, so a company never reads another company's photos. Same image types as the scan card photo.
     /// </summary>
     public class AssetPhotoRepository : IAssetPhotoRepository
@@ -30,7 +30,8 @@ FROM (
       AND doc.[FilePath] IS NOT NULL
       AND doc.[AssetId] IN ({0})
 ) ph
-WHERE ph.PhotoRank = 1";
+WHERE ph.PhotoRank <= @MaxPhotos
+ORDER BY ph.[AssetId], ph.PhotoRank";
 
         private readonly ISqlConnectionFactory _connectionFactory;
 
@@ -61,11 +62,11 @@ WHERE ph.PhotoRank = 1";
             return string.Format(SqlTemplate, names);
         }
 
-        public IDictionary<int, AssetPhotoRef> FindPrimaryPhotos(int organizationId, IList<int> assetIds)
+        public IDictionary<int, IList<AssetPhotoRef>> FindPhotos(int organizationId, IList<int> assetIds, int maxPerAsset)
         {
-            var result = new Dictionary<int, AssetPhotoRef>();
+            var result = new Dictionary<int, IList<AssetPhotoRef>>();
             var ids = AssetPhotoRules.NormalizeAssetIds(assetIds);
-            if (organizationId <= 0 || ids.Count == 0)
+            if (organizationId <= 0 || ids.Count == 0 || maxPerAsset <= 0)
             {
                 return result;
             }
@@ -77,6 +78,7 @@ WHERE ph.PhotoRank = 1";
                 {
                     command.CommandText = BuildSql(ids.Count);
                     SqlQueryHelper.AddParameter(command, "@OrganizationId", organizationId);
+                    SqlQueryHelper.AddParameter(command, "@MaxPhotos", maxPerAsset);
                     for (var i = 0; i < ids.Count; i++)
                     {
                         SqlQueryHelper.AddParameter(command, "@a" + i, ids[i]);
@@ -95,7 +97,14 @@ WHERE ph.PhotoRank = 1";
                                 DocumentType = SqlQueryHelper.GetString(reader, "DocumentType"),
                                 UploadedAt = SqlQueryHelper.GetDateTimeNullable(reader, "UploadedAt") ?? DateTime.MinValue
                             };
-                            result[photo.AssetId] = photo;
+                            IList<AssetPhotoRef> photos;
+                            if (!result.TryGetValue(photo.AssetId, out photos))
+                            {
+                                photos = new List<AssetPhotoRef>();
+                                result[photo.AssetId] = photos;
+                            }
+
+                            photos.Add(photo);
                         }
                     }
                 }

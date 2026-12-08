@@ -32,29 +32,57 @@ namespace AssetManagement.Web.Controllers
             _storage = DependencyResolver.Current.GetService<IFileStorageProvider>();
         }
 
-        /// <summary>GET ?ids=1,2,3 -> { photos: { "1": 77 } }: asset id to photo version, for assets that have a photo.</summary>
+        /// <summary>
+        /// GET ?ids=1,2,3 -> { photos: { "1": 77 }, counts: { "1": 3 } }: asset id to list photo version and to
+        /// the number of photos, for the assets that have a photo.
+        /// </summary>
         [HttpGet]
         public ActionResult Index(string ids)
         {
             var photos = new Dictionary<string, int>();
+            var counts = new Dictionary<string, int>();
             if (_photoService != null)
             {
-                foreach (var pair in _photoService.GetPhotoVersions(AssetPhotoRules.ParseAssetIds(ids)))
+                foreach (var pair in _photoService.GetPhotoSummaries(AssetPhotoRules.ParseAssetIds(ids)))
                 {
-                    photos[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value;
+                    var key = pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    photos[key] = pair.Value.PrimaryDocumentId;
+                    counts[key] = pair.Value.PhotoCount;
                 }
             }
 
-            Response.Cache.SetCacheability(HttpCacheability.Private);
-            Response.Cache.SetMaxAge(TimeSpan.Zero);
-            return Json(new { photos = photos }, JsonRequestBehavior.AllowGet);
+            SetNoCache();
+            return Json(new { photos = photos, counts = counts }, JsonRequestBehavior.AllowGet);
         }
 
-        /// <summary>GET ?id=5&amp;v=77: the list thumbnail (JPEG, longest edge 160 px). 404 when the asset has no photo.</summary>
+        /// <summary>GET ?id=5 -> { id: 5, photos: [77, 76, 70] }: the photo document ids of one asset, newest first (slideshow).</summary>
         [HttpGet]
-        public ActionResult Thumb(int? id, int? v)
+        public ActionResult List(int? id)
         {
-            var photo = FindPhoto(id);
+            var documentIds = new List<int>();
+            if (id.HasValue && id.Value > 0 && _photoService != null)
+            {
+                foreach (var photo in _photoService.GetPhotos(id.Value))
+                {
+                    if (AssetPhotoRules.IsServable(photo))
+                    {
+                        documentIds.Add(photo.DocumentId);
+                    }
+                }
+            }
+
+            SetNoCache();
+            return Json(new { id = id ?? 0, photos = documentIds }, JsonRequestBehavior.AllowGet);
+        }
+
+        /// <summary>
+        /// GET ?id=5&amp;doc=76&amp;v=76: the thumbnail (JPEG, longest edge 160 px) of a photo of the asset; without doc,
+        /// the list photo. 404 when the asset has no such photo.
+        /// </summary>
+        [HttpGet]
+        public ActionResult Thumb(int? id, int? doc, int? v)
+        {
+            var photo = FindPhoto(id, doc);
             if (photo == null)
             {
                 return HttpNotFound();
@@ -83,11 +111,14 @@ namespace AssetManagement.Web.Controllers
             return File(thumbnail, "image/jpeg");
         }
 
-        /// <summary>GET ?id=5&amp;v=77: the whole photo for the pop-up (large originals are scaled to 1600 px).</summary>
+        /// <summary>
+        /// GET ?id=5&amp;doc=76&amp;v=76: one whole photo of the asset for the pop-up slideshow (large originals are
+        /// scaled to 1600 px); without doc, the list photo. The document must be a photo of that asset in this company.
+        /// </summary>
         [HttpGet]
-        public ActionResult Full(int? id, int? v)
+        public ActionResult Full(int? id, int? doc, int? v)
         {
-            var photo = FindPhoto(id);
+            var photo = FindPhoto(id, doc);
             if (photo == null)
             {
                 return HttpNotFound();
@@ -112,14 +143,16 @@ namespace AssetManagement.Web.Controllers
             return File(original, photo.ContentType.Trim().ToLowerInvariant());
         }
 
-        private AssetPhotoRef FindPhoto(int? assetId)
+        private AssetPhotoRef FindPhoto(int? assetId, int? documentId)
         {
             if (!assetId.HasValue || assetId.Value <= 0 || _photoService == null)
             {
                 return null;
             }
 
-            var photo = _photoService.GetPrimaryPhoto(assetId.Value);
+            var photo = documentId.HasValue
+                ? (documentId.Value > 0 ? _photoService.GetPhoto(assetId.Value, documentId.Value) : null)
+                : _photoService.GetPrimaryPhoto(assetId.Value);
             return AssetPhotoRules.IsServable(photo) ? photo : null;
         }
 
@@ -160,6 +193,12 @@ namespace AssetManagement.Web.Controllers
             {
                 return null;
             }
+        }
+
+        private void SetNoCache()
+        {
+            Response.Cache.SetCacheability(HttpCacheability.Private);
+            Response.Cache.SetMaxAge(TimeSpan.Zero);
         }
 
         private void SetImageCacheHeaders(bool versionMatches)

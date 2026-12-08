@@ -20,6 +20,7 @@ namespace AssetManagement.Tests.Assets
     /// <summary>
     /// 2026-12-08 asset photo column (Allan): a small photo in every asset list and the full photo in a pop-up.
     /// The photo is the newest "Asset photo..." image document of the asset, read only inside the user's company.
+    /// 2026-12-08 several photos per asset: all photos (newest first) show in the pop-up slideshow.
     /// </summary>
     [TestFixture]
     public class AssetPhotoTests
@@ -28,13 +29,20 @@ namespace AssetManagement.Tests.Assets
         {
             public readonly List<int> OrganizationIds = new List<int>();
             public readonly List<IList<int>> Requests = new List<IList<int>>();
-            public IDictionary<int, AssetPhotoRef> Result = new Dictionary<int, AssetPhotoRef>();
+            public readonly List<int> MaxPerAsset = new List<int>();
+            public IDictionary<int, IList<AssetPhotoRef>> Result = new Dictionary<int, IList<AssetPhotoRef>>();
 
-            public IDictionary<int, AssetPhotoRef> FindPrimaryPhotos(int organizationId, IList<int> assetIds)
+            public IDictionary<int, IList<AssetPhotoRef>> FindPhotos(int organizationId, IList<int> assetIds, int maxPerAsset)
             {
                 OrganizationIds.Add(organizationId);
                 Requests.Add(assetIds.ToList());
+                MaxPerAsset.Add(maxPerAsset);
                 return Result;
+            }
+
+            public void Set(int assetId, params AssetPhotoRef[] photos)
+            {
+                Result[assetId] = photos.ToList();
             }
         }
 
@@ -118,7 +126,7 @@ namespace AssetManagement.Tests.Assets
         public void Service_ReadsOnlyTheCurrentCompany()
         {
             var repository = new RecordingPhotoRepository();
-            repository.Result[5] = Photo(5, 77);
+            repository.Set(5, Photo(5, 77));
             var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 21));
 
             var versions = service.GetPhotoVersions(new[] { 5, 6, 5, -1 });
@@ -133,7 +141,7 @@ namespace AssetManagement.Tests.Assets
         public void Service_WithoutCompany_ReturnsNothingAndDoesNotQuery()
         {
             var repository = new RecordingPhotoRepository();
-            repository.Result[5] = Photo(5, 77);
+            repository.Set(5, Photo(5, 77));
             var scope = new Mock<IOrganizationScopeService>();
             scope.Setup(x => x.GetCurrentOrganizationId()).Returns((int?)null);
             var service = new AssetPhotoService(repository, scope.Object);
@@ -147,10 +155,10 @@ namespace AssetManagement.Tests.Assets
         public void Service_DropsRowsThatAreNotServableOrNotRequested()
         {
             var repository = new RecordingPhotoRepository();
-            repository.Result[5] = Photo(5, 77, "Location photo");
-            repository.Result[6] = Photo(6, 78, "Asset photo", "text/html");
-            repository.Result[7] = Photo(8, 79);
-            repository.Result[9] = Photo(9, 80);
+            repository.Set(5, Photo(5, 77, "Location photo"));
+            repository.Set(6, Photo(6, 78, "Asset photo", "text/html"));
+            repository.Set(7, Photo(8, 79));
+            repository.Set(9, Photo(9, 80));
             var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 3));
 
             var versions = service.GetPhotoVersions(new[] { 5, 6, 7 });
@@ -164,7 +172,7 @@ namespace AssetManagement.Tests.Assets
         public void Service_GetPrimaryPhoto_ReturnsThePhotoOfThatAsset()
         {
             var repository = new RecordingPhotoRepository();
-            repository.Result[9] = Photo(9, 80);
+            repository.Set(9, Photo(9, 80));
             var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 3));
 
             var photo = service.GetPrimaryPhoto(9);
@@ -185,7 +193,96 @@ namespace AssetManagement.Tests.Assets
             StringAssert.Contains("doc.[IsActive] = 1", sql);
             StringAssert.Contains("LIKE 'Asset photo%'", sql);
             StringAssert.Contains("ORDER BY doc.[UploadedAt] DESC, doc.[Id] DESC", sql);
+            StringAssert.Contains("ph.PhotoRank <= @MaxPhotos", sql);
+            StringAssert.DoesNotContain("PhotoRank = 1", sql);
             Assert.Throws<ArgumentOutOfRangeException>(() => AssetPhotoRepository.BuildSql(0));
+        }
+
+        [Test]
+        public void Summaries_CountAllPhotos_AndUseTheNewestAsTheListPhoto()
+        {
+            var repository = new RecordingPhotoRepository();
+            repository.Set(5, Photo(5, 90), Photo(5, 85), Photo(5, 77));
+            repository.Set(6, Photo(6, 60));
+            var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 21));
+
+            var summaries = service.GetPhotoSummaries(new[] { 5, 6, 7 });
+
+            Assert.AreEqual(2, summaries.Count);
+            Assert.AreEqual(90, summaries[5].PrimaryDocumentId);
+            Assert.AreEqual(3, summaries[5].PhotoCount);
+            Assert.AreEqual(1, summaries[6].PhotoCount);
+            Assert.AreEqual(90, service.GetPhotoVersions(new[] { 5 })[5]);
+            CollectionAssert.AreEqual(new[] { AssetPhotoRules.MaxPhotosPerAsset }, repository.MaxPerAsset.Distinct());
+            CollectionAssert.AreEqual(new[] { 21 }, repository.OrganizationIds.Distinct());
+        }
+
+        [Test]
+        public void GetPhotos_KeepsTheOrder_AndDropsBadOrRepeatedRows()
+        {
+            var repository = new RecordingPhotoRepository();
+            repository.Set(5, Photo(5, 90), Photo(5, 89, "Serial plate photo"), Photo(5, 90), Photo(6, 88), Photo(5, 87, "Asset photo", "application/pdf"), Photo(5, 80));
+            var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 3));
+
+            var photos = service.GetPhotos(5);
+
+            CollectionAssert.AreEqual(new[] { 90, 80 }, photos.Select(x => x.DocumentId));
+            Assert.AreEqual(90, service.GetPrimaryPhoto(5).DocumentId);
+            Assert.AreEqual(2, service.GetPhotoSummaries(new[] { 5 })[5].PhotoCount);
+        }
+
+        [Test]
+        public void GetPhotos_ShowsAtMostTheSlideshowLimit()
+        {
+            var repository = new RecordingPhotoRepository();
+            repository.Set(5, Enumerable.Range(1, AssetPhotoRules.MaxPhotosPerAsset + 5).Select(i => Photo(5, 1000 - i)).ToArray());
+            var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 3));
+
+            Assert.AreEqual(AssetPhotoRules.MaxPhotosPerAsset, service.GetPhotos(5).Count);
+        }
+
+        [Test]
+        public void GetPhoto_OnlyReturnsAPhotoOfThatAsset()
+        {
+            var repository = new RecordingPhotoRepository();
+            repository.Set(5, Photo(5, 90), Photo(5, 80));
+            repository.Set(6, Photo(6, 70));
+            var service = new AssetPhotoService(repository, new FakeOrganizationScopeService(organizationId: 3));
+
+            Assert.AreEqual(80, service.GetPhoto(5, 80).DocumentId);
+            Assert.IsNull(service.GetPhoto(5, 70), "Document 70 belongs to asset 6, so asset 5 must not serve it.");
+            Assert.IsNull(service.GetPhoto(5, 0));
+            Assert.IsNull(service.GetPhoto(0, 90));
+        }
+
+        [Test]
+        public void GetPhotos_WithoutCompany_ReturnsNothingAndDoesNotQuery()
+        {
+            var repository = new RecordingPhotoRepository();
+            repository.Set(5, Photo(5, 90), Photo(5, 80));
+            var scope = new Mock<IOrganizationScopeService>();
+            scope.Setup(x => x.GetCurrentOrganizationId()).Returns((int?)null);
+            var service = new AssetPhotoService(repository, scope.Object);
+
+            Assert.AreEqual(0, service.GetPhotos(5).Count);
+            Assert.IsNull(service.GetPhoto(5, 80));
+            Assert.AreEqual(0, service.GetPhotoSummaries(new[] { 5 }).Count);
+            Assert.AreEqual(0, repository.OrganizationIds.Count);
+        }
+
+        [Test]
+        public void ValidateUploadCount_AllowsUpToTheLimit()
+        {
+            Assert.IsNull(AssetPhotoRules.ValidateUploadCount(0));
+            Assert.IsNull(AssetPhotoRules.ValidateUploadCount(AssetPhotoRules.MaxPhotosPerUpload));
+            Assert.AreEqual("Add at most 10 photos at a time.", AssetPhotoRules.ValidateUploadCount(AssetPhotoRules.MaxPhotosPerUpload + 1));
+        }
+
+        [Test]
+        public void UploadOrder_StoresTheFirstPickedPhotoLast_SoItIsTheListPhoto()
+        {
+            CollectionAssert.AreEqual(new[] { "c", "b", "a" }, AssetPhotoRules.UploadOrder(new[] { "a", "b", "c" }));
+            CollectionAssert.IsEmpty(AssetPhotoRules.UploadOrder<string>(null));
         }
 
         [Test]

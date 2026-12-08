@@ -21,4 +21,19 @@ namespace AssetManagement.Application.DTOs
 
         public DateTime UploadedAt { get; set; }
     }
+
+    /// <summary>
+    /// 2026-12-08 several photos per asset: what an asset list needs for one asset. The primary photo is the
+    /// newest one; the count drives the badge on the thumbnail and the slideshow counter.
+    /// </summary>
+    public class AssetPhotoSummary
+    {
+        public int AssetId { get; set; }
+
+        /// <summary>Document id of the photo shown in lists (the newest). Also the cache version of its URL.</summary>
+        public int PrimaryDocumentId { get; set; }
+
+        /// <summary>Number of photos of the asset (at most AssetPhotoRules.MaxPhotosPerAsset).</summary>
+        public int PhotoCount { get; set; }
+    }
 }

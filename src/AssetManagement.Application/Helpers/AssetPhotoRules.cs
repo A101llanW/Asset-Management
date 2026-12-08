@@ -19,6 +19,12 @@ namespace AssetManagement.Application.Helpers
         /// <summary>Most asset ids one list request may ask about (a page shows far fewer).</summary>
         public const int MaxIdsPerRequest = 200;
 
+        /// <summary>Most photos of one asset that the slideshow shows (the newest ones).</summary>
+        public const int MaxPhotosPerAsset = 30;
+
+        /// <summary>Most photos one create or edit form may upload at a time.</summary>
+        public const int MaxPhotosPerUpload = 10;
+
         /// <summary>Largest photo accepted from the create and edit forms (5 MB).</summary>
         public const long MaxUploadBytes = 5L * 1024 * 1024;
 
@@ -144,6 +150,30 @@ namespace AssetManagement.Application.Helpers
             }
 
             return null;
+        }
+
+        /// <summary>Null when the number of photos in one upload is acceptable; otherwise the message for the user.</summary>
+        public static string ValidateUploadCount(int fileCount)
+        {
+            return fileCount > MaxPhotosPerUpload
+                ? "Add at most " + MaxPhotosPerUpload + " photos at a time."
+                : null;
+        }
+
+        /// <summary>
+        /// The order in which to store photos picked together. The newest photo is the list photo, so the photos
+        /// are stored last-picked first: the first photo the user picked becomes the list photo.
+        /// </summary>
+        public static IList<T> UploadOrder<T>(IList<T> picked)
+        {
+            if (picked == null)
+            {
+                return new List<T>();
+            }
+
+            var ordered = new List<T>(picked);
+            ordered.Reverse();
+            return ordered;
         }
 
         /// <summary>Scales width x height down (never up) so the longest edge is at most maxEdge; keeps the aspect ratio.</summary>

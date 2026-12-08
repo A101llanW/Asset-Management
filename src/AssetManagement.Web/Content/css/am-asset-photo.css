@@ -5,6 +5,7 @@
 }
 
 .am-asset-thumb {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -188,4 +189,82 @@
 
 .am-photo-modal.is-pinned .am-photo-modal__close {
     display: block;
+}
+
+/* 2026-12-08 several photos per asset: count badge on the thumbnail and the slideshow controls. */
+.am-asset-thumb__count {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.am-asset-thumb--sm .am-asset-thumb__count {
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 12px;
+}
+
+.am-photo-modal__nav {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-top: -1.25rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.65);
+    color: #fff;
+    font-size: 1.75rem;
+    line-height: 2.4rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+.am-photo-modal__nav:hover,
+.am-photo-modal__nav:focus-visible {
+    background: rgba(15, 23, 42, 0.9);
+}
+
+.am-photo-modal__nav--prev {
+    left: 0.5rem;
+}
+
+.am-photo-modal__nav--next {
+    right: 0.5rem;
+}
+
+.am-photo-modal__nav[hidden],
+.am-photo-modal__counter[hidden],
+.am-photo-modal__hint[hidden] {
+    display: none;
+}
+
+.am-photo-modal__counter {
+    margin-top: 0.5rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.am-photo-modal__hint {
+    margin-top: 0.25rem;
+    color: #64748b;
+    font-size: 0.75rem;
 }
