@@ -7,6 +7,7 @@
             <tr>
                 <th>#</th>
                 <th>Tag</th>
+                @Html.AssetPhotoHeader()
                 <th>Name</th>
                 <th>Department/room</th>
                 <th>Purchase date</th>
@@ -21,6 +22,7 @@
                 <tr>
                     <td class="text-muted">@row.Row</td>
                     <td><a href="@Url.Action("Details", "Assets", new { id = row.AssetId })"><code>@row.AssetTag</code></a></td>
+                <td class="am-photo-col">@Html.AssetPhotoThumb(row.AssetId, row.AssetName)</td>
                     <td>@row.AssetName</td>
                     <td>@row.DepartmentName</td>
                     <td>@row.PurchaseDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>

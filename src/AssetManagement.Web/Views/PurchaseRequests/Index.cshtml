@@ -47,7 +47,8 @@
                         <td>
                             @if (r.TargetAssetId.HasValue)
                             {
-                                <a href="@AssetManagement.Web.Helpers.TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = r.TargetAssetId.Value })">@(string.IsNullOrWhiteSpace(r.TargetAssetTag) ? "View asset" : r.TargetAssetTag)</a>
+                                @Html.AssetPhotoThumb(r.TargetAssetId, r.TargetAssetName, AssetPhotoThumbSize.Small)
+                                <a class="ms-1" href="@AssetManagement.Web.Helpers.TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = r.TargetAssetId.Value })">@(string.IsNullOrWhiteSpace(r.TargetAssetTag) ? "View asset" : r.TargetAssetTag)</a>
                                 if (!string.IsNullOrWhiteSpace(r.TargetAssetName))
                                 {
                                     <div class="small text-muted">@r.TargetAssetName</div>

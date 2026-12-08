@@ -216,6 +216,7 @@ else if (canSendToBulkPrint)
                     <table class="table table-sm align-middle mb-0">
                         <thead>
                             <tr>
+                                @Html.AssetPhotoHeader()
                                 <th>Asset</th>
                                 <th>Received</th>
                                 <th>Qty</th>
@@ -227,6 +228,7 @@ else if (canSendToBulkPrint)
                         @foreach (var line in receiveDetail.Receivings)
                         {
                             <tr>
+                                <td class="am-photo-col">@Html.AssetPhotoThumb(line.AssetId, line.AssetName)</td>
                                 <td>
                                     <a href="@Url.Action("Details", "Assets", new { id = line.AssetId, returnUrl = Request.RawUrl })">@line.AssetTag</a>
                                     <div class="text-muted small">@line.AssetName</div>

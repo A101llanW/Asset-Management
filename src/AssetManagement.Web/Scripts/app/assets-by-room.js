@@ -228,6 +228,7 @@
             html += '<th class="fw-normal am-bulk-col"><input type="checkbox" class="form-check-input" data-am-room-bulk-master aria-label="Select all assets on this page" /></th>';
         }
         html += '<th class="fw-normal">Tag</th>'
+            + '<th class="fw-normal am-photo-col">Photo</th>'
             + '<th class="fw-normal">Name</th>'
             + '<th class="fw-normal">Sub-type</th>'
             + '<th class="fw-normal">Custodian</th>'
@@ -241,6 +242,8 @@
                 html += '<td class="am-bulk-col"><input type="checkbox" data-am-bulk-id value="' + escapeHtml(item.id) + '" aria-label="Select ' + escapeHtml(item.assetTag) + '" class="form-check-input" /></td>';
             }
             html += '<td><span class="am-tag-pill" data-am-asset-tag>' + escapeHtml(item.assetTag) + "</span></td>"
+                // 2026-12-08 asset photo column: Scripts/app/asset-photo.js fills the thumbnail and the pop-up.
+                + '<td class="am-photo-col"><span class="am-asset-thumb is-empty" data-am-asset-photo="' + escapeHtml(item.id) + '" data-am-asset-name="' + escapeHtml(item.assetName) + '"></span></td>'
                 + '<td class="fw-medium text-dark">' + escapeHtml(item.assetName) + "</td>"
                 + '<td class="text-muted small">' + escapeHtml(item.assetSubTypeName) + "</td>"
                 + '<td class="text-muted small"><span class="' + (item.custodianIsPerson ? "" : "am-empty-custodian") + '">' + escapeHtml(item.custodianName) + "</span></td>"

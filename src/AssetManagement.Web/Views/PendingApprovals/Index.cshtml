@@ -96,6 +96,7 @@
                 <thead>
                     <tr class="bg-light" style="font-size:0.82rem;letter-spacing:0.04em;">
                         <th class="ps-3">Process</th>
+                        @Html.AssetPhotoHeader()
                         <th>Asset</th>
                         <th>Requested By</th>
                         <th>Submitted (@KenyaTimeHelper.DisplayAbbreviation)</th>
@@ -115,6 +116,7 @@
                             <td class="ps-3">
                                 <span class="badge rounded-pill" style="background:hsla(200,85%,52%,.12);color:var(--am-primary-strong);font-size:.78rem;font-weight:700;">@item.ProcessName</span>
                             </td>
+                            <td class="am-photo-col">@Html.AssetPhotoThumb(item.AssetId > 0 ? item.AssetId : (int?)null, item.AssetName)</td>
                             <td>
                                 <span class="am-tag-pill am-tag-pill--sm">@item.AssetTag</span>
                                 <div class="text-muted small mt-1">@item.AssetName</div>
@@ -163,7 +165,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="9" class="py-5 text-center">
+                        <td colspan="10" class="py-5 text-center">
                             <div class="text-muted mb-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                             </div>

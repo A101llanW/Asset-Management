@@ -59,6 +59,7 @@
                     <label class="form-label">Asset</label>
                     @Html.DropDownListFor(m => m.RequestedAssetId, new SelectList(Enumerable.Empty<SelectListItem>()), "-- Select department and category first --", new { @class = "form-select", required = "required", data_am_asset_select = "true" })
                     @Html.ValidationMessageFor(m => m.RequestedAssetId, "", new { @class = "text-danger" })
+                    <div class="mt-2">@Html.AssetPhotoSelectPreview("#RequestedAssetId")</div>
                     <div id="in-store-stock-hint" class="form-text">Select department and category to see in-store availability.</div>
                 </div>
                 @if (roomTargetsAvailable)

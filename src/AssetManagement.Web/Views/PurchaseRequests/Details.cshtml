@@ -86,7 +86,7 @@
                             <ul class="mb-0 ps-3">
                                 @foreach (var line in Model.LineItems)
                                 {
-                                    <li>@if (!string.IsNullOrWhiteSpace(line.ItemName)) {<strong class="me-1">@line.ItemName</strong>}@line.Description <span class="text-muted">(qty @line.Quantity)</span>@if (line.TargetAssetId.HasValue) {<a class="badge bg-info text-dark ms-1" href="@AssetManagement.Web.Helpers.TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = line.TargetAssetId.Value })" title="Tagged asset">@(string.IsNullOrWhiteSpace(line.TargetAssetTag) ? "Tagged asset" : line.TargetAssetTag)</a>}@if (!string.IsNullOrWhiteSpace(line.ClassificationLabel)) {<span class="badge bg-light text-dark border ms-1">@line.ClassificationLabel</span>}</li>
+                                    <li>@if (!string.IsNullOrWhiteSpace(line.ItemName)) {<strong class="me-1">@line.ItemName</strong>}@line.Description <span class="text-muted">(qty @line.Quantity)</span>@if (line.TargetAssetId.HasValue) {<span class="ms-1">@Html.AssetPhotoThumb(line.TargetAssetId, line.ItemName, AssetPhotoThumbSize.Small)</span><a class="badge bg-info text-dark ms-1" href="@AssetManagement.Web.Helpers.TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = line.TargetAssetId.Value })" title="Tagged asset">@(string.IsNullOrWhiteSpace(line.TargetAssetTag) ? "Tagged asset" : line.TargetAssetTag)</a>}@if (!string.IsNullOrWhiteSpace(line.ClassificationLabel)) {<span class="badge bg-light text-dark border ms-1">@line.ClassificationLabel</span>}</li>
                                 }
                             </ul>
                         </dd>
@@ -127,6 +127,7 @@
                     {
                         <dt class="col-sm-4">Tagged asset</dt>
                         <dd class="col-sm-8">
+                            @Html.AssetPhotoThumb(Model.TargetAssetId, Model.TargetAssetName, AssetPhotoThumbSize.Small)
                             <a href="@AssetManagement.Web.Helpers.TenantUrlHelper.TenantRouteUrl(Url, "Details", "Assets", new { id = Model.TargetAssetId.Value })">
                                 @(string.IsNullOrWhiteSpace(Model.TargetAssetTag)
                                     ? (string.IsNullOrWhiteSpace(Model.TargetAssetName) ? "View asset" : Model.TargetAssetName)

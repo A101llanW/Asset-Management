@@ -36,7 +36,8 @@
                         {
                             if (Model.RequestedAssetId.HasValue)
                             {
-                                <a href="@Url.RouteUrl("Default", new { controller = "Assets", action = "Details", id = Model.RequestedAssetId })">@Model.RequestedAssetName</a>
+                                @Html.AssetPhotoThumb(Model.RequestedAssetId, Model.RequestedAssetName, AssetPhotoThumbSize.Small)
+                                <a class="ms-1" href="@Url.RouteUrl("Default", new { controller = "Assets", action = "Details", id = Model.RequestedAssetId })">@Model.RequestedAssetName</a>
                             }
                             else
                             {
@@ -134,6 +135,7 @@
                         <div class="mb-2">
                             <label class="form-label">Asset</label>
                             @Html.DropDownList("AssetId", availableAssets, "Select asset", new { @class = "form-select", required = "required" })
+                            <div class="mt-2">@Html.AssetPhotoSelectPreview("#AssetId")</div>
                         </div>
                         @:<div id="fulfil-assign-fields">
                         if (isRoomTarget)

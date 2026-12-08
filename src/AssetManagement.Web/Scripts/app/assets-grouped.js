@@ -108,7 +108,7 @@
     }
 
     function getMemberColumnCount(groupBy) {
-        var count = 4 + getContextColumns(groupBy).length;
+        var count = 5 + getContextColumns(groupBy).length;
         if (canSelectMembers) {
             count += 1;
         }
@@ -137,6 +137,7 @@
         }
 
         html += '<th class="fw-normal">Tag</th>';
+        html += '<th class="fw-normal am-photo-col">Photo</th>';
         html += '<th class="fw-normal">Name</th>';
         columns.forEach(function (column) {
             html += '<th class="fw-normal">' + column.label + "</th>";
@@ -238,6 +239,16 @@
         tagCell.className = "align-middle";
         tagCell.innerHTML = '<span class="am-tag-pill">' + item.assetTag + "</span>";
         row.appendChild(tagCell);
+
+        // 2026-12-08 asset photo column: Scripts/app/asset-photo.js fills the thumbnail and the pop-up.
+        var photoCell = document.createElement("td");
+        photoCell.className = "align-middle am-photo-col";
+        var photo = document.createElement("span");
+        photo.className = "am-asset-thumb is-empty";
+        photo.setAttribute("data-am-asset-photo", String(item.id));
+        photo.setAttribute("data-am-asset-name", item.assetName || "");
+        photoCell.appendChild(photo);
+        row.appendChild(photoCell);
 
         var nameCell = document.createElement("td");
         nameCell.className = "align-middle";

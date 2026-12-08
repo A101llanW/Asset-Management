@@ -532,6 +532,7 @@ else
                                 <th class="am-bulk-col ps-3"><input type="checkbox" data-am-bulk-master aria-label="Select all on page" class="form-check-input" /></th>
                             }
                             <th class="@(canBulkEdit ? "" : "ps-3")">@Html.SortLink("Asset Tag", "tag", currentSort, currentDirection)</th>
+                            @Html.AssetPhotoHeader()
                             <th>@Html.SortLink("Name", "name", currentSort, currentDirection)</th>
                             <th>@Html.SortLink("Category", "category", currentSort, currentDirection)</th>
                             <th>@Html.SortLink("Department", "department", currentSort, currentDirection)</th>
@@ -550,6 +551,7 @@ else
                                 <td class="ps-3"><input type="checkbox" data-am-bulk-id value="@item.Id" aria-label="Select @item.AssetTag" class="form-check-input" /></td>
                             }
                             <td class="@(canBulkEdit ? "" : "ps-3")"><span class="am-tag-pill">@item.AssetTag</span></td>
+                            <td class="am-photo-col">@Html.AssetPhotoThumb(item.Id, item.AssetName)</td>
                             <td class="fw-bold text-dark">@item.AssetName</td>
                             <td>@item.CategoryName</td>
                             <td><span class="text-secondary small fw-medium">@(string.IsNullOrWhiteSpace(item.DepartmentName) ? "Company custody" : GradeDisplay.ToYear(item.DepartmentName))</span></td>

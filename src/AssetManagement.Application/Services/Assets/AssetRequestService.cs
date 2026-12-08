@@ -475,6 +475,7 @@ namespace AssetManagement.Application.Services
                 RequestedByName = x.RequestedById,
                 DepartmentName = x.DepartmentId.HasValue && x.Department != null ? x.Department.Name : null,
                 CategoryName = x.CategoryId.HasValue && x.Category != null ? x.Category.Name : null,
+                RequestedAssetId = x.RequestedAssetId,
                 RequestedAssetTag = x.RequestedAssetTag,
                 Status = x.Status,
                 CreatedAt = x.CreatedAt

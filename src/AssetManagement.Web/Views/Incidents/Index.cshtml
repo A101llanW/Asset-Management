@@ -47,12 +47,13 @@ else
 {
     <div class="card card-kpi"><div class="card-body p-0">
         <table class="table table-striped mb-0">
-            <thead><tr><th>Number</th><th>Asset</th><th>Type</th><th>Severity</th><th>Date</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Number</th>@Html.AssetPhotoHeader()<th>Asset</th><th>Type</th><th>Severity</th><th>Date</th><th>Status</th><th></th></tr></thead>
             <tbody>
             @foreach (var item in Model.Items)
             {
                 <tr>
                     <td>@item.IncidentNumber</td>
+                    <td class="am-photo-col">@Html.AssetPhotoThumb(item.AssetId, item.AssetName)</td>
                     <td>@(item.AssetTag ?? DisplayText.Empty) - @(item.AssetName ?? "")</td>
                     <td>@item.IncidentType</td>
                     <td>@item.Severity</td>

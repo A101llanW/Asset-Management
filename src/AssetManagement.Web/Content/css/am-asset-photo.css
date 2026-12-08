@@ -1,0 +1,269 @@
+/* 2026-12-08 asset photo column (Allan): list thumbnails and the full-photo pop-up (Scripts/app/asset-photo.js). */
+.am-photo-col {
+    width: 3.5rem;
+    white-space: nowrap;
+}
+
+.am-asset-thumb {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f1f5f9;
+    color: #94a3b8;
+    overflow: hidden;
+    vertical-align: middle;
+    line-height: 0;
+}
+
+.am-asset-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.am-asset-thumb--sm {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+}
+
+.am-asset-thumb--sm .am-asset-thumb__icon {
+    width: 14px;
+    height: 14px;
+}
+
+.am-asset-thumb--lg {
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+}
+
+.am-asset-thumb--lg .am-asset-thumb__icon {
+    width: 32px;
+    height: 32px;
+}
+
+.am-asset-thumb.is-none {
+    visibility: hidden;
+}
+
+.am-asset-thumb.has-photo {
+    cursor: zoom-in;
+    background: #fff;
+    border-color: #cbd5e1;
+}
+
+.am-asset-thumb.has-photo:hover {
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.35);
+}
+
+.am-asset-thumb.has-photo:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+}
+
+.am-asset-thumb[hidden] {
+    display: none;
+}
+
+.am-photo-modal {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    /* Hover mode: the backdrop does not take the mouse, so the list stays usable; only the photo box does. */
+    pointer-events: none;
+}
+
+.am-photo-modal[hidden] {
+    display: none;
+}
+
+.am-photo-modal.is-pinned {
+    pointer-events: auto;
+}
+
+/* The photo box takes the mouse in hover mode too, so its arrows and counter work without a click first. */
+.am-photo-modal__dialog {
+    pointer-events: auto;
+}
+
+.am-photo-modal__backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.am-photo-modal__dialog {
+    position: relative;
+    margin: 0;
+    max-width: min(92vw, 960px);
+    max-height: 92vh;
+    padding: 0.75rem;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.am-photo-modal__frame {
+    position: relative;
+    min-width: 12rem;
+    min-height: 8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.am-photo-modal__img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(92vh - 5rem);
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.am-photo-modal__loading {
+    display: none;
+    position: absolute;
+    color: #64748b;
+    font-size: 0.875rem;
+}
+
+.am-photo-modal.is-loading .am-photo-modal__loading {
+    display: block;
+}
+
+.am-photo-modal.is-loading .am-photo-modal__img,
+.am-photo-modal.is-error .am-photo-modal__img {
+    visibility: hidden;
+}
+
+.am-photo-modal.is-error .am-photo-modal__loading {
+    display: block;
+}
+
+.am-photo-modal__caption {
+    margin-top: 0.5rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-align: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.am-photo-modal__caption:empty {
+    display: none;
+}
+
+.am-photo-modal__close {
+    display: none;
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    z-index: 1;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    font-size: 1.25rem;
+    line-height: 2rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+.am-photo-modal.is-pinned .am-photo-modal__close {
+    display: block;
+}
+
+/* 2026-12-08 several photos per asset: count badge on the thumbnail and the slideshow controls. */
+.am-asset-thumb__count {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.am-asset-thumb--sm .am-asset-thumb__count {
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 12px;
+}
+
+.am-photo-modal__nav {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-top: -1.25rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.65);
+    color: #fff;
+    font-size: 1.75rem;
+    line-height: 2.4rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+.am-photo-modal__nav:hover,
+.am-photo-modal__nav:focus-visible {
+    background: rgba(15, 23, 42, 0.9);
+}
+
+.am-photo-modal__nav--prev {
+    left: 0.5rem;
+}
+
+.am-photo-modal__nav--next {
+    right: 0.5rem;
+}
+
+.am-photo-modal__nav[hidden],
+.am-photo-modal__counter[hidden] {
+    display: none;
+}
+
+.am-photo-modal__counter {
+    margin-top: 0.5rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+

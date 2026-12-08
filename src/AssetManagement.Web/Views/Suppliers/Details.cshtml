@@ -132,7 +132,8 @@
                                         var taggedLabel = string.IsNullOrWhiteSpace(item.TaggedAssetTag)
                                             ? item.TaggedAssetName
                                             : item.TaggedAssetTag + (string.IsNullOrWhiteSpace(item.TaggedAssetName) ? "" : " - " + item.TaggedAssetName);
-                                        <a href="@Url.Action("Details", "Assets", new { id = item.TaggedAssetId })">@taggedLabel</a>
+                                        @Html.AssetPhotoThumb(item.TaggedAssetId, item.TaggedAssetName, AssetPhotoThumbSize.Small)
+                                        <a class="ms-1" href="@Url.Action("Details", "Assets", new { id = item.TaggedAssetId })">@taggedLabel</a>
                                     }
                                     else
                                     {
