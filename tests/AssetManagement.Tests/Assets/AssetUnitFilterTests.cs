@@ -10,6 +10,7 @@ using AssetManagement.Domain.Enums;
 using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Web.Helpers;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -486,28 +487,11 @@ namespace AssetManagement.Tests.Assets
 
         // ---- views / scripts / project wiring ----
 
-        private static string RepoFile(params string[] parts)
-        {
-            var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (directory != null)
-            {
-                var path = Path.Combine(new[] { directory.FullName }.Concat(parts).ToArray());
-                if (File.Exists(path))
-                {
-                    return File.ReadAllText(path).Replace("\r\n", "\n");
-                }
-
-                directory = directory.Parent;
-            }
-
-            Assert.Inconclusive(string.Join("/", parts) + " not found.");
-            return null;
-        }
 
         [Test]
         public void IndexView_DepartmentAndRoomBoxes_CarryThePopupParametersInTheForm()
         {
-            var view = RepoFile("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
 
             StringAssert.DoesNotContain("@Html.DropDownList(\"DepartmentId\", departments", view, "the mixed dropdown is gone");
             // 2026-11-12 (Allan 12:58 EAT): the Nov 9 popup is replaced by linked Department + Room type-ahead boxes.
@@ -536,31 +520,31 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void Scripts_UseTheServerParameterNames()
         {
-            var js = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
             StringAssert.Contains("amUnitFilterDepartmentId", js);
             StringAssert.Contains("amUnitFilterSubDepartmentId", js);
             StringAssert.Contains("amUnitFilterRoomId", js);
             StringAssert.Contains("amUnitFilterIncludeSubUnits", js);
 
-            var live = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
+            var live = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
             StringAssert.Contains("params.set(\"page\", \"1\")", live, "a filter change reloads page 1");
 
-            var grouped = RepoFile("src", "AssetManagement.Web", "Scripts", "app", "assets-grouped.js");
+            var grouped = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "assets-grouped.js");
             StringAssert.Contains("\"SubDepartmentId=\"", grouped);
             StringAssert.Contains("\"FilterRoomId=\"", grouped);
             StringAssert.Contains("\"IncludeSubUnits=\"", grouped);
 
-            var rooms = RepoFile("src", "AssetManagement.Web", "Views", "Assets", "_AssetRoomGroups.cshtml");
+            var rooms = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "_AssetRoomGroups.cshtml");
             StringAssert.Contains("AssetUnitFilter.WriteQuery(filterQuery, listFilter)", rooms);
 
-            var pagination = RepoFile("src", "AssetManagement.Web", "Views", "Shared", "_Pagination.cshtml");
+            var pagination = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_Pagination.cshtml");
             StringAssert.Contains("Request.QueryString", pagination, "paging keeps every query parameter, popup ones included");
         }
 
         [Test]
         public void Controller_AppliesTheUnitFilterOnIndexAndTheLazyEndpoints_AndRedirectsKeepIt()
         {
-            var controller = RepoFile("src", "AssetManagement.Web", "Controllers", "AssetsController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetsController.cs");
             StringAssert.Contains("filter = AssetUnitFilter.Apply(filter, visibleUnits);", controller);
             StringAssert.Contains("return ApplyUnitFilter(filter ?? new AssetFilterVm());", controller);
             Assert.AreEqual(3, CountOf(controller, "return RedirectToAction(\"Index\", WithUnitFilter(filter, new"));
@@ -570,7 +554,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void WebProject_PublishesTheNewViewsAndScript()
         {
-            var csproj = RepoFile("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
+            var csproj = TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
             StringAssert.Contains("<Content Include=\"Views\\Assets\\_AssetUnitFilterHidden.cshtml\" />", csproj);
             StringAssert.Contains("<Content Include=\"Views\\Shared\\_DepartmentRoomPicker.cshtml\" />", csproj);
             StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-dept-room-filter.js\" />", csproj);

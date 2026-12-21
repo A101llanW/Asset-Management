@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = (process.env.E2E_PORT ?? '').trim() || '51901';
-const baseURL = (process.env.E2E_BASE_URL ?? '').trim() || `http://localhost:${port}`;
+const port = (process.env.E2E_PORT ?? '').trim() || '8080';
+const baseURL =
+  (process.env.E2E_BASE_URL ?? '').trim() || 'http://localhost:' + port + '/nanosoft';
 
 export default defineConfig({
   testDir: './tests',
@@ -29,7 +30,9 @@ export default defineConfig({
   webServer: process.env.E2E_SKIP_WEBSERVER
     ? undefined
     : {
-        command: 'powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-app.ps1',
+        command:
+          'powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-app.ps1 -Port ' +
+          port,
         url: `${baseURL}/Account/Login`,
         reuseExistingServer: false,
         timeout: 180_000,

@@ -168,7 +168,7 @@ Full-stack browser tests live in `e2e/` and exercise auth, custody workflows, di
 .\e2e\scripts\run-e2e.ps1
 ```
 
-The E2E run uses database `AssetManagementModuleDb_E2E` and temporarily points `Web.config` at it. Demo credentials apply (`default@asset.local` / `P@ssw0rd!` for the default tenant company admin; `superadmin@asset.local` for platform admin).
+The E2E run uses database `AssetManagementModuleDb_E2E` and temporarily points `Web.config` at it. Demo credentials apply (`nanosoft@asset.local` / `P@ssw0rd!` for the default tenant company admin; `superadmin@asset.local` for platform admin).
 
 **CI:** Add a job that runs `.\e2e\scripts\run-e2e.ps1` on Windows agents with IIS, SQL Server LocalDB, and Node.js 18+. Unit tests (`dotnet test tests/AssetManagement.Tests`) can run on every PR; schedule E2E nightly if agent setup is heavy.
 

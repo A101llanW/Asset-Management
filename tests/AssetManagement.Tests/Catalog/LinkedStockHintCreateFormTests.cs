@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using AssetManagement.Application.Helpers;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Catalog
 {
@@ -24,27 +25,6 @@ namespace AssetManagement.Tests.Catalog
             };
         }
 
-        private static string RepositoryRoot()
-        {
-            var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (directory != null)
-            {
-                if (Directory.Exists(Path.Combine(directory.FullName, "src", "AssetManagement.Web")))
-                {
-                    return directory.FullName;
-                }
-
-                directory = directory.Parent;
-            }
-
-            Assert.Inconclusive("Repository root not found.");
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(Path.Combine(new[] { RepositoryRoot() }.Concat(parts).ToArray())).Replace("\r\n", "\n");
-        }
 
         [Test]
         public void ForLines_SingleLine_HasNoPrefix()
@@ -112,7 +92,7 @@ namespace AssetManagement.Tests.Catalog
         [Test]
         public void Controller_CreateForm_GetsHintsAndReadOnlyEndpoint()
         {
-            var controller = Read("src", "AssetManagement.Web", "Controllers", "PurchaseRequestsController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "PurchaseRequestsController.cs");
             StringAssert.Contains("ViewBag.LineLinkedStockHints = BuildCreateLineLinkedStockHints(model, linkedStockSource);", controller);
             StringAssert.Contains("TenantUrlHelper.TenantRouteUrl(Url, \"LinkedStockHints\", \"PurchaseRequests\")", controller);
             StringAssert.Contains("[PermissionAuthorize(\"Purchases.Create\")]\n        public JsonResult LinkedStockHints(int? assetSubTypeId = null)", controller);
@@ -129,7 +109,7 @@ namespace AssetManagement.Tests.Catalog
         [Test]
         public void CreateView_ShowsReadOnlyHint_WithoutTransferAction()
         {
-            var view = Read("src", "AssetManagement.Web", "Views", "PurchaseRequests", "Create.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "PurchaseRequests", "Create.cshtml");
             StringAssert.Contains("ViewBag.LineLinkedStockHints as IDictionary<int, IList<string>>", view);
             StringAssert.Contains("data-am-linked-stock-hint", view);
             StringAssert.Contains("~/Scripts/app/purchase-request-linked-stock.js", view);
@@ -146,7 +126,7 @@ namespace AssetManagement.Tests.Catalog
         [Test]
         public void Script_IsGetOnly_TextOnly_AndRegistered()
         {
-            var script = Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-request-linked-stock.js");
+            var script = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-request-linked-stock.js");
             StringAssert.Contains("method: \"GET\"", script);
             StringAssert.DoesNotContain("POST", script);
             StringAssert.DoesNotContain("innerHTML", script);
@@ -155,14 +135,14 @@ namespace AssetManagement.Tests.Catalog
             StringAssert.DoesNotContain("<button", script);
             StringAssert.DoesNotContain("createElement(\"button\")", script);
 
-            var csproj = Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
+            var csproj = TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
             StringAssert.Contains("<Content Include=\"Scripts\\app\\purchase-request-linked-stock.js\" />", csproj);
         }
 
         [Test]
         public void DetailsView_KeepsSameNote()
         {
-            var details = Read("src", "AssetManagement.Web", "Views", "PurchaseRequests", "Details.cshtml");
+            var details = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "PurchaseRequests", "Details.cshtml");
             StringAssert.Contains(LinkedStockHintRules.InformationNote, details);
         }
     }

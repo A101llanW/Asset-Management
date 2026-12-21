@@ -4,6 +4,7 @@ using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Web.Security;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Security
 {
@@ -54,19 +55,19 @@ namespace AssetManagement.Tests.Security
         [Test]
         public void LogOff_RevokesBeforeClearingCookies_AndEveryRequestChecksTheToken()
         {
-            var account = Read("src", "AssetManagement.Web", "Controllers", "AccountController.cs");
+            var account = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AccountController.cs");
             var logOff = account.Substring(account.IndexOf("private ActionResult PerformLogOff()", StringComparison.Ordinal));
             logOff = logOff.Substring(0, logOff.IndexOf("return RedirectToLogin(tenantSlug);", StringComparison.Ordinal));
             var revoke = logOff.IndexOf("AuthSessionHelper.RevokeUserAccessToken(_accountSecurityService, User.GetUserId());", StringComparison.Ordinal);
             Assert.Greater(revoke, 0);
             Assert.Less(revoke, logOff.IndexOf("AuthSessionHelper.SignOut(HttpContext);", StringComparison.Ordinal));
 
-            var global = Read("src", "AssetManagement.Web", "Global.asax.cs");
+            var global = TestRepoFiles.Read("src", "AssetManagement.Web", "Global.asax.cs");
             var check = global.IndexOf("if (!AuthTicketHelper.HasServerAccessToken(ticket.UserData))", StringComparison.Ordinal);
             Assert.Greater(check, 0);
             Assert.Less(check, global.IndexOf("repository.ValidateAccessToken(userId, organizationId, accessToken)", StringComparison.Ordinal));
 
-            var helper = Read("src", "AssetManagement.Web", "Security", "AuthSessionHelper.cs");
+            var helper = TestRepoFiles.Read("src", "AssetManagement.Web", "Security", "AuthSessionHelper.cs");
             StringAssert.Contains("context.Session.Abandon();", helper);
             StringAssert.Contains("ExpireCookie(context, SessionCookieName());", helper);
         }
@@ -77,16 +78,5 @@ namespace AssetManagement.Tests.Security
             Assert.AreEqual("ASP.NET_SessionId", AuthSessionHelper.SessionCookieName());
         }
 
-        private static string Read(params string[] parts)
-        {
-            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AssetManagement.sln")) && !Directory.Exists(Path.Combine(dir.FullName, "src")))
-            {
-                dir = dir.Parent;
-            }
-
-            Assert.IsNotNull(dir, "repo root");
-            return File.ReadAllText(Path.Combine(dir.FullName, Path.Combine(parts)));
-        }
     }
 }

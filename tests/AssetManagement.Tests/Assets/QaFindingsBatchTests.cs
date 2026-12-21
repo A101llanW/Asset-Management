@@ -8,38 +8,17 @@ using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Web.Security;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
     /// <summary>
-    /// 2026-11-12 16:15 EAT QA findings (Test-WF): Assignments search HTTP 500,
-    /// Lookup Enter -> full results, and HTTP 429 for signed-in staff on Lookup / LookupJson.
+    /// QA findings (Test-WF): Assignments search HTTP 500, Lookup Enter → full results,
+    /// and HTTP 429 for signed-in staff on Lookup / LookupJson.
     /// </summary>
     [TestFixture]
     public class QaFindingsBatchTests
     {
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(RepoFile(parts)).Replace("\r\n", "\n");
-        }
 
         [Test]
         public void AssignmentsSearch_CountQueryJoinsUsers()
@@ -93,7 +72,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void ScanController_TestConstructorIsInternal_AndDefaultResolvesLimiter()
         {
-            var src = Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var src = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             StringAssert.Contains("internal AssetScanController(IAssetService assetService, IDepartmentService departmentService)", src);
             StringAssert.Contains("_rateLimiter = DependencyResolver.Current.GetService<IDistributedRateLimiter>();", src);
         }
@@ -101,11 +80,11 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void Lookup_EnterOpensFullResults_ForSignedInSearchOnly()
         {
-            var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan.js");
             StringAssert.Contains("if (!data.Found && config.fullResultsUrl && data.SearchResults && data.SearchResults.Assets && data.SearchResults.Assets.length)", js);
             StringAssert.Contains("window.location.href = fullResultsHref(rawCode);", js);
             StringAssert.Contains("hideSuggestions();", js);
-            var view = Read("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml");
             StringAssert.Contains("fullResultsUrl: \"@(string.IsNullOrEmpty(lookupSuggestUrl) ? \"\" : TenantUrlHelper.TenantRouteUrl(Url, \"Lookup\", \"AssetScan\"))\"", view);
             StringAssert.Contains("var lookupSuggestUrl = !Model.IsPublicScan && Request.IsAuthenticated", view, "public QR page: no suggest, no redirect");
         }
@@ -114,7 +93,7 @@ namespace AssetManagement.Tests.Assets
         [TestCase("asset-scan-keep-tag.test.js")]
         public void JsTests(string file)
         {
-            var script = RepoFile("tests", "js", file);
+            var script = TestRepoFiles.RepoFile("tests", "js", file);
             var info = new ProcessStartInfo("node", "\"" + script + "\"") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
             Process process;
             try

@@ -1,6 +1,8 @@
+using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
+[assembly: CLSCompliant(false)]
 [assembly: AssemblyTitle("AssetManagement.Tests")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]

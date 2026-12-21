@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Requisitions
 {
@@ -23,37 +24,15 @@ namespace AssetManagement.Tests.Requisitions
             "OriginalAssetCategoryId", "OriginalAssetTypeId", "OriginalAssetSubTypeId"
         };
 
-        private static string RepositoryRoot()
-        {
-            var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (directory != null)
-            {
-                if (Directory.Exists(Path.Combine(directory.FullName, "src", "AssetManagement.Application"))
-                    && Directory.Exists(Path.Combine(directory.FullName, "database", "scripts")))
-                {
-                    return directory.FullName;
-                }
-
-                directory = directory.Parent;
-            }
-
-            Assert.Inconclusive("Repository root not found.");
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(Path.Combine(new[] { RepositoryRoot() }.Concat(parts).ToArray()));
-        }
 
         private static string Migration()
         {
-            return Read("database", "scripts", "004_Migrations", "108_requisition_line_asset_name.sql");
+            return TestRepoFiles.Read("database", "scripts", "004_Migrations", "108_requisition_line_asset_name.sql");
         }
 
         private static string Rollback()
         {
-            return Read("database", "scripts", "ops", "108_Rollback_RequisitionLineAssetName_PREPARE_DO_NOT_RUN.sql");
+            return TestRepoFiles.Read("database", "scripts", "ops", "108_Rollback_RequisitionLineAssetName_PREPARE_DO_NOT_RUN.sql");
         }
 
         [Test]
@@ -88,7 +67,7 @@ namespace AssetManagement.Tests.Requisitions
         [TestCase("purchase-order-lines.js")]
         public void Scripts_DoNotUseClassListToggleWithForce_Ie11(string file)
         {
-            var script = Read("src", "AssetManagement.Web", "Scripts", "app", file);
+            var script = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", file);
             Assert.IsFalse(Regex.IsMatch(script, @"classList\.toggle\([^)]*,"), file + ": IE11 ignores the force argument");
         }
     }

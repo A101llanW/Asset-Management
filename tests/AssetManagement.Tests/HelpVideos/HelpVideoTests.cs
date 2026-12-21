@@ -10,6 +10,7 @@ using AssetManagement.Tests.Requisitions;
 using AssetManagement.Web.Helpers;
 using AssetManagement.Web.ViewModels;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.HelpVideos
 {
@@ -369,7 +370,7 @@ namespace AssetManagement.Tests.HelpVideos
     {
         private static string Read(params string[] parts)
         {
-            return QaSixRequisitionFormTests.Read(parts);
+            return TestRepoFiles.Read(parts);
         }
 
         [Test]

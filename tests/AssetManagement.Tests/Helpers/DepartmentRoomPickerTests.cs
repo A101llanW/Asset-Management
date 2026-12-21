@@ -11,6 +11,7 @@ using AssetManagement.Domain.Enums;
 using AssetManagement.Web.Controllers;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Helpers
 {
@@ -413,33 +414,11 @@ namespace AssetManagement.Tests.Helpers
 
         // ---- views, scripts, project ----
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(RepoFile(parts)).Replace("\r\n", "\n");
-        }
 
         [Test]
         public void SharedPartial_TextBoxesDoNotPost_AndJsonIsHtmlSafe()
         {
-            var partial = Read("src", "AssetManagement.Web", "Views", "Shared", "_DepartmentRoomPicker.cshtml");
+            var partial = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_DepartmentRoomPicker.cshtml");
             StringAssert.DoesNotContain(" name=\"", partial, "only the page's hidden inputs post");
             StringAssert.Contains("StringEscapeHandling.EscapeHtml", partial);
             foreach (var marker in new[] { "data-am-deptroom-dept-text", "data-am-deptroom-room-text", "data-am-deptroom-clear=\"department\"", "data-am-deptroom-clear=\"room\"", "data-am-deptroom-data" })
@@ -451,18 +430,18 @@ namespace AssetManagement.Tests.Helpers
         [Test]
         public void BulkPrintPanel_UsesTheTwoBoxes_NotTheMixedDropdown()
         {
-            var panel = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             StringAssert.DoesNotContain("<select class=\"form-select form-select-sm\" id=\"amScanBatchDepartment\"", panel);
             StringAssert.DoesNotContain("DepartmentOptions", panel.Replace("DepartmentRoomOptions", string.Empty));
             StringAssert.Contains("@Html.Partial(\"_DepartmentRoomPicker\"", panel);
             StringAssert.Contains("<input type=\"hidden\" data-am-scan-batch-dept value=\"\" />", panel);
             StringAssert.Contains("<input type=\"hidden\" data-am-scan-batch-room value=\"\" />", panel);
 
-            var page = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "BulkPrint.cshtml");
+            var page = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "BulkPrint.cshtml");
             StringAssert.Contains("~/Scripts/app/dept-room-picker.js", page);
             Assert.Less(page.IndexOf("dept-room-picker.js", StringComparison.Ordinal), page.IndexOf("asset-scan-batch-print.js", StringComparison.Ordinal));
 
-            var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
             StringAssert.Contains("\"roomId=\"", js);
             StringAssert.Contains("AmDeptRoomPicker.bind", js);
             StringAssert.Contains("loadCandidates({ page: 1 })", js.Substring(js.IndexOf("function initDeptRoomPicker", StringComparison.Ordinal)), "a change reloads page 1 (auto-load)");
@@ -471,7 +450,7 @@ namespace AssetManagement.Tests.Helpers
         [Test]
         public void AssetRegister_UsesTheTwoBoxes_AndReloadsLive()
         {
-            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             StringAssert.Contains("@Html.Partial(\"_DepartmentRoomPicker\"", view);
             StringAssert.DoesNotContain("_AssetUnitFilterModal", view);
             StringAssert.DoesNotContain("data-am-unit-filter-open", view);
@@ -479,10 +458,10 @@ namespace AssetManagement.Tests.Helpers
             StringAssert.Contains("~/Scripts/app/asset-dept-room-filter.js", view);
             StringAssert.Contains("name=\"DepartmentId\" id=\"amUnitFilterDepartmentId\" data-live-filter-watch", view);
 
-            var live = Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
+            var live = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
             StringAssert.Contains("data-live-filter-watch", live);
 
-            var filter = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
+            var filter = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
             foreach (var id in new[] { "amUnitFilterDepartmentId", "amUnitFilterSubDepartmentId", "amUnitFilterRoomId", "amUnitFilterIncludeSubUnits" })
             {
                 StringAssert.Contains(id, filter);
@@ -496,14 +475,14 @@ namespace AssetManagement.Tests.Helpers
         {
             // The register (and other list pages) define @section scripts / modals; the chrome-free live layout must consume
             // them or every X-Live-Filter request fails with HTTP 500 and the page falls back to a full reload.
-            var layout = Read("src", "AssetManagement.Web", "Views", "Shared", "_LiveFilterLayout.cshtml");
+            var layout = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_LiveFilterLayout.cshtml");
             StringAssert.Contains("IsSectionDefined(section)", layout);
             StringAssert.Contains("RenderSection(section, false).WriteTo(System.IO.TextWriter.Null);", layout);
             StringAssert.Contains("\"scripts\", \"modals\"", layout);
             StringAssert.Contains("@RenderBody()", layout);
             StringAssert.DoesNotContain("@RenderSection", layout, "section output is never written into the live response");
 
-            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             StringAssert.Contains("@section scripts", view, "the register defines a scripts section");
         }
 
@@ -512,7 +491,7 @@ namespace AssetManagement.Tests.Helpers
         {
             foreach (var file in new[] { "dept-room-picker.js", "asset-dept-room-filter.js" })
             {
-                var text = Read("src", "AssetManagement.Web", "Scripts", "app", file);
+                var text = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", file);
                 foreach (var forbidden in new[] { "9100", "9101", "BrowserPrint", "window.print", ".send(", "fetch(", "XMLHttpRequest", "^XA" })
                 {
                     Assert.IsFalse(text.Contains(forbidden), file + " must not contain " + forbidden);
@@ -523,7 +502,7 @@ namespace AssetManagement.Tests.Helpers
         [Test]
         public void WebProject_PublishesTheNewFiles_AndDropsThePopup()
         {
-            var csproj = Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
+            var csproj = TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
             StringAssert.Contains("<Content Include=\"Scripts\\app\\dept-room-picker.js\" />", csproj);
             StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-dept-room-filter.js\" />", csproj);
             StringAssert.Contains("<Content Include=\"Views\\Shared\\_DepartmentRoomPicker.cshtml\" />", csproj);
@@ -535,7 +514,7 @@ namespace AssetManagement.Tests.Helpers
         [Test]
         public void JsTests_DeptRoomPicker()
         {
-            var script = RepoFile("tests", "js", "dept-room-picker.test.js");
+            var script = TestRepoFiles.RepoFile("tests", "js", "dept-room-picker.test.js");
             var info = new ProcessStartInfo("node", "\"" + script + "\"")
             {
                 UseShellExecute = false,

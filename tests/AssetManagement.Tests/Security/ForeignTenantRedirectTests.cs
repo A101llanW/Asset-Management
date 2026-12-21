@@ -13,6 +13,7 @@ using AssetManagement.Web.Filters;
 using AssetManagement.Web.Helpers;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Security
 {
@@ -148,7 +149,7 @@ namespace AssetManagement.Tests.Security
         [Test]
         public void Filter_RedirectsBeforeAnyOtherBlockOrBranding()
         {
-            var source = RepoFile("src", "AssetManagement.Web", "Filters", "TenantFilterAttribute.cs");
+            var source = TestRepoFiles.Read("src", "AssetManagement.Web", "Filters", "TenantFilterAttribute.cs");
             var refused = source.IndexOf("var refusedForeignTenant = ResolveTenantContext(filterContext, tenantToken);", StringComparison.Ordinal);
             var redirect = source.IndexOf("BuildOwnTenantRedirect(filterContext);", StringComparison.Ordinal);
             var email = source.IndexOf("BuildEmailVerificationBlock(filterContext);", StringComparison.Ordinal);
@@ -167,19 +168,8 @@ namespace AssetManagement.Tests.Security
         [Test]
         public void TenantFilter_IsAGlobalFilter()
         {
-            StringAssert.Contains("filters.Add(new TenantFilterAttribute());", RepoFile("src", "AssetManagement.Web", "App_Start", "FilterConfig.cs"));
+            StringAssert.Contains("filters.Add(new TenantFilterAttribute());", TestRepoFiles.Read("src", "AssetManagement.Web", "App_Start", "FilterConfig.cs"));
         }
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AssetManagementModule.sln")))
-            {
-                dir = dir.Parent;
-            }
-
-            Assert.IsNotNull(dir, "repository root not found");
-            return File.ReadAllText(Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray()));
-        }
     }
 }

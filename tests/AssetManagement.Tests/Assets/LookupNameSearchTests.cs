@@ -3,6 +3,7 @@ using System.Data.SqlClient;
 using System.IO;
 using AssetManagement.Infrastructure.Queries;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -14,28 +15,6 @@ namespace AssetManagement.Tests.Assets
     [TestFixture]
     public class LookupNameSearchTests
     {
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(RepoFile(parts)).Replace("\r\n", "\n");
-        }
 
         [TestCase("chair", "%chair%")]
         [TestCase("  Foldable chair ", "%Foldable chair%")]
@@ -77,7 +56,7 @@ namespace AssetManagement.Tests.Assets
                 StringAssert.Contains("OR d.[Name] LIKE @Prefix", sql);
             }
 
-            var src = Read("src", "AssetManagement.Infrastructure", "Queries", "SearchQueryService.cs");
+            var src = TestRepoFiles.Read("src", "AssetManagement.Infrastructure", "Queries", "SearchQueryService.cs");
             StringAssert.Contains("SqlQueryHelper.AddParameter(command, NameParameterName, BuildNamePattern(query) ?? (object)DBNull.Value);", src);
         }
 
@@ -130,13 +109,13 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void ExactTagScan_StaysInPlace_SearchOnlyWhenNoExactMatch()
         {
-            var controller = Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             var exact = controller.IndexOf("lookup = TryScanLookup(term, canViewDetails);", StringComparison.Ordinal);
             var search = controller.IndexOf("if (!lookup.Found && canViewDetails)\n                {\n                    searchResults = _searchService.Search(term, MaxSearchResults);", StringComparison.Ordinal);
             Assert.That(exact, Is.GreaterThan(0), "exact scan-code lookup first");
             Assert.That(search, Is.GreaterThan(exact), "name/tag search only when the exact lookup found nothing");
 
-            var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan.js");
             StringAssert.Contains("if (!data.Found && config.fullResultsUrl && data.SearchResults && data.SearchResults.Assets && data.SearchResults.Assets.length)", js,
                 "Enter only leaves the page for a multi-result search; an exact tag (Found) stays in place");
         }

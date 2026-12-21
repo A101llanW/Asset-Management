@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Web.Controllers;
+using AssetManagement.Tests.Helpers;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Requisitions
@@ -170,18 +171,7 @@ namespace AssetManagement.Tests.Requisitions
 
         internal static string Read(params string[] parts)
         {
-            var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (directory != null && !Directory.Exists(Path.Combine(directory.FullName, "src", "AssetManagement.Web")))
-            {
-                directory = directory.Parent;
-            }
-
-            if (directory == null)
-            {
-                Assert.Inconclusive("Repository root not found.");
-            }
-
-            return File.ReadAllText(Path.Combine(new[] { directory.FullName }.Concat(parts).ToArray()));
+            return TestRepoFiles.Read(parts);
         }
     }
 }

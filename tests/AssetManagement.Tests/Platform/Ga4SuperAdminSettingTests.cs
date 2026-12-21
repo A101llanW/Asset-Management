@@ -15,6 +15,7 @@ using AssetManagement.Web.Helpers;
 using AssetManagement.Web.ViewModels;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Platform
 {
@@ -188,7 +189,7 @@ namespace AssetManagement.Tests.Platform
         [Test]
         public void PlatformNav_ShowsTheGa4Link_OnlyForSuperAdmin()
         {
-            var nav = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Areas", "Platform", "Views", "Shared", "_PlatformNav.cshtml"));
+            var nav = TestRepoFiles.Read("src", "AssetManagement.Web", "Areas", "Platform", "Views", "Shared", "_PlatformNav.cshtml");
             var link = nav.IndexOf(">GA4 Analytics<", StringComparison.Ordinal);
             Assert.Greater(link, 0);
             var guard = nav.LastIndexOf("PlatformAdminHelper.IsPlatformAdmin(User)", link, StringComparison.Ordinal);
@@ -269,22 +270,5 @@ namespace AssetManagement.Tests.Platform
             Assert.IsFalse(Ga4AnalyticsRules.IsEffectivelyOn(cfg));
         }
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
     }
 }

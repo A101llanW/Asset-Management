@@ -9,6 +9,7 @@ using System.Web.Mvc;
 using System.Web.Routing;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Helpers;
+using AssetManagement.Tests.Helpers;
 using AssetManagement.Tests.Requisitions;
 using AssetManagement.Web.Controllers;
 using AssetManagement.Web.ViewModels;
@@ -128,7 +129,7 @@ namespace AssetManagement.Tests.HelpVideos
 
         internal static string Read(params string[] parts)
         {
-            return QaSixRequisitionFormTests.Read(parts);
+            return TestRepoFiles.Read(parts);
         }
 
         internal static string Root()

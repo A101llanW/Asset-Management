@@ -352,22 +352,11 @@ namespace AssetManagement.Tests.Assets
 
         // ---- the QR payload must not change: already-printed labels keep working ----
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AssetManagementModule.sln")))
-            {
-                dir = dir.Parent;
-            }
-
-            Assert.IsNotNull(dir, "repository root not found");
-            return File.ReadAllText(Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray()));
-        }
 
         [Test]
         public void QrUrlFormat_IsUnchanged()
         {
-            var helper = RepoFile("src", "AssetManagement.Web", "Helpers", "AssetQrUrlHelper.cs");
+            var helper = TestRepoFiles.Read("src", "AssetManagement.Web", "Helpers", "AssetQrUrlHelper.cs");
             StringAssert.Contains("TenantUrlHelper.BuildTenantPath(tenant, \"AssetScan\", \"Lookup\")", helper);
             StringAssert.Contains("+ \"?code=\" + HttpUtility.UrlEncode(assetTag.Trim())", helper);
         }
@@ -375,7 +364,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void LookupView_ScannedAssetDetailsComeBeforeTheSearchPanel()
         {
-            var view = RepoFile("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml");
             var detailsFirst = view.IndexOf("data-am-scan-order=\"details-first\"", StringComparison.Ordinal);
             var panel = view.IndexOf("data-am-scan-panel=\"1\"", StringComparison.Ordinal);
             Assert.Greater(detailsFirst, 0);
@@ -387,7 +376,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void LookupAction_StaysPublic_AndPhotoIsImageOnly()
         {
-            var controller = RepoFile("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             var lookupIndex = controller.IndexOf("public ActionResult Lookup(string code, string q)", StringComparison.Ordinal);
             Assert.Greater(lookupIndex, 0);
             var before = controller.Substring(Math.Max(0, lookupIndex - 200), 200);
@@ -455,9 +444,9 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void S7_PhotoAction_ChecksTheDocumentType()
         {
-            var controller = RepoFile("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             StringAssert.Contains("AssetScanPhotoRules.MayServe(lookup.PhotoDocumentType, mayViewAnyPhotoType)", controller);
-            var repo = RepoFile("src", "AssetManagement.Infrastructure", "Repositories", "AssetScanLookupRepository.cs");
+            var repo = TestRepoFiles.Read("src", "AssetManagement.Infrastructure", "Repositories", "AssetScanLookupRepository.cs");
             StringAssert.Contains("ph.[DocumentType] AS PhotoDocumentType", repo);
         }
 
@@ -470,7 +459,7 @@ namespace AssetManagement.Tests.Assets
             Assert.IsNull(Row(AssetScanCardBuilder.Build(SampleLookup(), AssetScanViewer.Resolve(true, true, true, false, false, false)), "serial"), "outside scope: hidden");
             Assert.AreEqual("SN-1", Row(AssetScanCardBuilder.Build(SampleLookup(), AssetScanViewer.Resolve(true, true, false, false, false, false)), "serial"), "Assets.View: shown");
             Assert.AreEqual("SN-1", Row(AssetScanCardBuilder.Build(SampleLookup(), AssetScanViewer.Resolve(false, false, false, false, false, true)), "serial"), "switch on: shown");
-            var controller = RepoFile("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             StringAssert.Contains("\"AssetScan:ShowSerialToPublic\"", controller);
             StringAssert.Contains("matchSerialNumber: canViewDetails || ShowSerialToPublic()", controller);
         }
@@ -497,7 +486,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void SignedInOutsideScope_GetsThePublicCardOnly()
         {
-            var controller = RepoFile("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetScanController.cs");
             StringAssert.Contains("AssetScanViewer.Resolve(", controller, "signed-out, no-Assets.View and out-of-scope viewers get the anonymous card (no names, cost, supplier)");
             StringAssert.Contains("CanOpenQuickActions = lookup.Found && !outsideScope", controller);
             StringAssert.Contains("page.IsPublicScan || page.OutsideYourDepartments", controller, "JSON for out-of-scope viewers is the public shape");

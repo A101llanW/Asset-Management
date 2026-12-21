@@ -13,6 +13,7 @@ using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Web.Controllers;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -83,41 +84,19 @@ namespace AssetManagement.Tests.Assets
             }
         }
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(RepoFile(parts)).Replace("\r\n", "\n");
-        }
 
         [Test]
         public void OtherAssetSearches_UseTheHyphenFreeTagMatch()
         {
-            var header = Read("src", "AssetManagement.Infrastructure", "Queries", "SearchQueryService.cs");
+            var header = TestRepoFiles.Read("src", "AssetManagement.Infrastructure", "Queries", "SearchQueryService.cs");
             StringAssert.Contains("AssetTagSearch.SqlPredicate(\"a.[AssetTag]\")", header);
             StringAssert.Contains("AssetTagSearch.ParameterName, AssetTagSearch.BuildCompactPattern(query)", header);
 
-            var movements = Read("src", "AssetManagement.Infrastructure", "Queries", "AssetMovementQueryRepository.cs");
+            var movements = TestRepoFiles.Read("src", "AssetManagement.Infrastructure", "Queries", "AssetMovementQueryRepository.cs");
             StringAssert.Contains("REPLACE(sa.[AssetTag], N'-', N'') LIKE @SearchTagCompact", movements);
             StringAssert.Contains("AssetTagSearch.BuildCompactPattern(filter.AssetSearch)", movements);
 
-            var operations = Read("src", "AssetManagement.Infrastructure", "Queries", "OperationsQueryRepository.cs");
+            var operations = TestRepoFiles.Read("src", "AssetManagement.Infrastructure", "Queries", "OperationsQueryRepository.cs");
             StringAssert.Contains("AssetTagSearch.SqlPredicate(\"r.[RequestedAssetTag]\")", operations);
             StringAssert.Contains("AssetTagSearch.SqlPredicate(\"a.[AssetTag]\")", operations);
             Assert.AreEqual(2, operations.Split(new[] { "AssetTagSearch.ParameterName" }, StringSplitOptions.None).Length - 1);
@@ -125,7 +104,7 @@ namespace AssetManagement.Tests.Assets
             foreach (var service in new[] { "ClaimService.cs", "IncidentService.cs", "MaintenanceService.cs" })
             {
                 StringAssert.Contains("AssetTagSearch.Matches(assets[x.AssetId].AssetTag, term)",
-                    Read("src", "AssetManagement.Application", "Services", service), service);
+                    TestRepoFiles.Read("src", "AssetManagement.Application", "Services", service), service);
             }
         }
 
@@ -139,29 +118,29 @@ namespace AssetManagement.Tests.Assets
                 new[] { "AssetSubTypes", "Details.cshtml", "#amSubTypeAssetsLiveResults" }
             })
             {
-                var html = Read("src", "AssetManagement.Web", "Views", view[0], view[1]);
+                var html = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", view[0], view[1]);
                 StringAssert.Contains("data-live-filter-form data-live-filter-debounce=\"300\" data-live-results=\"" + view[2] + "\"", html, view[1]);
                 StringAssert.Contains("id=\"" + view[2].Substring(1) + "\" data-live-results", html, view[1]);
                 StringAssert.Contains("data-live-filter-apply", html, view[1] + ": the button hides once live search runs");
             }
 
-            StringAssert.DoesNotContain("data-am-table-filter", Read("src", "AssetManagement.Web", "Views", "Assets", "CustodyList.cshtml"),
+            StringAssert.DoesNotContain("data-am-table-filter", TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "CustodyList.cshtml"),
                 "the page-only row filter would hide server matches typed without hyphens");
 
             foreach (var js in new[] { "purchase-request-create.js", "supplier-create.js" })
             {
-                var src = Read("src", "AssetManagement.Web", "Scripts", "app", js);
+                var src = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", js);
                 StringAssert.Contains("liveInput.addEventListener(\"input\"", src, js);
                 StringAssert.Contains("}, 300);", src, js);
                 StringAssert.Contains("if (seq !== liveSeq)", src, js + ": stale responses dropped");
             }
 
-            StringAssert.Contains("data-am-asset-suggest=", Read("src", "AssetManagement.Web", "Views", "Shared", "_GlobalSearch.cshtml"));
-            var layout = Read("src", "AssetManagement.Web", "Views", "Shared", "_Layout.cshtml");
+            StringAssert.Contains("data-am-asset-suggest=", TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_GlobalSearch.cshtml"));
+            var layout = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_Layout.cshtml");
             StringAssert.Contains("data-am-asset-suggest=", layout);
             StringAssert.Contains("asset-search-suggest.js", layout);
-            StringAssert.Contains("data-am-asset-suggest=\"@lookupSuggestUrl\"", Read("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml"));
-            StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-search-suggest.js\" />", Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj"));
+            StringAssert.Contains("data-am-asset-suggest=\"@lookupSuggestUrl\"", TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetScan", "Lookup.cshtml"));
+            StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-search-suggest.js\" />", TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj"));
         }
 
         [Test]
@@ -169,7 +148,7 @@ namespace AssetManagement.Tests.Assets
         {
             // The register / custody / assignments results cards use .am-fade-content (opacity 0 until am-animations'
             // scroll observer marks them); nodes swapped in by live-filter.js were never observed and stayed invisible.
-            var src = Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
+            var src = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
             var swap = src.IndexOf("results.innerHTML = next.innerHTML;", StringComparison.Ordinal);
             var reveal = src.IndexOf("results.querySelectorAll(\".am-fade-content\")", StringComparison.Ordinal);
             Assert.That(swap, Is.GreaterThan(0));
@@ -206,7 +185,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void JsTests_AssetSearchSuggest()
         {
-            var script = RepoFile("tests", "js", "asset-search-suggest.test.js");
+            var script = TestRepoFiles.RepoFile("tests", "js", "asset-search-suggest.test.js");
             var info = new ProcessStartInfo("node", "\"" + script + "\"")
             {
                 UseShellExecute = false,

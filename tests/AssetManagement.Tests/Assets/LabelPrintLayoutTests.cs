@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Web.Helpers;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -19,28 +20,6 @@ namespace AssetManagement.Tests.Assets
     [TestFixture]
     public class LabelPrintLayoutTests
     {
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
-
-        private static string Read(params string[] parts)
-        {
-            return File.ReadAllText(RepoFile(parts)).Replace("\r\n", "\n");
-        }
 
         private static int At(string text, string marker)
         {
@@ -60,7 +39,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void BulkLabelPrint_Order_Search_Where_What_MoreFilters_PrintPanel_Buttons()
         {
-            var panel = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             var search = At(panel, "<div class=\"am-filter-search\">");
             var where = At(panel, "data-am-filter-group=\"where\"");
             var what = At(panel, "data-am-filter-group=\"what\"");
@@ -85,7 +64,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void BulkLabelPrint_MoreFilters_ClosedByDefault_WithCountedFields()
         {
-            var panel = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             var more = Between(panel, "<div class=\"am-more-filters\" data-am-more-filters>", "<div class=\"am-print-panel\"");
             StringAssert.Contains("aria-expanded=\"false\"", more);
             StringAssert.Contains("am-more-filters__body d-none", more, "closed by default");
@@ -98,14 +77,14 @@ namespace AssetManagement.Tests.Assets
             }
 
             StringAssert.Contains("var defaultTake = Model.InitialPurchaseId.HasValue ? 100 : 50;", panel, "Max default matches the server value, so it only counts when changed");
-            var page = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "BulkPrint.cshtml");
+            var page = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "BulkPrint.cshtml");
             Assert.Less(page.IndexOf("filter-layout.js", StringComparison.Ordinal), page.IndexOf("asset-scan-batch-print.js", StringComparison.Ordinal));
         }
 
         [Test]
         public void BulkLabelPrint_PrintPanel_HasTemplateAndCheckPrinterPill_AndOnlyPrintButtonsArePrimary()
         {
-            var panel = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             var print = Between(panel, "<div class=\"am-print-panel\" data-am-print-panel>", "<div class=\"am-action-bar\"");
             StringAssert.Contains("data-am-scan-batch-template", print);
             StringAssert.Contains("data-am-scan-batch-check-printer", print);
@@ -131,10 +110,10 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void CheckPrinter_StillStatusOnly_AndRendersAPill()
         {
-            var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
             StringAssert.Contains("AmLabelPrinterCheck.renderPill(node, result, busy)", js);
             StringAssert.Contains("[data-am-scan-batch-clear-count]", js);
-            var check = Read("src", "AssetManagement.Web", "Scripts", "app", "label-printer-check.js");
+            var check = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "label-printer-check.js");
             var code = Regex.Replace(check, @"^\s*//.*$", string.Empty, RegexOptions.Multiline);
             foreach (var forbidden in new[] { ".send(", ".sendUrl(", ".sendThenRead(", ".read(", "~HS", "~HQES", "innerHTML" })
             {
@@ -150,7 +129,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void AssetRegister_UsesTheSameStructure_WithClassificationBoxes()
         {
-            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             var form = Between(view, "id=\"amAssetListFilterForm\"", "</form>");
             var search = At(form, "<div class=\"am-filter-search\">");
             var where = At(form, "data-am-filter-group=\"where\"");
@@ -180,18 +159,18 @@ namespace AssetManagement.Tests.Assets
                 StringAssert.Contains("~/Scripts/app/" + script, view);
             }
 
-            var controller = Read("src", "AssetManagement.Web", "Controllers", "AssetsController.cs");
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "AssetsController.cs");
             StringAssert.Contains("ViewBag.ClassificationSuggestUrl = TenantUrlHelper.TenantRouteUrl(Url, \"ClassificationSuggest\", \"AssetLabels\");", controller);
             StringAssert.Contains("ClassificationSuggestions.ResolveSelection(", controller);
 
-            var classJs = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-class-filter.js");
+            var classJs = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-class-filter.js");
             StringAssert.Contains("dispatchEvent(new Event(\"change\", { bubbles: true }))", classJs);
             StringAssert.Contains("amAssetFilterAssetSubTypeId", classJs);
-            var deptJs = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
+            var deptJs = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-dept-room-filter.js");
             StringAssert.Contains("amAssetFilterIncludeSub", deptJs);
             StringAssert.Contains("includeBox && !includeBox.checked ? \"false\" : \"true\"", deptJs);
 
-            var csproj = Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
+            var csproj = TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
             StringAssert.Contains("<Content Include=\"Scripts\\app\\filter-layout.js\" />", csproj);
             StringAssert.Contains("<Content Include=\"Scripts\\app\\asset-class-filter.js\" />", csproj);
         }
@@ -199,7 +178,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void Layout_IsResponsive()
         {
-            var css = Read("src", "AssetManagement.Web", "Content", "css", "site.css");
+            var css = TestRepoFiles.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
             var block = css.Substring(At(css, "shared filter layout for Bulk Label Print and the"));
             StringAssert.Contains("grid-template-columns: repeat(3, minmax(0, 1fr));", block);
             StringAssert.Contains("@media (max-width: 991.98px)", block);
@@ -239,7 +218,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void JsTests_FilterLayout()
         {
-            var script = RepoFile("tests", "js", "filter-layout.test.js");
+            var script = TestRepoFiles.RepoFile("tests", "js", "filter-layout.test.js");
             var info = new ProcessStartInfo("node", "\"" + script + "\"")
             {
                 UseShellExecute = false,

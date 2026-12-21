@@ -14,6 +14,7 @@ using AssetManagement.Web.Controllers;
 using AssetManagement.Web.Helpers;
 using Moq;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -263,7 +264,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void BulkPrintPanel_HasNoCodeTypePicker_NoLoadButton_AndCarriesTheDefault()
         {
-            var panel = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml"));
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             StringAssert.DoesNotContain("data-am-scan-batch-code-type", panel);
             StringAssert.DoesNotContain("amScanBatchCodeType", panel);
             StringAssert.DoesNotContain("data-am-scan-batch-load", panel);
@@ -275,7 +276,7 @@ namespace AssetManagement.Tests.Assets
             StringAssert.Contains("data-am-scan-batch-subtype-text", panel);
             StringAssert.Contains("data-am-scan-batch-check-printer", panel);
 
-            var js = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js"));
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
             StringAssert.DoesNotContain("data-am-scan-batch-code-type", js);
             StringAssert.DoesNotContain("data-am-scan-batch-load", js);
             StringAssert.Contains("config.defaultCodeType", js);
@@ -294,7 +295,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void CheckPrinter_Code_OnlyListsDevices_NeverSendsZplCommandsOrJobs()
         {
-            var code = WithoutComments(File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Scripts", "app", "label-printer-check.js")));
+            var code = WithoutComments(TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "label-printer-check.js"));
             StringAssert.Contains("getLocalDevices", code);
             foreach (var forbidden in new[] { ".send(", "sendUrl", "sendThenRead", ".read(", "~HS", "~HQ", "^XA", "^XZ", "/write", "fetch(", "XMLHttpRequest", "RecordPrint", "CreateBatch", "LabelZpl", "printZpl", "printToZebra" })
             {
@@ -302,7 +303,7 @@ namespace AssetManagement.Tests.Assets
             }
 
             // The bulk page's check handler only calls the checker (no ZPL fetch or print in that function).
-            var bulk = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js"));
+            var bulk = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
             var start = bulk.IndexOf("function checkPrinter()", StringComparison.Ordinal);
             Assert.Greater(start, 0);
             var end = bulk.IndexOf("function setProgress(", start, StringComparison.Ordinal);
@@ -317,7 +318,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void JsTests_CascadeAndCheckPrinter_WithFakeBrowserPrint_SendNothing()
         {
-            var script = RepoFile("tests", "js", "label-print-typeahead.test.js");
+            var script = TestRepoFiles.RepoFile("tests", "js", "label-print-typeahead.test.js");
             var info = new ProcessStartInfo("node", "\"" + script + "\"")
             {
                 UseShellExecute = false,
@@ -354,7 +355,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void AssetRegister_HasNoApplyButton_AndUses300msLiveFilter()
         {
-            var view = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml"));
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             StringAssert.Contains("data-live-filter-form", view);
             StringAssert.Contains("data-live-filter-debounce=\"300\"", view);
             StringAssert.DoesNotContain("data-live-filter-apply", view);
@@ -366,28 +367,11 @@ namespace AssetManagement.Tests.Assets
                 StringAssert.Contains(name, view);
             }
 
-            var live = File.ReadAllText(RepoFile("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js"));
+            var live = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "live-filter.js");
             StringAssert.Contains("data-live-filter-debounce", live);
             StringAssert.Contains("seq !== requestSeq", live, "stale responses are ignored");
             StringAssert.Contains("replaceState", live, "URL keeps the filter state");
         }
 
-        private static string RepoFile(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
     }
 }

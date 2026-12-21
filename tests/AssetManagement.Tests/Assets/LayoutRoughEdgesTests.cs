@@ -5,6 +5,7 @@ using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Enums;
 using AssetManagement.Web.Helpers;
 using NUnit.Framework;
+using AssetManagement.Tests.Helpers;
 
 namespace AssetManagement.Tests.Assets
 {
@@ -15,23 +16,6 @@ namespace AssetManagement.Tests.Assets
     [TestFixture]
     public class LayoutRoughEdgesTests
     {
-        private static string Read(params string[] parts)
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                var candidate = Path.Combine(dir.FullName, Path.Combine(parts));
-                if (File.Exists(candidate))
-                {
-                    return File.ReadAllText(candidate).Replace("\r\n", "\n");
-                }
-
-                dir = dir.Parent;
-            }
-
-            Assert.Inconclusive("Repo file not found: " + Path.Combine(parts));
-            return null;
-        }
 
         [Test]
         public void EmptyState_NoFilters_MeansNoAssetsYet()
@@ -75,18 +59,18 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void Register_EmptyState_UsesTheHelper_AndClearFiltersResets()
         {
-            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             StringAssert.Contains("AssetListEmptyState.HasActiveFilter(listFilter, Model.Search)", view);
             StringAssert.Contains("href=\"@Url.Action(\"Index\", new { view = listViewMode })\" data-am-clear-filters>Clear filters</a>", view);
             StringAssert.DoesNotContain("string.IsNullOrWhiteSpace(Model.Search) ? \"No assets yet\"", view, "the old search-only check is gone");
-            var csproj = Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
+            var csproj = TestRepoFiles.Read("src", "AssetManagement.Web", "AssetManagement.Web.csproj");
             StringAssert.Contains("<Compile Include=\"Helpers\\AssetListEmptyState.cs\" />", csproj);
         }
 
         [Test]
         public void BulkLabelPrint_EmptyState_MatchesTheRegister()
         {
-            var js = Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
+            var js = TestRepoFiles.Read("src", "AssetManagement.Web", "Scripts", "app", "asset-scan-batch-print.js");
             StringAssert.Contains("function hasActiveCandidateFilter()", js);
             StringAssert.Contains("No assets match these filters", js);
             StringAssert.Contains("data-am-scan-batch-clear-filters href=\"' + escapeAttr(window.location.pathname) + '\">Clear filters</a>", js);
@@ -97,15 +81,15 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void FilterArea_IsCompact()
         {
-            var css = Read("src", "AssetManagement.Web", "Content", "css", "site.css");
+            var css = TestRepoFiles.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
             var block = css.Substring(css.IndexOf("compact filter rows so the results start above the fold", StringComparison.Ordinal));
             StringAssert.Contains("height: 2rem;", block);
             StringAssert.Contains(".am-filter-field--check", block);
             StringAssert.Contains(".am-filter-footer", block);
             StringAssert.Contains("@media (max-width: 575.98px)", block);
-            var panel = Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
+            var panel = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "AssetLabels", "_BulkPrintPanel.cshtml");
             StringAssert.Contains("<div class=\"am-filter-field am-filter-field--check\">", panel);
-            var view = Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
+            var view = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Assets", "Index.cshtml");
             StringAssert.Contains("<div class=\"am-filter-field am-filter-field--check\">", view);
             Assert.Less(view.IndexOf("<div class=\"am-filter-footer\">", StringComparison.Ordinal), view.IndexOf("am-action-bar am-action-bar--register", StringComparison.Ordinal));
         }
@@ -113,7 +97,7 @@ namespace AssetManagement.Tests.Assets
         [Test]
         public void HeaderSearch_StaysReadableOnFocus()
         {
-            var css = Read("src", "AssetManagement.Web", "Content", "css", "site.css");
+            var css = TestRepoFiles.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
             var fix = css.IndexOf("header search text was invisible while typing", StringComparison.Ordinal);
             Assert.Greater(fix, css.LastIndexOf(".form-control:focus, .form-select:focus {", StringComparison.Ordinal), "the fix must come after the global focus rule");
             var block = css.Substring(fix);
