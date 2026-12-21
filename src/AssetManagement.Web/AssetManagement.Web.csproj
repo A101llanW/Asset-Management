@@ -145,7 +145,6 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="App_Start\AutofacConfig.cs" />
     <Compile Include="App_Start\AttachmentStorageRegistration.cs" />
-    <Compile Include="App_Start\BundleConfig.cs" />
     <Compile Include="App_Start\DatabaseConfig.cs" />
     <Compile Include="App_Start\ProcessAssistantConfig.cs" />
     <Compile Include="App_Start\FilterConfig.cs" />
@@ -323,7 +322,6 @@
     <Content Include="machineKey.config.example" />
     <Content Include="Content\bootstrap.min.css" />
     <Content Include="Content\images\nanosoft-logo-transparent.png" />
-    <Content Include="Content\images\nanosoft-logo.jpg" />
     <Content Include="Content\css\auth-portal.css" />
     <Content Include="Content\css\site.css" />
     <Content Include="Content\css\help-videos.css" />
@@ -389,8 +387,6 @@
     <Content Include="Scripts\app\assignment-return-date.js" />
     <Content Include="Scripts\app\department-disposition.js" />
     <Content Include="Scripts\app\asset-subtype-picker.js" />
-    <Content Include="Scripts\app\receive-serial-wizard.js" />
-    <Content Include="Scripts\app\asset-category-type.js" />
     <Content Include="Scripts\vendor\qrcode.min.js" />
     <Content Include="Scripts\vendor\jsbarcode.all.min.js" />
     <Content Include="Scripts\vendor\three.min.js" />
@@ -423,7 +419,6 @@
     <Content Include="Scripts\app\invite-create.js" />
     <Content Include="Scripts\app\departments-tree.js" />
     <Content Include="Scripts\app\label-designer.js" />
-    <Content Include="Scripts\app\receive-catalog-match.js" />
     <Content Include="Views\web.config" />
     <Content Include="Views\_ViewStart.cshtml" />
     <Content Include="Views\Account\AcceptInvite.cshtml" />
@@ -522,7 +517,6 @@
     <Content Include="Views\Purchases\Create.cshtml" />
     <Content Include="Views\Purchases\Details.cshtml" />
     <Content Include="Views\Purchases\Receive.cshtml" />
-    <Content Include="Views\Purchases\_ReceiveSerialWizardModal.cshtml" />
     <Content Include="Views\Purchases\Index.cshtml" />
     <Content Include="Views\PurchaseRequests\Create.cshtml" />
     <Content Include="Views\PurchaseRequests\Batch.cshtml" />

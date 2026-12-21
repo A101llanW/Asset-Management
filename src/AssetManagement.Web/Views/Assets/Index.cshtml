@@ -73,9 +73,6 @@
     <div class="card-body p-3">
         @* d-block: stack the filter row above the checkbox row. As a flex .am-list-toolbar the two rows sat side by side, so the
            filter row only had half the card and its selects were squeezed at 1366px. *@
-        @* 2026-11-12 15:28 EAT (Allan): same filter layout as Bulk Label Print: Search (full width) / Where (Department | Room +
-           include checkbox) / What (Category | Type | Sub-type) / More filters (collapsed, count badge, opens when the URL sets
-           one) / view options and actions. No Apply button: live-filter.js reloads on every change and 300 ms after typing. *@
         @{
             var classSelection = ViewBag.ClassificationSelection as AssetManagement.Web.Helpers.ClassificationSelection ?? new AssetManagement.Web.Helpers.ClassificationSelection();
             var classSuggestUrl = ViewBag.ClassificationSuggestUrl as string;
@@ -106,7 +103,6 @@
                             Small = true,
                             ShowLabels = true
                         })
-                        @* 2026-11-12 16:11 EAT (Allan): compact rows; the include checkbox sits in the free third column. *@
                         <div class="am-filter-field am-filter-field--check">
                             <div class="form-check am-filter-check">
                                 <input class="form-check-input" type="checkbox" id="amAssetFilterIncludeSub" data-am-asset-include-sub @(includeSubUnits ? "checked" : null) />
@@ -167,7 +163,6 @@
                 </div>
             </div>
 
-            @* 2026-11-12 16:11 EAT (Allan): More filters and the View / Per page bar share one row on wide screens. *@
             <div class="am-filter-footer">
             <div class="am-more-filters" data-am-more-filters>
                 <button type="button" class="am-more-filters__toggle" data-am-more-filters-toggle aria-expanded="false" aria-controls="amAssetMoreFilters">
@@ -269,8 +264,6 @@
 
 @if (!hasResults)
 {
-    @* 2026-11-12 16:11 EAT (Allan): "No assets match these filters" + Clear filters when the search / filters hide everything;
-       "No assets yet" only when nothing is filtered (the company truly has no assets in this user's scope). *@
     var filteredEmpty = AssetManagement.Web.Helpers.AssetListEmptyState.HasActiveFilter(listFilter, Model.Search);
     var emptyTitle = filteredEmpty ? AssetManagement.Web.Helpers.AssetListEmptyState.NoMatchTitle : AssetManagement.Web.Helpers.AssetListEmptyState.NoAssetsTitle;
     var emptyText = filteredEmpty ? AssetManagement.Web.Helpers.AssetListEmptyState.NoMatchText : AssetManagement.Web.Helpers.AssetListEmptyState.NoAssetsText;
@@ -783,8 +776,7 @@ else
     }
     @if (canBulkEdit)
     {
-        <script src="@Url.Content("~/Scripts/app/live-filter.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/live-filter.js")).Ticks"></script>
-<script src="@Url.Content("~/Scripts/app/list-bulk.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/list-bulk.js")).Ticks"></script>
+        <script src="@Url.Content("~/Scripts/app/list-bulk.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/list-bulk.js")).Ticks"></script>
     }
     @if (isRoomView && hasResults)
     {

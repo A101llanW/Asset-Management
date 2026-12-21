@@ -240,7 +240,6 @@
         tagCell.innerHTML = '<span class="am-tag-pill">' + item.assetTag + "</span>";
         row.appendChild(tagCell);
 
-        // 2026-12-08 asset photo column: Scripts/app/asset-photo.js fills the thumbnail and the pop-up.
         var photoCell = document.createElement("td");
         photoCell.className = "align-middle am-photo-col";
         var photo = document.createElement("span");

@@ -242,7 +242,6 @@
                 html += '<td class="am-bulk-col"><input type="checkbox" data-am-bulk-id value="' + escapeHtml(item.id) + '" aria-label="Select ' + escapeHtml(item.assetTag) + '" class="form-check-input" /></td>';
             }
             html += '<td><span class="am-tag-pill" data-am-asset-tag>' + escapeHtml(item.assetTag) + "</span></td>"
-                // 2026-12-08 asset photo column: Scripts/app/asset-photo.js fills the thumbnail and the pop-up.
                 + '<td class="am-photo-col"><span class="am-asset-thumb is-empty" data-am-asset-photo="' + escapeHtml(item.id) + '" data-am-asset-name="' + escapeHtml(item.assetName) + '"></span></td>'
                 + '<td class="fw-medium text-dark">' + escapeHtml(item.assetName) + "</td>"
                 + '<td class="text-muted small">' + escapeHtml(item.assetSubTypeName) + "</td>"
