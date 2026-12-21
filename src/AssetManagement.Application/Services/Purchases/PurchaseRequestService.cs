@@ -1004,7 +1004,6 @@ namespace AssetManagement.Application.Services
                 _unitOfWork.Repository<PurchaseRequest>().Update(entity);
                 _unitOfWork.SaveChanges();
                 NotificationHelper.AddNotification(
-                    _unitOfWork,
                     _outboxWriter,
                     _organizationScope,
                     requestedByUserId,
@@ -1049,7 +1048,6 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<PurchaseRequest>().Update(entity);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 requestedByUserId,
@@ -1183,7 +1181,6 @@ namespace AssetManagement.Application.Services
                     else if (isFinalStage)
                     {
                         NotificationHelper.AddNotification(
-                            uow,
                             _outboxWriter,
                             _organizationScope,
                             request.RequestedById,
@@ -1195,7 +1192,6 @@ namespace AssetManagement.Application.Services
                     else
                     {
                         NotificationHelper.AddNotification(
-                            uow,
                             _outboxWriter,
                             _organizationScope,
                             request.RequestedById,
@@ -1281,7 +1277,6 @@ namespace AssetManagement.Application.Services
                 WriteNotifications = uow =>
                 {
                     NotificationHelper.AddNotification(
-                        uow,
                         _outboxWriter,
                         _organizationScope,
                         request.RequestedById,
@@ -1423,7 +1418,6 @@ namespace AssetManagement.Application.Services
             var link = "/PurchaseRequests/Details/" + request.Id;
 
             NotificationHelper.AddNotification(
-                uow,
                 _outboxWriter,
                 _organizationScope,
                 request.RequestedById,
@@ -1442,7 +1436,6 @@ namespace AssetManagement.Application.Services
                 }
 
                 NotificationHelper.AddNotification(
-                    uow,
                     _outboxWriter,
                     _organizationScope,
                     raiserId,

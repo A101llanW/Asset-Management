@@ -54,7 +54,6 @@ namespace AssetManagement.Application.Services
                 : notes.Trim();
 
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 null,

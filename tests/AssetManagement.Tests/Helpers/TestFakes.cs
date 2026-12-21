@@ -128,17 +128,11 @@ namespace AssetManagement.Tests.Helpers
 
         public int CountPendingApprovals(PendingApprovalCountMode mode) => 0;
 
-        public int CountExpiringWarranties(int days) => 0;
-
-        public int CountExpiringInsurance(int days) => 0;
-
         public int CountCustodyMovements(DateTime from, DateTime to) => 0;
 
         public int GetWarrantyThresholdDays() => 30;
 
         public int GetInsuranceThresholdDays() => 30;
-
-        public int GetMaintenanceThresholdDays() => 14;
     }
 
     internal class PermissiveDepartmentScopeService : IDepartmentScopeService

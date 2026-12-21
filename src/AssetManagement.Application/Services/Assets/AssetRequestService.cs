@@ -207,7 +207,6 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<AssetRequest>().Add(entity);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 requestedByUserId,
@@ -247,7 +246,6 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<AssetRequest>().Update(entity);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 entity.RequestedById,
@@ -276,7 +274,6 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<AssetRequest>().Update(entity);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 entity.RequestedById,
@@ -325,7 +322,6 @@ namespace AssetManagement.Application.Services
                 entity.UpdatedAt = DateTime.UtcNow;
                 _unitOfWork.Repository<AssetRequest>().Update(entity);
                 NotificationHelper.AddNotification(
-                    _unitOfWork,
                     _outboxWriter,
                     _organizationScope,
                     entity.RequestedById,
@@ -378,7 +374,6 @@ namespace AssetManagement.Application.Services
                 entity.UpdatedAt = DateTime.UtcNow;
                 _unitOfWork.Repository<AssetRequest>().Update(entity);
                 NotificationHelper.AddNotification(
-                    _unitOfWork,
                     _outboxWriter,
                     _organizationScope,
                     entity.RequestedById,

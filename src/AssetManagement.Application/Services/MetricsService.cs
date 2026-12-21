@@ -64,27 +64,6 @@ namespace AssetManagement.Application.Services
             return inbox.TotalCount;
         }
 
-        public int CountExpiringWarranties(int days)
-        {
-            var threshold = DateTime.UtcNow.AddDays(days);
-            return _departmentScope.ApplyAssetScope(_unitOfWork.Repository<Asset>().Query())
-                .Count(x => x.IsActive
-                    && x.WarrantyEndDate.HasValue
-                    && x.WarrantyEndDate.Value <= threshold);
-        }
-
-        public int CountExpiringInsurance(int days)
-        {
-            var threshold = DateTime.UtcNow.AddDays(days);
-            var scopedAssetIds = _departmentScope.ApplyAssetScope(_unitOfWork.Repository<Asset>().Query())
-                .Where(x => x.IsActive)
-                .Select(x => x.Id)
-                .ToList();
-
-            return _unitOfWork.Repository<InsurancePolicy>().GetAll()
-                .Count(x => x.IsActive && scopedAssetIds.Contains(x.AssetId) && x.PolicyEndDate <= threshold);
-        }
-
         public int CountCustodyMovements(DateTime from, DateTime to)
         {
             var fromDate = from.Date;
@@ -114,11 +93,6 @@ namespace AssetManagement.Application.Services
         public int GetInsuranceThresholdDays()
         {
             return NotificationSettingsHelper.GetInsuranceThresholdDays(_unitOfWork.Repository<SystemSetting>().GetAll());
-        }
-
-        public int GetMaintenanceThresholdDays()
-        {
-            return NotificationSettingsHelper.GetMaintenanceThresholdDays(_unitOfWork.Repository<SystemSetting>().GetAll());
         }
 
         private PendingApprovalUserContextVm BuildCurrentUserContext()

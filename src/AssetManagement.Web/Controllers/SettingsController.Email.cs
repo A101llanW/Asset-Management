@@ -5,7 +5,7 @@ using AssetManagement.Application.Email;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Entities;
-using AssetManagement.Web.Helpers;
+using AssetManagement.Infrastructure.Security;
 using AssetManagement.Web.Security;
 using AssetManagement.Web.ViewModels;
 

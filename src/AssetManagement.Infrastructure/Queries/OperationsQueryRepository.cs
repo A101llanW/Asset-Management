@@ -12,8 +12,7 @@ namespace AssetManagement.Infrastructure.Queries
     public class OperationsQueryRepository : IOperationsQueryRepository
     {
         /// <summary>
-        /// Allan 2026-11-02 (answer 2): a department user sees requisitions of their own department and of every active
-        /// unit below it (up to 8 levels), the same subtree as RequisitionTargetScope. Expects alias p (requisition).
+        /// Department scope for requisitions: own department and active descendants (up to 8 levels). Expects alias p.
         /// </summary>
         private const string PurchaseRequestDepartmentScopeSql = @"
   AND (@BypassDepartmentScope = 1 OR (@DenyDepartmentScope = 0 AND @DepartmentId IS NOT NULL AND (p.[DepartmentId] = @DepartmentId OR EXISTS (
@@ -417,8 +416,6 @@ WHERE r.[OrganizationId] = @OrganizationId
             }
         }
 
-        // 2026-11-12 16:15 EAT (QA): /Assignments/List?Search=... returned HTTP 500 because the search clause uses tu.[FirstName] /
-        // tu.[LastName] / tu.[Email] and the COUNT query had no Users join. The count now joins the same tables as the page query.
         internal static string BuildAssignmentCountSql(string extraWhere)
         {
             return @"

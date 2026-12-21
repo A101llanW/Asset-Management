@@ -64,11 +64,6 @@ namespace AssetManagement.Infrastructure.Security
                 userId ?? "(unknown)"));
         }
 
-        public static string GetDevLogFilePath()
-        {
-            return ResolveDevLogPath();
-        }
-
         private static void WriteOutput(string message)
         {
             Trace.WriteLine(message);

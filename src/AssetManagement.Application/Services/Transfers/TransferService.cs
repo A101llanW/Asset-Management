@@ -93,7 +93,6 @@ namespace AssetManagement.Application.Services
                     _unitOfWork.SaveChanges();
                     ApplyTransfer(asset, transfer);
                     NotificationHelper.AddNotification(
-                        _unitOfWork,
                         _outboxWriter,
                         _organizationScope,
                         requestedByUserId,
@@ -134,7 +133,6 @@ namespace AssetManagement.Application.Services
                 _unitOfWork.SaveChanges();
                 _unitOfWork.Repository<Asset>().Update(asset);
                 NotificationHelper.AddNotification(
-                    _unitOfWork,
                     _outboxWriter,
                     _organizationScope,
                     requestedByUserId,
@@ -225,7 +223,6 @@ namespace AssetManagement.Application.Services
                     if (isFinalStage)
                     {
                         NotificationHelper.AddNotification(
-                        uow,
                         _outboxWriter,
                         _organizationScope,
                             transfer.RequestedById,
@@ -237,7 +234,6 @@ namespace AssetManagement.Application.Services
                     else
                     {
                         NotificationHelper.AddNotification(
-                        uow,
                         _outboxWriter,
                         _organizationScope,
                             transfer.RequestedById,
@@ -335,7 +331,6 @@ namespace AssetManagement.Application.Services
                 WriteNotifications = uow =>
                 {
                     NotificationHelper.AddNotification(
-                        uow,
                         _outboxWriter,
                         _organizationScope,
                         transfer.RequestedById,

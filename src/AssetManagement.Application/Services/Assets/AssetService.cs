@@ -1219,7 +1219,6 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<Asset>().Update(asset);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 requestedByUserId,
@@ -1299,7 +1298,6 @@ namespace AssetManagement.Application.Services
                     if (isFinalStage)
                     {
                         NotificationHelper.AddNotification(
-                            uow,
                             _outboxWriter,
                             _organizationScope,
                             pendingRequest.RequestedById,
@@ -1311,7 +1309,6 @@ namespace AssetManagement.Application.Services
                     else
                     {
                         NotificationHelper.AddNotification(
-                            uow,
                             _outboxWriter,
                             _organizationScope,
                             pendingRequest.RequestedById,
@@ -1405,7 +1402,6 @@ namespace AssetManagement.Application.Services
                 WriteNotifications = uow =>
                 {
                     NotificationHelper.AddNotification(
-                        uow,
                         _outboxWriter,
                         _organizationScope,
                         pendingRequest.RequestedById,
@@ -1448,7 +1444,6 @@ namespace AssetManagement.Application.Services
             AddDisposalCustodyEvent(asset, disposal, requestedByUserId, null, fromDepartmentId);
             _unitOfWork.SaveChanges();
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 requestedByUserId,

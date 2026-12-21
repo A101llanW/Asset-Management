@@ -11,7 +11,6 @@ namespace AssetManagement.Application.Services
     public static class NotificationHelper
     {
         public static void AddNotification(
-            IUnitOfWork unitOfWork,
             IOutboxWriter outboxWriter,
             IOrganizationScopeService organizationScope,
             string userId,
@@ -92,7 +91,6 @@ namespace AssetManagement.Application.Services
             foreach (var userId in approverUserIds)
             {
                 AddNotification(
-                    unitOfWork,
                     outboxWriter,
                     organizationScope,
                     userId,

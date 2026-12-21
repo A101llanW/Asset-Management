@@ -1040,7 +1040,6 @@ namespace AssetManagement.Application.Services
             try
             {
                 NotificationHelper.AddNotification(
-                    _unitOfWork,
                     _outboxWriter,
                     _organizationScope,
                     request.RequestedById,
@@ -1241,7 +1240,6 @@ namespace AssetManagement.Application.Services
             }
 
             NotificationHelper.AddNotification(
-                _unitOfWork,
                 _outboxWriter,
                 _organizationScope,
                 purchaseRequest.RequestedById,

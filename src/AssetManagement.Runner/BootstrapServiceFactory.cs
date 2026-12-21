@@ -131,11 +131,6 @@ namespace AssetManagement.Runner
                 assetSubTypeService);
         }
 
-        private static OrganizationService CreateOrganizationService(string connectionStringName)
-        {
-            return CreateOrganizationService(connectionStringName, CreateOrganizationScope(connectionStringName));
-        }
-
         private static OrganizationService CreateOrganizationService(string connectionStringName, OrganizationScopeService organizationScope)
         {
             var unitOfWork = CreateUnitOfWork(connectionStringName, organizationScope);
@@ -163,11 +158,6 @@ namespace AssetManagement.Runner
                 organizationScope,
                 userAccountService,
                 auditWriter);
-        }
-
-        private static UnitOfWork CreateUnitOfWork(string connectionStringName)
-        {
-            return CreateUnitOfWork(connectionStringName, CreateOrganizationScope(connectionStringName));
         }
 
         private static UnitOfWork CreateUnitOfWork(string connectionStringName, OrganizationScopeService organizationScope)

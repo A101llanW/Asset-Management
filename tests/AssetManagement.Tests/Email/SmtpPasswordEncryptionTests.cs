@@ -1,6 +1,6 @@
 using System;
 using AssetManagement.Application.Email;
-using AssetManagement.Web.Helpers;
+using AssetManagement.Infrastructure.Security;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Email

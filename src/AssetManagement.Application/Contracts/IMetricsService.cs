@@ -17,16 +17,10 @@ namespace AssetManagement.Application.Contracts
 
         int CountPendingApprovals(PendingApprovalCountMode mode);
 
-        int CountExpiringWarranties(int days);
-
-        int CountExpiringInsurance(int days);
-
         int CountCustodyMovements(System.DateTime from, System.DateTime to);
 
         int GetWarrantyThresholdDays();
 
         int GetInsuranceThresholdDays();
-
-        int GetMaintenanceThresholdDays();
     }
 }

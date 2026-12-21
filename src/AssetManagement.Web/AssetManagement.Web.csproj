@@ -236,7 +236,6 @@
     <Compile Include="Filters\ModuleAccessAttribute.cs" />
     <Compile Include="Filters\RequireMfaEnforcementFilterAttribute.cs" />
     <Compile Include="Helpers\EncryptionHelper.cs" />
-    <Compile Include="Helpers\EncryptionHelperSecretProtector.cs" />
     <Compile Include="Helpers\FeatureFlags.cs" />
     <Compile Include="Helpers\PurchaseFilterOptions.cs" />
     <Compile Include="Helpers\ExternalUrlHelper.cs" />
