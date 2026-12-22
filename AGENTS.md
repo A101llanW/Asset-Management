@@ -7,6 +7,17 @@ Layers: Domain → Application → Infrastructure → Web (IIS).
 
 Solution: `AssetManagementModule.sln`
 
+## .NET 11 migration (branch `net11`)
+
+The repository is migrating to **.NET 11** (`net11.0`, SDK **11.0.1**) on a long-lived integration branch:
+
+- **Branch:** [`net11`](https://github.com/A101llanW/Asset-Management/tree/net11) — created from `main`; holds all migration work until integration is complete.
+- **Pull requests:** Migration PRs must use **`net11` as the base branch**, not `main`. Do not merge migration work into `main` until the full sequence on `net11` is verified and production hosting (**nanosoft.africa**) supports the **.NET 11 Hosting Bundle**.
+- **Final integration:** One merge **`net11` → `main`** after that verification — not before.
+- **Playbook:** See [`docs/migration/net11-spike.md`](docs/migration/net11-spike.md) for hosting (in-process IIS / ANCM), conversion order, test gates, and **non-goals** (no PQC/TLS/SQL Encrypt changes in `net11` PRs).
+
+Until `net11` lands on `main`, agent instructions below that refer to .NET Framework 4.x and MVC 3 describe the **`main`** line; contributors on `net11` should follow the spike doc and migration PR scope.
+
 ## Cursor Cloud specific instructions
 
 Cloud agents for this repo should run on **Windows with IIS**, not Linux.
