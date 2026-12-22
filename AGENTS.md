@@ -7,6 +7,19 @@ Layers: Domain → Application → Infrastructure → Web (IIS).
 
 Solution: `AssetManagementModule.sln`
 
+## .NET 11 migration (integration branch `net11`)
+
+The repository is migrating from .NET Framework 4.0 to **.NET 11** (`net11.0`, SDK **11.0.1**) with ASP.NET Core on IIS via the **[.NET 11 Hosting Bundle](https://dotnet.microsoft.com/download/dotnet/11.0)**.
+
+| Rule | Detail |
+| --- | --- |
+| Integration branch | **`net11`** — long-lived; created from `main` |
+| Migration PRs | Target **`net11` only** — not `main` |
+| Merge to `main` | Once after the full migration plan is verified **and** production hosting (e.g. nanosoft.africa) supports the .NET 11 Hosting Bundle |
+| Spike / playbook | `docs/migration/net11-spike.md` |
+
+Non-goals on `net11`: post-quantum TLS, IIS HTTPS binding changes, and SQL `Encrypt=True` hardening (see spike doc). Legacy work on Framework 4 may still use feature branches → `main` until `net11` is merged.
+
 ## Cursor Cloud specific instructions
 
 Cloud agents for this repo should run on **Windows with IIS**, not Linux.
