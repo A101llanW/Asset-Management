@@ -5,8 +5,7 @@ namespace AssetManagement.Application.Contracts
     public enum PendingApprovalCountMode
     {
         GlobalPending,
-        UserInboxTotal,
-        UserActionable
+        UserInboxTotal
     }
 
     public interface IMetricsService

@@ -56,11 +56,6 @@ namespace AssetManagement.Application.Services
             }
 
             var inbox = _pendingApprovalQuery.BuildInbox(BuildCurrentUserContext());
-            if (mode == PendingApprovalCountMode.UserActionable)
-            {
-                return inbox.ActionableCount;
-            }
-
             return inbox.TotalCount;
         }
 

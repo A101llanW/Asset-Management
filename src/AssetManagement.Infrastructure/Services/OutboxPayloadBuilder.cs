@@ -1,43 +1,9 @@
-using AssetManagement.Application.Outbox;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace AssetManagement.Infrastructure.Services
 {
     public static class OutboxPayloadBuilder
     {
-        public static string BuildAuditPayload(
-            string action,
-            string entityType,
-            string entityId,
-            string oldValues,
-            string newValues,
-            string actorUserId,
-            string ipAddress,
-            int? organizationId)
-        {
-            return OutboxPayloadFactory.BuildAuditPayload(
-                action, entityType, entityId, oldValues, newValues, actorUserId, ipAddress, organizationId);
-        }
-
-        public static string BuildNotificationPayload(
-            string userId,
-            int type,
-            string subject,
-            string message,
-            string linkUrl,
-            string idempotencyKey,
-            int? organizationId)
-        {
-            return OutboxPayloadFactory.BuildNotificationPayload(
-                userId, type, subject, message, linkUrl, idempotencyKey, organizationId);
-        }
-
-        public static string BuildWebhookDeliveryPayload(int deliveryId)
-        {
-            return OutboxPayloadFactory.BuildWebhookDeliveryPayload(deliveryId);
-        }
-
         public static AuditPayload ParseAuditPayload(string payload)
         {
             var token = JObject.Parse(payload);
