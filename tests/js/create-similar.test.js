@@ -1,5 +1,5 @@
 /* 2026-11-13 (Allan, approved 12:56 EAT): Create similar rows table. Pure functions only: no DOM, no network, no printer.
-   Run: node tests/js/create-similar.test.js */
+   Run: node tests/js/create-similar.test.js (also run by NUnit QaFindingsBatchTests). */
 "use strict";
 var assert = require("assert");
 var path = require("path");
