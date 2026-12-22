@@ -34,7 +34,6 @@ namespace AssetManagement.Domain.Entities
         /// </summary>
         public RequisitionInheritSource? RequisitionInheritFrom { get; set; }
 
-        // PR14 / room-approval columns (IIS migration 065)
         public bool UseCustomRequisitionApproval { get; set; }
 
         public string RequisitionApprovalStageRoleIds { get; set; }
