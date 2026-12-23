@@ -146,7 +146,6 @@
     <Compile Include="App_Start\AutofacConfig.cs" />
     <Compile Include="App_Start\AttachmentStorageRegistration.cs" />
     <Compile Include="App_Start\DatabaseConfig.cs" />
-    <Compile Include="App_Start\ProcessAssistantConfig.cs" />
     <Compile Include="App_Start\FilterConfig.cs" />
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="Security\MachineKeyDeploymentValidator.cs" />
@@ -336,7 +335,6 @@
     <Content Include="Content\fonts\OFL-Outfit.txt" />
     <Content Include="Scripts\bootstrap.bundle.min.js" />
     <Content Include="Scripts\jquery-3.7.1.min.js" />
-    <Content Include="Scripts\app\help-bot.js" />
     <Content Include="Scripts\app\help-videos-upload.js" />
     <Content Include="Scripts\app\permissions.js" />
     <Content Include="Scripts\app\role-template-save-modal.js" />
@@ -527,11 +525,8 @@
     <Content Include="Views\Reports\_ReportFilters.cshtml" />
     <Content Include="Views\Returns\Create.cshtml" />
     <Content Include="Views\Returns\Wizard.cshtml" />
-    <Content Include="Views\Search\Index.cshtml" />
     <Content Include="Views\Roles\_RolePermissionMatrix.cshtml" />
     <Content Include="Views\Roles\Details.cshtml" />
-    <Content Include="Views\Search\Index.cshtml" />
-    <Content Include="Views\Search\Index.cshtml" />
     <Content Include="Views\Roles\Edit.cshtml" />
     <Content Include="Views\Roles\Index.cshtml" />
     <Content Include="Views\Roles\Create.cshtml" />
@@ -545,7 +540,6 @@
     <Content Include="Views\Shared\_AssetSubTypePickerModal.cshtml" />
     <Content Include="Views\Shared\_CaptchaPartial.cshtml" />
     <Content Include="Views\Shared\Error.cshtml" />
-    <Content Include="Views\Shared\_HelpBot.cshtml" />
     <Content Include="Views\Shared\_AuthPortalBrand.cshtml" />
     <Content Include="Views\Shared\_SupportSessionOverlay.cshtml" />
     <Content Include="Views\Shared\_LoginBackground.cshtml" />
@@ -569,7 +563,6 @@
     <Content Include="Views\Shared\_TaxonomyUsefulLifeFields.cshtml" />
     <Content Include="Views\Shared\_TaxonomyRequisitionApprovalFields.cshtml" />
     <Content Include="Views\Shared\_FormActions.cshtml" />
-    <Content Include="Views\Shared\_GlobalSearch.cshtml" />
     <Content Include="Views\Shared\_ListBulkToolbar.cshtml" />
     <Content Include="Areas\Platform\Views\Web.config" />
     <Content Include="Areas\Platform\Views\Shared\_PlatformLayout.cshtml" />

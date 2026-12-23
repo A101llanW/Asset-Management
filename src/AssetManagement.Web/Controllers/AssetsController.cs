@@ -1581,9 +1581,6 @@ namespace AssetManagement.Web.Controllers
             }
         }
 
-        // Removed 2026-10-08 (Allan): ApplyAcquisitionCostFromSubTypeDefault used to copy the sub-type's
-        // default price into a blank Acquisition cost on Create/Edit. A blank price now stays "Not set".
-
         private void ClearOptionalAssetFieldErrors(AssetCreateVm model)
         {
             ModelState.Remove("CurrentStatus");

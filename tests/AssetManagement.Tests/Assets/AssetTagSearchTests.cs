@@ -135,7 +135,6 @@ namespace AssetManagement.Tests.Assets
                 StringAssert.Contains("if (seq !== liveSeq)", src, js + ": stale responses dropped");
             }
 
-            StringAssert.Contains("data-am-asset-suggest=", TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_GlobalSearch.cshtml"));
             var layout = TestRepoFiles.Read("src", "AssetManagement.Web", "Views", "Shared", "_Layout.cshtml");
             StringAssert.Contains("data-am-asset-suggest=", layout);
             StringAssert.Contains("asset-search-suggest.js", layout);
