@@ -14,33 +14,6 @@ namespace AssetManagement.Tests.Helpers
         private const int StageRoleId = 7;
         private const int OtherRoleId = 9;
 
-        // Stale (catalog-requisition-flows, 2026-10-12): references members removed from the production code;
-        // excluded so the test project builds. Define LEGACY_ELIGIBLE_SELF_APPROVAL_API to resurrect if the API returns.
-#if LEGACY_ELIGIBLE_SELF_APPROVAL_API
-        [Test]
-        public void AllowsEligibleSelfApproval_IncludesPurchaseTransferDisposal()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Purchase));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Transfer));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Disposal));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.AssetRequest));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApproval("Unknown"));
-        }
-
-        [Test]
-        public void AllowsEligibleSelfApprovalForProcessName_MatchesInboxLabels()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Requisition"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Purchase Request"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Transfer"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Disposal"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Transfer"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Disposal"));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Request"));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName(null));
-        }
-#endif
-
         [Test]
         public void EnsureUserCanApprove_Purchase_SelfRequesterWhoIsStageUser_IsBlocked()
         {
@@ -141,61 +114,5 @@ namespace AssetManagement.Tests.Helpers
                 Other,
                 ApprovalProcessCodes.Transfer));
         }
-
-        // Stale (catalog-requisition-flows, 2026-10-12): references members removed from the production code;
-        // excluded so the test project builds. Define LEGACY_ELIGIBLE_SELF_APPROVAL_API to resurrect if the API returns.
-#if LEGACY_ELIGIBLE_SELF_APPROVAL_API
-        [Test]
-        public void CanUserActOnStage_TransferSelf_WithoutEligibleFlag_Blocked()
-        {
-            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
-                Requester,
-                allowEligibleSelfApproval: false));
-        }
-
-        [Test]
-        public void CanUserActOnStage_TransferSelf_WithEligibleFlagAndStageUser_Allowed()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
-                Requester,
-                allowEligibleSelfApproval: true));
-        }
-
-        [Test]
-        public void CanUserActOnStage_TransferSelf_WithEligibleFlagButWrongStageUser_Blocked()
-        {
-            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
-                Other,
-                allowEligibleSelfApproval: true));
-        }
-
-        [Test]
-        public void CanUserActOnStage_PurchaseSelf_WithEligibleFlagAndMatchingRole_Allowed()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
-                null,
-                allowEligibleSelfApproval: true));
-        }
-#endif
     }
 }

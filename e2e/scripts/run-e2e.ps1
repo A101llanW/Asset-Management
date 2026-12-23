@@ -8,8 +8,6 @@ $repoRoot = Split-Path -Parent $e2eRoot
 
 Push-Location $e2eRoot
 try {
-    Get-Process iisexpress -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
     if (-not (Test-Path "node_modules")) {
         Write-Host "Installing Playwright dependencies..."
         npm install
