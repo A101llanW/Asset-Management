@@ -24,6 +24,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /\/qa-.*\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'qa-prove',
+      testMatch: /\/qa-.*\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],
