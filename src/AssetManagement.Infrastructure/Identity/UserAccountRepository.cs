@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Data;
 using AssetManagement.Application.Helpers;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using AssetManagement.Infrastructure.Persistence;
 
 namespace AssetManagement.Infrastructure.Identity

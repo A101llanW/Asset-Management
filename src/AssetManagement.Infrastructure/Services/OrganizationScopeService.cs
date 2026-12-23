@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
-using System.Web;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Infrastructure.Hosting;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Domain.Common;
 using AssetManagement.Domain.Entities;
@@ -40,8 +40,7 @@ namespace AssetManagement.Infrastructure.Services
                 return;
             }
 
-            var context = HttpContext.Current;
-            if (context == null)
+            if (!RequestAmbient.HasContext)
             {
                 _instanceFilterOverride = organizationId;
                 return;
@@ -49,11 +48,11 @@ namespace AssetManagement.Infrastructure.Services
 
             if (organizationId.HasValue)
             {
-                context.Items[FilterOverrideKey] = organizationId.Value;
+                RequestAmbient.Items[FilterOverrideKey] = organizationId.Value;
             }
             else
             {
-                context.Items.Remove(FilterOverrideKey);
+                RequestAmbient.Items.Remove(FilterOverrideKey);
             }
         }
 
@@ -89,7 +88,7 @@ namespace AssetManagement.Infrastructure.Services
                 return _executionContext.OrganizationId;
             }
 
-            if (HttpContext.Current == null && _instanceFilterOverride.HasValue)
+            if (!RequestAmbient.HasContext && _instanceFilterOverride.HasValue)
             {
                 return _instanceFilterOverride;
             }
@@ -185,7 +184,7 @@ namespace AssetManagement.Infrastructure.Services
                 return _executionContext.IsPlatformAdmin;
             }
 
-            if (HttpContext.Current == null && _instancePlatformAdminOverride)
+            if (!RequestAmbient.HasContext && _instancePlatformAdminOverride)
             {
                 return true;
             }
@@ -202,7 +201,7 @@ namespace AssetManagement.Infrastructure.Services
                 return _executionContext.IsCompanyAdmin || _executionContext.IsImpersonating;
             }
 
-            if (HttpContext.Current == null && _instanceCompanyAdminOverride)
+            if (!RequestAmbient.HasContext && _instanceCompanyAdminOverride)
             {
                 return true;
             }
@@ -223,8 +222,12 @@ namespace AssetManagement.Infrastructure.Services
                 return _executionContext.ImpersonationReason;
             }
 
-            var session = HttpContext.Current != null ? HttpContext.Current.Session : null;
-            return session != null ? session["ImpersonationReason"] as string : null;
+            if (!RequestAmbient.HasContext)
+            {
+                return null;
+            }
+
+            return RequestAmbient.Session["ImpersonationReason"] as string;
         }
 
         public IQueryable<T> ApplyOrganizationFilter<T>(IQueryable<T> query) where T : class
@@ -263,13 +266,12 @@ namespace AssetManagement.Infrastructure.Services
         private bool TryGetImpersonatedOrganizationId(out int? organizationId)
         {
             organizationId = null;
-            var session = HttpContext.Current != null ? HttpContext.Current.Session : null;
-            if (session == null || session["ImpersonatedOrganizationId"] == null)
+            if (!RequestAmbient.HasContext || RequestAmbient.Session["ImpersonatedOrganizationId"] == null)
             {
                 return false;
             }
 
-            organizationId = (int?)session["ImpersonatedOrganizationId"];
+            organizationId = (int?)RequestAmbient.Session["ImpersonatedOrganizationId"];
             return true;
         }
 
@@ -285,10 +287,9 @@ namespace AssetManagement.Infrastructure.Services
             if (_user != null && _user.OrganizationId.HasValue)
             {
                 organizationId = _user.OrganizationId;
-                var context = HttpContext.Current;
-                if (context != null)
+                if (RequestAmbient.HasContext)
                 {
-                    context.Items[AuthenticatedOrgKey] = organizationId;
+                    RequestAmbient.Items[AuthenticatedOrgKey] = organizationId;
                 }
 
                 return true;
@@ -300,13 +301,12 @@ namespace AssetManagement.Infrastructure.Services
         private static bool TryGetContextItemInt(string key, out int? value)
         {
             value = null;
-            var context = HttpContext.Current;
-            if (context == null || !context.Items.Contains(key))
+            if (!RequestAmbient.HasContext || !RequestAmbient.Items.Contains(key))
             {
                 return false;
             }
 
-            value = (int?)context.Items[key];
+            value = (int?)RequestAmbient.Items[key];
             return true;
         }
 

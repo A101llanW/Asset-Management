@@ -1,5 +1,5 @@
+using System.Security.Claims;
 using System.Security.Principal;
-using System.Web.Security;
 
 namespace AssetManagement.Infrastructure.Security
 {
@@ -12,10 +12,20 @@ namespace AssetManagement.Infrastructure.Security
                 return null;
             }
 
-            var formsIdentity = principal.Identity as FormsIdentity;
-            if (formsIdentity != null && !string.IsNullOrWhiteSpace(formsIdentity.Ticket.UserData))
+            var claimsPrincipal = principal as ClaimsPrincipal;
+            if (claimsPrincipal != null)
             {
-                return ExtractUserIdFromTicketData(formsIdentity.Ticket.UserData);
+                var userDataClaim = claimsPrincipal.FindFirst(ClaimTypes.UserData);
+                if (userDataClaim != null && !string.IsNullOrWhiteSpace(userDataClaim.Value))
+                {
+                    return ExtractUserIdFromTicketData(userDataClaim.Value);
+                }
+
+                var explicitId = claimsPrincipal.FindFirst("UserId");
+                if (explicitId != null && !string.IsNullOrWhiteSpace(explicitId.Value))
+                {
+                    return explicitId.Value;
+                }
             }
 
             return null;

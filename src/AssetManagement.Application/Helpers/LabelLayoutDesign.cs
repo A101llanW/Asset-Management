@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Script.Serialization;
+using Newtonsoft.Json;
 
 namespace AssetManagement.Application.Helpers
 {
@@ -120,7 +120,7 @@ namespace AssetManagement.Application.Helpers
         public static string Serialize(LabelLayoutDesign design, int widthMm, int heightMm, decimal qrMagnification)
         {
             design = Normalize(design, widthMm, heightMm, qrMagnification);
-            return new JavaScriptSerializer().Serialize(design);
+            return JsonConvert.SerializeObject(design);
         }
 
         public static LabelLayoutDesign Deserialize(string json, int widthMm, int heightMm)
@@ -137,7 +137,7 @@ namespace AssetManagement.Application.Helpers
 
             try
             {
-                var design = new JavaScriptSerializer().Deserialize<LabelLayoutDesign>(json);
+                var design = JsonConvert.DeserializeObject<LabelLayoutDesign>(json);
                 return Normalize(design, widthMm, heightMm, qrMagnification);
             }
             catch (ArgumentException)

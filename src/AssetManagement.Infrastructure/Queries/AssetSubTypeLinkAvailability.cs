@@ -1,4 +1,4 @@
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Infrastructure.Persistence;

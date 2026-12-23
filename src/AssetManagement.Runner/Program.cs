@@ -96,7 +96,7 @@ namespace AssetManagement.Runner
             }
 
             var connectionString = ConfigurationManager.ConnectionStrings["AssetManagementConnection"].ConnectionString;
-            var builder = new System.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
+            var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
             Console.WriteLine("Applying migrations via ASP.NET SqlDatabaseInitializer...");
             Console.WriteLine("  Server:   " + builder.DataSource);
             Console.WriteLine("  Database: " + builder.InitialCatalog);
@@ -255,7 +255,7 @@ namespace AssetManagement.Runner
                 using (var command = connection.CreateCommand())
                 {
                     command.CommandText = "SELECT [Id] FROM [Organization] WHERE [Slug] = @Slug";
-                    command.Parameters.Add(new System.Data.SqlClient.SqlParameter("@Slug", slug.Trim().ToLowerInvariant()));
+                    command.Parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@Slug", slug.Trim().ToLowerInvariant()));
                     var orgIdObj = command.ExecuteScalar();
                     if (orgIdObj == null || orgIdObj == DBNull.Value)
                     {

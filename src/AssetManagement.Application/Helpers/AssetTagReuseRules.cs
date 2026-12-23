@@ -113,7 +113,7 @@ namespace AssetManagement.Application.Helpers
             for (var ex = exception; ex != null; ex = ex.InnerException)
             {
                 var message = ex.Message ?? string.Empty;
-                var sql = ex as System.Data.SqlClient.SqlException;
+                var sql = ex as Microsoft.Data.SqlClient.SqlException;
                 var duplicate = (sql != null && (sql.Number == 2601 || sql.Number == 2627))
                     || message.IndexOf("duplicate key", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (duplicate
