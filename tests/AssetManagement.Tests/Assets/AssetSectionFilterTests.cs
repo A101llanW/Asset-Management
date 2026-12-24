@@ -1,4 +1,4 @@
-﻿using System.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Infrastructure.Queries;
 using AssetManagement.Web.Helpers;

@@ -52,6 +52,10 @@ Agents and contributors: open migration PRs with **base branch `net11`**.
 | `Web.config` transforms | `appsettings.{Development,Production}.json` + environment variables |
 | `HttpWebRequest` / legacy SMTP | `IHttpClientFactory` / `HttpClient`, MailKit or modern SMTP |
 
+## SQL connection strings (net11 libraries)
+
+Microsoft.Data.SqlClient 6.x defaults omitted `Encrypt` to `true`. Legacy deployments often had implicit encryption off. Infrastructure applies `SqlConnectionStringHelper.ApplyLegacyEncryptDefault` at connection open paths: when the source connection string does not include an `Encrypt=` assignment, the helper sets `Encrypt=false` via `SqlConnectionStringBuilder` (and uses `ContainsKey("Encrypt")` before writing). Explicit `Encrypt=true` or `Encrypt=false` in configuration are left unchanged. SQL encryption hardening (`Encrypt=True` by policy) remains a **PQC / post-`main`** concern, not part of `net11` PRs.
+
 ## Testing gates (on `net11`)
 
 | Layer | Gate |

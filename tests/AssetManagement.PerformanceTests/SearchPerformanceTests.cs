@@ -11,7 +11,7 @@ namespace AssetManagement.PerformanceTests
         private string _connectionString;
         private int _organizationId;
 
-        [TestFixtureSetUp]
+        [OneTimeSetUp]
         public void FixtureSetUp()
         {
             _connectionString = PerformanceTestSettings.ConnectionString;

@@ -14,8 +14,8 @@ namespace AssetManagement.Tests.Platform
         public void LoginActionCounted_IsHttpAccountLogin_Only()
         {
             Assert.AreEqual("HTTP.Account.Login", PlatformUsageMetrics.LoginActionCounted);
-            Assert.That(PlatformUsageMetrics.LoginActionsExcludedNote, Is.StringContaining("VerifyMfa"));
-            Assert.That(PlatformUsageMetrics.LoginActionsExcludedNote, Is.StringContaining("ConfirmLegalConsent"));
+            Assert.That(PlatformUsageMetrics.LoginActionsExcludedNote, Does.Contain("VerifyMfa"));
+            Assert.That(PlatformUsageMetrics.LoginActionsExcludedNote, Does.Contain("ConfirmLegalConsent"));
             Assert.That(PlatformUsageMetrics.LoginActionsExcludedNote, Is.Not.StringContaining("HTTP.Account.Login,"));
         }
 

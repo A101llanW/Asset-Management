@@ -8,7 +8,6 @@ using AssetManagement.Application.Helpers;
 using AssetManagement.Infrastructure.Services;
 using AssetManagement.Tests.Requisitions;
 using AssetManagement.Web.Helpers;
-using AssetManagement.Web.ViewModels;
 using NUnit.Framework;
 using AssetManagement.Tests.Helpers;
 

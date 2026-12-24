@@ -124,7 +124,7 @@ namespace AssetManagement.Tests.Security
             var tampered = "v2:" + Convert.ToBase64String(packed);
 
             var ex = Assert.Throws<CryptographicException>(() => EncryptionHelper.Decrypt(tampered));
-            Assert.That(ex.Message, Is.StringContaining("MAC"));
+            Assert.That(ex.Message, Does.Contain("MAC"));
         }
 
         [Test]
@@ -154,7 +154,7 @@ namespace AssetManagement.Tests.Security
             EncryptionHelper.SetKeysForTests(key, null);
 
             var ex = Assert.Throws<InvalidOperationException>(() => EncryptionHelper.Encrypt(Payload));
-            Assert.That(ex.Message, Is.StringContaining("SystemEncryptionKey is missing"));
+            Assert.That(ex.Message, Does.Contain("SystemEncryptionKey is missing"));
         }
 
         [Test]
@@ -163,7 +163,7 @@ namespace AssetManagement.Tests.Security
             EncryptionHelper.SetKeysForTests(EncryptionHelper.PublicDefaultKey, null);
 
             var ex = Assert.Throws<InvalidOperationException>(() => EncryptionHelper.Encrypt(Payload));
-            Assert.That(ex.Message, Is.StringContaining("public default"));
+            Assert.That(ex.Message, Does.Contain("public default"));
         }
 
         [Test]

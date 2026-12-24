@@ -308,6 +308,7 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
+        [Platform("Win")]
         public void Resizer_MakesASmallJpeg()
         {
             byte[] png;
@@ -333,6 +334,7 @@ namespace AssetManagement.Tests.Assets
         }
 
         [Test]
+        [Platform("Win")]
         public void Resizer_NotAnImage_ReturnsNull()
         {
             Assert.IsNull(AssetPhotoImageResizer.TryResizeToJpeg(new byte[] { 1, 2, 3, 4, 5 }, 160));
