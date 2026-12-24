@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 
 namespace AssetManagement.Application.Caching
 {
@@ -25,7 +26,8 @@ namespace AssetManagement.Application.Caching
 
             if (entry.IsExpired())
             {
-                Entries.TryRemove(key, out _);
+                ((ICollection<KeyValuePair<string, CacheEntry>>)Entries)
+                    .Remove(new KeyValuePair<string, CacheEntry>(key, entry));
                 return null;
             }
 

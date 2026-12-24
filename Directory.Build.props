@@ -4,4 +4,7 @@
     <NuGetPackageRoot Condition="'$(NuGetPackageRoot)' == ''">$(RepoRoot).nuget\packages\</NuGetPackageRoot>
     <LocalNuGetPackageRoot Condition="'$(LocalNuGetPackageRoot)' == ''">$(NuGetPackageRoot)</LocalNuGetPackageRoot>
   </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
+  </ItemGroup>
 </Project>

@@ -148,6 +148,10 @@ namespace AssetManagement.Application.Helpers
             {
                 return CreateDefault(widthMm, heightMm);
             }
+            catch (JsonException)
+            {
+                return CreateDefault(widthMm, heightMm);
+            }
         }
 
         public static string GetDisplayName(string elementId)

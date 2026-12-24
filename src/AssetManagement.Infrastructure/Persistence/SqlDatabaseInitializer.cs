@@ -28,7 +28,8 @@ namespace AssetManagement.Infrastructure.Persistence
                     return;
                 }
 
-                var connectionString = ConfigurationManager.ConnectionStrings[connectionStringName].ConnectionString;
+                var connectionString = SqlConnectionStringHelper.ApplyLegacyEncryptDefault(
+                    ConfigurationManager.ConnectionStrings[connectionStringName].ConnectionString);
                 EnsureDatabaseExists(connectionString);
                 ApplyScripts(connectionString, ResolveScriptsRoot(), null, trackMigrationHistory: false);
                 _initialized = true;
@@ -44,12 +45,15 @@ namespace AssetManagement.Infrastructure.Persistence
                 throw new InvalidOperationException("Connection string not found: " + connectionStringName);
             }
 
-            ApplyMigrationsToConnection(setting.ConnectionString, continueOnError);
+            ApplyMigrationsToConnection(
+                SqlConnectionStringHelper.ApplyLegacyEncryptDefault(setting.ConnectionString),
+                continueOnError);
         }
 
         /// <summary>Applies 004_Migrations to an explicit connection string (e.g. test runners).</summary>
         public static void ApplyMigrationsToConnection(string connectionString, bool continueOnError = true)
         {
+            connectionString = SqlConnectionStringHelper.ApplyLegacyEncryptDefault(connectionString);
             lock (SyncRoot)
             {
                 EnsureDatabaseExists(connectionString);
@@ -409,6 +413,7 @@ END";
 
         private static SqlConnection OpenConnectionWithRetry(string connectionString)
         {
+            connectionString = SqlConnectionStringHelper.ApplyLegacyEncryptDefault(connectionString);
             const int maxAttempts = 3;
             Exception lastError = null;
 

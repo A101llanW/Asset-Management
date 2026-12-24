@@ -208,6 +208,10 @@ namespace AssetManagement.Application.Helpers
             {
                 return new LabelLayoutTemplateCollection();
             }
+            catch (JsonException)
+            {
+                return new LabelLayoutTemplateCollection();
+            }
         }
 
         public static string SerializeCollection(LabelLayoutTemplateCollection collection)
