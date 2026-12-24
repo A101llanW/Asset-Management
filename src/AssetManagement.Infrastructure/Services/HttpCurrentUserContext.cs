@@ -1,5 +1,5 @@
-using System.Web;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Infrastructure.Hosting;
 using AssetManagement.Infrastructure.Security;
 
 namespace AssetManagement.Infrastructure.Services
@@ -10,8 +10,8 @@ namespace AssetManagement.Infrastructure.Services
         {
             get
             {
-                var context = HttpContext.Current;
-                return context == null ? null : FormsAuthHelper.GetUserId(context.User);
+                var principal = RequestAmbient.Principal;
+                return principal == null ? null : FormsAuthHelper.GetUserId(principal);
             }
         }
 
@@ -19,16 +19,16 @@ namespace AssetManagement.Infrastructure.Services
         {
             get
             {
-                var context = HttpContext.Current;
-                return context != null && context.User != null && context.User.Identity != null && context.User.Identity.IsAuthenticated
-                    ? context.User.Identity.Name
+                var principal = RequestAmbient.Principal;
+                return principal != null && principal.Identity != null && principal.Identity.IsAuthenticated
+                    ? principal.Identity.Name
                     : null;
             }
         }
 
         public string IPAddress
         {
-            get { return HttpContext.Current != null ? HttpContext.Current.Request.UserHostAddress : null; }
+            get { return RequestAmbient.UserHostAddress; }
         }
     }
 }

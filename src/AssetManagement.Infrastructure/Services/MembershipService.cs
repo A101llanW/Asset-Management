@@ -1,12 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Infrastructure.Hosting;
 using AssetManagement.Application.Contracts.Organizations;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Helpers;
@@ -476,10 +476,8 @@ namespace AssetManagement.Infrastructure.Services
         private string BuildPasswordResetLink(string token, string email, string organizationSlug)
         {
             var configuredBaseUrl = _platformSettings == null ? null : _platformSettings.GetExternalBaseUrl();
-            var requestUrl = HttpContext.Current != null && HttpContext.Current.Request != null
-                ? HttpContext.Current.Request.Url
-                : null;
-            var baseUrl = AssetScanUrlHelper.ResolvePasswordResetBaseUrl(configuredBaseUrl, requestUrl, HttpRuntime.AppDomainAppVirtualPath);
+            var requestUrl = RequestAmbient.RequestUrl;
+            var baseUrl = AssetScanUrlHelper.ResolvePasswordResetBaseUrl(configuredBaseUrl, requestUrl, RequestAmbient.ApplicationVirtualPath);
             if (string.IsNullOrWhiteSpace(baseUrl))
             {
                 System.Diagnostics.Trace.TraceWarning(

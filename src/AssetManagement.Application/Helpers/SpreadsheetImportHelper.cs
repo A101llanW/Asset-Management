@@ -1,13 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using AssetManagement.Application.DTOs;
-using Excel;
+using ExcelDataReader;
 
 namespace AssetManagement.Application.Helpers
 {
     public static class SpreadsheetImportHelper
     {
+        static SpreadsheetImportHelper()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
+
         public const int MaxFileSizeBytes = 10 * 1024 * 1024;
         public const int MaxRowCount = 2000;
 
@@ -178,10 +184,13 @@ namespace AssetManagement.Application.Helpers
 
             if (isBinary)
             {
-                return ReadRowsFromReader(ExcelReaderFactory.CreateBinaryReader(stream));
+                using (var reader = ExcelReaderFactory.CreateReader(stream))
+                {
+                    return ReadRowsFromReader(reader);
+                }
             }
 
-            using (var reader = ExcelReaderFactory.CreateOpenXmlReader(stream))
+            using (var reader = ExcelReaderFactory.CreateReader(stream))
             {
                 do
                 {
@@ -198,7 +207,7 @@ namespace AssetManagement.Application.Helpers
                 stream.Position = 0;
             }
 
-            using (var reader = ExcelReaderFactory.CreateOpenXmlReader(stream))
+            using (var reader = ExcelReaderFactory.CreateReader(stream))
             {
                 return ReadRowsFromReader(reader);
             }

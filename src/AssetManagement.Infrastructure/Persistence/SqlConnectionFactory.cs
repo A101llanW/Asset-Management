@@ -1,5 +1,5 @@
 using System.Configuration;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 
 namespace AssetManagement.Infrastructure.Persistence
 {
@@ -14,7 +14,8 @@ namespace AssetManagement.Infrastructure.Persistence
 
         public SqlConnectionFactory(string connectionStringName)
         {
-            _connectionString = ConfigurationManager.ConnectionStrings[connectionStringName].ConnectionString;
+            var raw = ConfigurationManager.ConnectionStrings[connectionStringName].ConnectionString;
+            _connectionString = SqlConnectionStringHelper.ApplyLegacyEncryptDefault(raw);
         }
 
         public SqlConnection CreateConnection()

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Script.Serialization;
+using Newtonsoft.Json;
 using AssetManagement.Application.ViewModels;
 
 namespace AssetManagement.Application.Helpers
@@ -51,7 +51,7 @@ namespace AssetManagement.Application.Helpers
                 Templates = (templates ?? Enumerable.Empty<LabelLayoutTemplate>()).ToList()
             };
 
-            return new JavaScriptSerializer().Serialize(collection);
+            return JsonConvert.SerializeObject(collection);
         }
 
         public static LabelLayoutTemplate SaveTemplate(
@@ -192,7 +192,7 @@ namespace AssetManagement.Application.Helpers
 
             try
             {
-                var collection = new JavaScriptSerializer().Deserialize<LabelLayoutTemplateCollection>(setting.SettingValue);
+                var collection = JsonConvert.DeserializeObject<LabelLayoutTemplateCollection>(setting.SettingValue);
                 if (collection == null || collection.Templates == null)
                 {
                     return new LabelLayoutTemplateCollection();
@@ -208,6 +208,10 @@ namespace AssetManagement.Application.Helpers
             {
                 return new LabelLayoutTemplateCollection();
             }
+            catch (JsonException)
+            {
+                return new LabelLayoutTemplateCollection();
+            }
         }
 
         public static string SerializeCollection(LabelLayoutTemplateCollection collection)
@@ -218,7 +222,7 @@ namespace AssetManagement.Application.Helpers
                 .OrderBy(x => x.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            return new JavaScriptSerializer().Serialize(collection);
+            return JsonConvert.SerializeObject(collection);
         }
 
         public static string NormalizeName(string name)

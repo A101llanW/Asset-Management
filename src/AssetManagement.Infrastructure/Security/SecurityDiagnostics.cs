@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Web;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Application.Security;
 
@@ -93,17 +92,6 @@ namespace AssetManagement.Infrastructure.Security
 
         private static string ResolveDevLogPath()
         {
-            try
-            {
-                if (HttpContext.Current != null)
-                {
-                    return HttpContext.Current.Server.MapPath("~/App_Data/dev-security-output.log");
-                }
-            }
-            catch
-            {
-            }
-
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "dev-security-output.log");
         }
     }

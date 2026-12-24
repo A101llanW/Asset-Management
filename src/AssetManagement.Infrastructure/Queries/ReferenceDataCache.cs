@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
-using System.Web;
-using System.Web.Caching;
+using AssetManagement.Application.Caching;
 using AssetManagement.Application.Contracts.Queries;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Domain.Enums;
@@ -550,80 +549,37 @@ WHERE u.[OrganizationId] = @OrganizationId
 
         private static T GetCached<T>(string cacheKey) where T : class
         {
-            if (HttpRuntime.Cache == null)
-            {
-                return null;
-            }
-
-            return HttpRuntime.Cache[cacheKey] as T;
+            return AppObjectCache.Get<T>(cacheKey);
         }
 
         private static void SetCached(string cacheKey, object value, TimeSpan ttl)
         {
-            if (HttpRuntime.Cache == null || value == null)
+            if (value == null)
             {
                 return;
             }
 
-            HttpRuntime.Cache.Insert(
-                cacheKey,
-                value,
-                null,
-                Cache.NoAbsoluteExpiration,
-                ttl,
-                CacheItemPriority.Default,
-                null);
+            AppObjectCache.SetSliding(cacheKey, value, ttl);
         }
 
         private static void SetCachedAbsolute(string cacheKey, object value, TimeSpan ttl)
         {
-            if (HttpRuntime.Cache == null || value == null)
+            if (value == null)
             {
                 return;
             }
 
-            HttpRuntime.Cache.Insert(
-                cacheKey,
-                value,
-                null,
-                DateTime.UtcNow.Add(ttl),
-                Cache.NoSlidingExpiration,
-                CacheItemPriority.Default,
-                null);
+            AppObjectCache.SetAbsolute(cacheKey, value, DateTime.UtcNow.Add(ttl));
         }
 
         private static void RemoveCacheKeysWithPrefix(string prefix)
         {
-            if (HttpRuntime.Cache == null || string.IsNullOrEmpty(prefix))
-            {
-                return;
-            }
-
-            var keys = new List<string>();
-            var enumerator = HttpRuntime.Cache.GetEnumerator();
-            while (enumerator.MoveNext())
-            {
-                var key = enumerator.Key as string;
-                if (key != null && key.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    keys.Add(key);
-                }
-            }
-
-            foreach (var key in keys)
-            {
-                HttpRuntime.Cache.Remove(key);
-            }
+            AppObjectCache.RemoveByPrefix(prefix);
         }
 
         private static void RemoveCacheKey(string cacheKey)
         {
-            if (HttpRuntime.Cache == null)
-            {
-                return;
-            }
-
-            HttpRuntime.Cache.Remove(cacheKey);
+            AppObjectCache.Remove(cacheKey);
         }
     }
 }

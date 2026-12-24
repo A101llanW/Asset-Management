@@ -62,7 +62,7 @@ SELECT (CASE WHEN ISNULL(@last, 0) > @max THEN ISNULL(@last, 0) ELSE @max END) +
                 {
                     return Execute(AllocateSql, organizationId, prefix);
                 }
-                catch (System.Data.SqlClient.SqlException ex) when (attempt < MaxRetries && (ex.Number == 2627 || ex.Number == 2601 || ex.Number == 1205))
+                catch (Microsoft.Data.SqlClient.SqlException ex) when (attempt < MaxRetries && (ex.Number == 2627 || ex.Number == 2601 || ex.Number == 1205))
                 {
                     // Two first-ever allocations for the same prefix raced on the INSERT (PK) or a deadlock victim: retry.
                 }

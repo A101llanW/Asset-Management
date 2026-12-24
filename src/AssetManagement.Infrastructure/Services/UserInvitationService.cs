@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Infrastructure.Hosting;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Application.Security;
 using AssetManagement.Application.ViewModels;
@@ -403,10 +403,8 @@ namespace AssetManagement.Infrastructure.Services
         private string BuildInviteLink(string token, string organizationSlug)
         {
             var configuredBaseUrl = _platformSettings == null ? null : _platformSettings.GetExternalBaseUrl();
-            var requestUrl = HttpContext.Current != null && HttpContext.Current.Request != null
-                ? HttpContext.Current.Request.Url
-                : null;
-            var baseUrl = AssetScanUrlHelper.ResolvePasswordResetBaseUrl(configuredBaseUrl, requestUrl, HttpRuntime.AppDomainAppVirtualPath);
+            var requestUrl = RequestAmbient.RequestUrl;
+            var baseUrl = AssetScanUrlHelper.ResolvePasswordResetBaseUrl(configuredBaseUrl, requestUrl, RequestAmbient.ApplicationVirtualPath);
             if (string.IsNullOrWhiteSpace(baseUrl))
             {
                 System.Diagnostics.Trace.TraceWarning(

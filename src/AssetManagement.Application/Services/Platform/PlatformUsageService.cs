@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Web;
-using System.Web.Caching;
+using AssetManagement.Application.Caching;
 using AssetManagement.Application.Contracts.Platform;
 using AssetManagement.Application.Contracts.Queries;
 using AssetManagement.Application.Helpers;
@@ -153,29 +152,17 @@ namespace AssetManagement.Application.Services.Platform
 
         private static PlatformUsagePageVm GetCached()
         {
-            if (HttpRuntime.Cache == null)
-            {
-                return null;
-            }
-
-            return HttpRuntime.Cache[CacheKey] as PlatformUsagePageVm;
+            return AppObjectCache.Get<PlatformUsagePageVm>(CacheKey);
         }
 
         private static void SetCached(PlatformUsagePageVm page)
         {
-            if (HttpRuntime.Cache == null || page == null)
+            if (page == null)
             {
                 return;
             }
 
-            HttpRuntime.Cache.Insert(
-                CacheKey,
-                page,
-                null,
-                DateTime.UtcNow.Add(CacheTtl),
-                Cache.NoSlidingExpiration,
-                CacheItemPriority.Default,
-                null);
+            AppObjectCache.SetAbsolute(CacheKey, page, DateTime.UtcNow.Add(CacheTtl));
         }
     }
 }
