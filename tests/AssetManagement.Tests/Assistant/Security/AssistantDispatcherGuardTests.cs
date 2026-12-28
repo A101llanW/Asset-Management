@@ -1,3 +1,5 @@
+using System;
+using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Services.Assistant.Security;
 using AssetManagement.Domain.Entities;
@@ -79,17 +81,22 @@ namespace AssetManagement.Tests.Assistant.Security
         private static AssistantExecutionContext Context(int orgId)
         {
             return new AssistantExecutionContext(
-                "corr-1",
+                "user-1",
                 orgId,
                 "tenant",
-                "user-1",
+                1,
+                AssistantTenantModes.ReadOnly,
+                null,
                 null,
                 AssistantImpersonationStamp.None,
                 null,
-                null,
-                true,
-                1,
-                AssistantTenantModes.ReadOnly);
+                BypassDepartmentScope: true,
+                DenyDepartmentScope: false,
+                IncludesClassDepartmentAssets: false,
+                "corr-1",
+                IsConfirmed: false,
+                IdempotencyKey: null,
+                UtcNow: DateTime.UtcNow);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Domain.Entities;
 
@@ -148,18 +149,34 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return AssistantGuardResult.Blocked(403, "assistant_role_denied");
             }
 
+            var bypassDepartmentScope = _departmentScope != null && _departmentScope.BypassesDepartmentScope;
+            int? scopedDepartmentId = null;
+            var denyDepartmentScope = false;
+            var includesClassDepartmentAssets = false;
+            if (_departmentScope != null && !bypassDepartmentScope)
+            {
+                scopedDepartmentId = _departmentScope.ScopedDepartmentId;
+                denyDepartmentScope = !scopedDepartmentId.HasValue;
+                includesClassDepartmentAssets = _departmentScope.IncludesClassDepartmentAssets;
+            }
+
             var context = new AssistantExecutionContext(
-                Guid.NewGuid().ToString("N"),
+                userId,
                 request.RouteOrganizationId.Value,
                 request.RouteTenantSlug,
-                userId,
-                impersonatedByUserId,
-                impersonationStamp,
-                impersonationRequestId,
-                _departmentScope == null ? null : _departmentScope.ScopedDepartmentId,
-                _departmentScope != null && _departmentScope.BypassesDepartmentScope,
                 roleId,
-                tenantSettings.Mode);
+                tenantSettings.Mode,
+                impersonatedByUserId,
+                impersonationRequestId,
+                impersonationStamp,
+                scopedDepartmentId,
+                bypassDepartmentScope,
+                denyDepartmentScope,
+                includesClassDepartmentAssets,
+                Guid.NewGuid().ToString("N"),
+                IsConfirmed: false,
+                IdempotencyKey: null,
+                UtcNow: DateTime.UtcNow);
 
             return AssistantGuardResult.Success(context);
         }

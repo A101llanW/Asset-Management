@@ -1,3 +1,5 @@
+using AssetManagement.Application.Contracts.Assistant;
+
 namespace AssetManagement.Application.Services.Assistant.Security
 {
     public sealed class AssistantGuardResult

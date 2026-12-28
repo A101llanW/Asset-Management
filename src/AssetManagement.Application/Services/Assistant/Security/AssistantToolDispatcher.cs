@@ -1,5 +1,6 @@
 using System;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Domain.Entities;
 
