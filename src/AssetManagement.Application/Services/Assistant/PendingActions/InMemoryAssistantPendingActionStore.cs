@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AssetManagement.Application.Services.Assistant.PendingActions
+{
+    /// <summary>Slice 1 store until SQL migration lands on integration branch.</summary>
+    public sealed class InMemoryAssistantPendingActionStore : IAssistantPendingActionStore
+    {
+        private readonly object _sync = new object();
+        private readonly Dictionary<string, AssistantPendingAction> _byTokenHash =
+            new Dictionary<string, AssistantPendingAction>(StringComparer.OrdinalIgnoreCase);
+
+        public Task InsertAsync(AssistantPendingAction action, CancellationToken cancellationToken)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            lock (_sync)
+            {
+                _byTokenHash[action.TokenHash] = Clone(action);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<AssistantPendingAction> FindByTokenHashAsync(string tokenHash, int organizationId, CancellationToken cancellationToken)
+        {
+            lock (_sync)
+            {
+                AssistantPendingAction action;
+                if (!_byTokenHash.TryGetValue(tokenHash, out action))
+                {
+                    return Task.FromResult<AssistantPendingAction>(null);
+                }
+
+                if (action.OrganizationId != organizationId)
+                {
+                    return Task.FromResult<AssistantPendingAction>(null);
+                }
+
+                return Task.FromResult(Clone(action));
+            }
+        }
+
+        public Task<int> TryClaimAsync(AssistantPendingClaim claim, CancellationToken cancellationToken)
+        {
+            if (claim == null)
+            {
+                throw new ArgumentNullException(nameof(claim));
+            }
+
+            lock (_sync)
+            {
+                AssistantPendingAction action;
+                if (!_byTokenHash.TryGetValue(claim.TokenHash, out action))
+                {
+                    return Task.FromResult(0);
+                }
+
+                if (action.Status != AssistantPendingStatus.Pending)
+                {
+                    return Task.FromResult(0);
+                }
+
+                if (action.ExpiresAtUtc <= claim.ClaimedAtUtc)
+                {
+                    return Task.FromResult(0);
+                }
+
+                if (action.OrganizationId != claim.OrganizationId
+                    || !string.Equals(action.UserId, claim.UserId, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(action.ConversationId, claim.ConversationId, StringComparison.Ordinal)
+                    || !string.Equals(action.ImpersonationStamp ?? string.Empty, claim.ImpersonationStamp ?? string.Empty, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(0);
+                }
+
+                action.Status = AssistantPendingStatus.Claimed;
+                action.ClaimedAtUtc = claim.ClaimedAtUtc;
+                return Task.FromResult(1);
+            }
+        }
+
+        public Task MarkExecutedAsync(Guid id, int organizationId, CancellationToken cancellationToken)
+        {
+            UpdateStatus(id, organizationId, AssistantPendingStatus.Executed);
+            return Task.CompletedTask;
+        }
+
+        public Task MarkFailedAsync(Guid id, int organizationId, string reason, CancellationToken cancellationToken)
+        {
+            UpdateStatus(id, organizationId, AssistantPendingStatus.Failed);
+            return Task.CompletedTask;
+        }
+
+        public Task MarkRejectedAsync(Guid id, int organizationId, string reason, CancellationToken cancellationToken)
+        {
+            UpdateStatus(id, organizationId, AssistantPendingStatus.Rejected);
+            return Task.CompletedTask;
+        }
+
+        private void UpdateStatus(Guid id, int organizationId, string status)
+        {
+            lock (_sync)
+            {
+                var action = _byTokenHash.Values.FirstOrDefault(x => x.Id == id && x.OrganizationId == organizationId);
+                if (action != null)
+                {
+                    action.Status = status;
+                }
+            }
+        }
+
+        private static AssistantPendingAction Clone(AssistantPendingAction source)
+        {
+            return new AssistantPendingAction
+            {
+                Id = source.Id,
+                OrganizationId = source.OrganizationId,
+                UserId = source.UserId,
+                ConversationId = source.ConversationId,
+                ImpersonationStamp = source.ImpersonationStamp,
+                ToolName = source.ToolName,
+                PayloadJson = source.PayloadJson,
+                PayloadHash = source.PayloadHash,
+                TokenHash = source.TokenHash,
+                PreviewJson = source.PreviewJson,
+                Status = source.Status,
+                ExpiresAtUtc = source.ExpiresAtUtc,
+                CreatedAtUtc = source.CreatedAtUtc,
+                ClaimedAtUtc = source.ClaimedAtUtc
+            };
+        }
+    }
+}
