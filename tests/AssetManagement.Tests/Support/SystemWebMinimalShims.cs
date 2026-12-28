@@ -26,6 +26,12 @@ namespace System.Web
             Name = name;
         }
 
+        public HttpCookie(string name, string value)
+        {
+            Name = name;
+            Value = value;
+        }
+
         public string Name { get; set; }
         public string Value { get; set; }
         public DateTime Expires { get; set; }
@@ -66,64 +72,6 @@ namespace System.Web
         public abstract HttpSessionStateBase Session { get; }
     }
 
-    public static class HttpUtility
-    {
-        public static string UrlEncode(string value) => Uri.EscapeDataString(value ?? string.Empty);
-
-        public static string HtmlAttributeEncode(string value) =>
-            System.Net.WebUtility.HtmlEncode(value ?? string.Empty);
-
-        public static HttpValueCollection ParseQueryString(string query)
-        {
-            var collection = new HttpValueCollection();
-            if (string.IsNullOrEmpty(query))
-            {
-                return collection;
-            }
-
-            var q = query;
-            if (q.StartsWith("?", StringComparison.Ordinal))
-            {
-                q = q.Substring(1);
-            }
-
-            foreach (var pair in q.Split('&'))
-            {
-                if (string.IsNullOrEmpty(pair))
-                {
-                    continue;
-                }
-
-                var parts = pair.Split(new[] { '=' }, 2);
-                var key = Uri.UnescapeDataString(parts[0].Replace('+', ' '));
-                var value = parts.Length > 1 ? Uri.UnescapeDataString(parts[1].Replace('+', ' ')) : string.Empty;
-                collection[key] = value;
-            }
-
-            return collection;
-        }
-    }
-
-    public sealed class HttpValueCollection : NameValueCollection
-    {
-        public override string ToString()
-        {
-            var parts = new System.Collections.Generic.List<string>();
-            foreach (string key in AllKeys)
-            {
-                if (key == null)
-                {
-                    continue;
-                }
-
-                var value = this[key] ?? string.Empty;
-                parts.Add(HttpUtility.UrlEncode(key) + "=" + HttpUtility.UrlEncode(value));
-            }
-
-            return string.Join("&", parts);
-        }
-    }
-
     public class HttpSessionState : HttpSessionStateBase
     {
         public override void Abandon()
@@ -133,6 +81,14 @@ namespace System.Web
         public override void Clear()
         {
         }
+    }
+}
+
+namespace System.Web.Configuration
+{
+    public class SessionStateSection : ConfigurationSection
+    {
+        public string CookieName { get; set; }
     }
 }
 

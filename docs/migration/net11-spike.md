@@ -54,7 +54,13 @@ Agents and contributors: open migration PRs with **base branch `net11`**.
 
 ## SQL connection strings (net11 libraries)
 
-Microsoft.Data.SqlClient 6.x defaults omitted `Encrypt` to `true`. Legacy deployments often had implicit encryption off. Infrastructure applies `SqlConnectionStringHelper.ApplyLegacyEncryptDefault` at connection open paths: when the source connection string does not include an `Encrypt=` assignment, the helper sets `Encrypt=false` via `SqlConnectionStringBuilder` (and uses `ContainsKey("Encrypt")` before writing). Explicit `Encrypt=true` or `Encrypt=false` in configuration are left unchanged. SQL encryption hardening (`Encrypt=True` by policy) remains a **PQC / post-`main`** concern, not part of `net11` PRs.
+Microsoft.Data.SqlClient 6.x defaults omitted `Encrypt` to `true`. Legacy deployments often had implicit encryption off. Infrastructure applies `SqlConnectionStringHelper.ApplyLegacyEncryptDefault` at connection open paths: when the source connection string does not include an `Encrypt=` assignment, the helper sets `Encrypt=false` via `SqlConnectionStringBuilder` only when `ShouldSerialize("Encrypt")` is false (the keyword was not present in the source string). Explicit `Encrypt=true` or `Encrypt=false` in configuration are left unchanged. SQL encryption hardening (`Encrypt=True` by policy) remains a **PQC / post-`main`** concern, not part of `net11` PRs.
+
+## ASP.NET Core web entry (PR 4)
+
+- SDK-style host: `src/AssetManagement.Web.Core` (`Microsoft.NET.Sdk.Web`, `net11.0`) with `Program.cs`, `appsettings.json`, and a routing shell.
+- Legacy MVC 3 site remains at `src/AssetManagement.Web` until DI/auth and controller ports (PR 5+).
+- IIS publish and ANCM wiring stay in later deploy PRs; `PathBase` in appsettings mirrors the `/nanosoft` virtual directory used in dev today.
 
 ## Testing gates (on `net11`)
 
