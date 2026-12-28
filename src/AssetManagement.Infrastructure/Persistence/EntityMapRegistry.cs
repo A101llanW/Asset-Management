@@ -68,6 +68,24 @@ namespace AssetManagement.Infrastructure.Persistence
             Register(typeof(ImpersonationRequest));
             Register(typeof(SystemSetting));
             Register(typeof(ApplicationUser), "Users", "Id", false);
+            RegisterAssistantEntities();
+        }
+
+        private static void RegisterAssistantEntities()
+        {
+            Maps[typeof(TenantAssistantSettings)] = CreateMap(typeof(TenantAssistantSettings), "TenantAssistantSettings", "OrganizationId", false, true);
+            Maps[typeof(AssistantConversation)] = CreateMap(typeof(AssistantConversation), "AssistantConversation", "Id", false, true);
+            Maps[typeof(AssistantMessage)] = CreateMap(typeof(AssistantMessage), "AssistantMessage", "Id", true, true);
+            Maps[typeof(AssistantPendingAction)] = CreateMap(typeof(AssistantPendingAction), "AssistantPendingAction", "Id", false, true);
+            Maps[typeof(AssistantAuditLog)] = CreateMap(typeof(AssistantAuditLog), "AssistantAuditLog", "Id", true, true);
+        }
+
+        private static EntityMap CreateMap(Type entityType, string tableName, string primaryKey, bool primaryKeyIsIdentity, bool skipWhenMissing)
+        {
+            Register(entityType, tableName, primaryKey, primaryKeyIsIdentity);
+            var map = Maps[entityType];
+            map.SkipWritesWhenTableMissing = skipWhenMissing;
+            return map;
         }
 
         public static EntityMap GetMap(Type entityType)

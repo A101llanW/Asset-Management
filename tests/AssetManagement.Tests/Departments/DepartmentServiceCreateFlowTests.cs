@@ -236,7 +236,11 @@ namespace AssetManagement.Tests.Departments
                 unitOfWork,
                 new PermissiveDepartmentScopeService(),
                 new FakeReferenceDataCache(),
-                new FakeOrganizationScopeService());
+                new FakeOrganizationScopeService(),
+                new NoOpAuditWriter(),
+                null,
+                new FakeCurrentUserContext("test-user"),
+                new NoOpAuthorizationService());
         }
     }
 }

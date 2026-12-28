@@ -72,6 +72,11 @@ namespace AssetManagement.Infrastructure.Services
 
         private static readonly PurgeStep[] Steps =
         {
+            Delete("AssistantAuditLog"),
+            Delete("AssistantPendingAction"),
+            Delete("AssistantMessage"),
+            Delete("AssistantConversation"),
+            Delete("TenantAssistantSettings"),
             Delete("ImpersonationRequest"),
             Delete("LoginAttempts"),
             Delete("SecurityEvents"),

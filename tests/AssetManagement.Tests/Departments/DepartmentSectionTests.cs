@@ -49,7 +49,10 @@ namespace AssetManagement.Tests.Departments
                 new PermissiveDepartmentScopeService(),
                 new FakeReferenceDataCache(),
                 new FakeOrganizationScopeService(),
-                audit);
+                audit,
+                null,
+                new FakeCurrentUserContext("test-user"),
+                new NoOpAuthorizationService());
         }
 
         private static DepartmentVm Vm(int id, string name, string code, DepartmentKind kind, int? section = null, int? parent = null, int? sort = null)

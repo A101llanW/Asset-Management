@@ -284,6 +284,12 @@ namespace AssetManagement.Application.Services
                 throw new BusinessException("Current user is required.");
             }
 
+            if (_authorizationService == null
+                || !_authorizationService.HasPermission(requestedByUserId, "Purchases.Create"))
+            {
+                throw new BusinessException("You do not have permission to create purchase requests.");
+            }
+
             // Migration 110: a person target resolves its approval department / placement first (room target: unchanged).
             var personTarget = ResolvePersonTarget(model);
 
