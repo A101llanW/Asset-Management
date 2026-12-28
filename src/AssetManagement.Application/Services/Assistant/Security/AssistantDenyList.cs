@@ -30,9 +30,6 @@ namespace AssetManagement.Application.Services.Assistant.Security
             "approve_transfer",
             "self_approve",
             "tenant_assistant_settings_write",
-            "asset_create",
-            "department_create",
-            "room_create",
             "smtp_secret_read",
             "ollama_config_write"
         };
@@ -87,17 +84,25 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return false;
             }
 
-            var name = toolName.Trim();
-            return name.StartsWith("asset_", StringComparison.OrdinalIgnoreCase)
-                && (name.IndexOf("assign", StringComparison.OrdinalIgnoreCase) >= 0
-                    || name.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0
-                    || name.IndexOf("return", StringComparison.OrdinalIgnoreCase) >= 0
-                    || name.IndexOf("disposal", StringComparison.OrdinalIgnoreCase) >= 0
-                    || name.IndexOf("request_disposal", StringComparison.OrdinalIgnoreCase) >= 0)
-                || name.StartsWith("purchase_request_submit", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("maintenance_", StringComparison.OrdinalIgnoreCase)
-                    && name.IndexOf("complete", StringComparison.OrdinalIgnoreCase) >= 0
-                || name.StartsWith("maintenance_schedule", StringComparison.OrdinalIgnoreCase);
+            var name = toolName.Trim().ToLowerInvariant();
+            if (name == "asset_create"
+                || name == "asset_create_batch"
+                || name == "department_create_units"
+                || name == "room_create_batch")
+            {
+                return true;
+            }
+
+            return name.StartsWith("asset_", StringComparison.Ordinal)
+                && (name.IndexOf("assign", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("transfer", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("return", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("disposal", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("request_disposal", StringComparison.Ordinal) >= 0)
+                || name.StartsWith("purchase_request_submit", StringComparison.Ordinal)
+                || (name.StartsWith("maintenance_", StringComparison.Ordinal)
+                    && name.IndexOf("complete", StringComparison.Ordinal) >= 0)
+                || name.StartsWith("maintenance_schedule", StringComparison.Ordinal);
         }
 
         public static bool IsAllowListedReadTool(string toolName)

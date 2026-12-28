@@ -17,6 +17,8 @@ namespace AssetManagement.Domain.Entities
 
         public string PayloadJson { get; set; }
 
+        public string PreviewJson { get; set; }
+
         public string PayloadSha256 { get; set; }
 
         public string TokenHash { get; set; }

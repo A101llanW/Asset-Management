@@ -125,6 +125,13 @@ test("T23: javascript and data URLs rejected", function () {
     assert.strictEqual(runtime.isSafeStaticHref("/nanosoft/A46138179/Assets"), true);
 });
 
+test("T23c: backslash and slash-backslash path bypasses rejected", function () {
+    assert.strictEqual(runtime.isSafeStaticHref("/\\evil.com"), false);
+    assert.strictEqual(runtime.isSafeStaticHref("/\\/evil.com"), false);
+    assert.strictEqual(runtime.isSafeStaticHref("/Assets\t/evil"), false);
+    assert.strictEqual(runtime.isSafeStaticHref("/Assets\n/evil"), false);
+});
+
 test("T23b: renderStaticActions skips unsafe href", function () {
     var doc = fakeDocument();
     var parent = doc.createElement("div");

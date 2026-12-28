@@ -1,6 +1,6 @@
 namespace AssetManagement.Application.Services.Assistant.Security
 {
-    public sealed class AssistantDispatchResult
+    public sealed class AssistantToolSecurityResult
     {
         public bool Ok { get; set; }
 

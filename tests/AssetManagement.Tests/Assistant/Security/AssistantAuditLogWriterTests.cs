@@ -14,7 +14,7 @@ namespace AssetManagement.Tests.Assistant.Security
         {
             var uow = new FakeUnitOfWork();
             var writer = new AssistantAuditLogWriter(uow);
-            writer.Append(new AssistantAuditEntry
+            writer.Append(new AssistantAuditLogEntry
             {
                 OrganizationId = 1,
                 ActorUserId = "user-1",

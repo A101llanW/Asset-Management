@@ -4,7 +4,7 @@ using AssetManagement.Application.Contracts.Assistant;
 
 namespace AssetManagement.Application.Services.Assistant.PendingActions
 {
-    public interface IAssistantPendingActionService
+    public interface IAssistantConfirmActionService
     {
         Task<AssistantPendingPreview> CreatePreviewAsync(
             AssistantExecutionContext context,

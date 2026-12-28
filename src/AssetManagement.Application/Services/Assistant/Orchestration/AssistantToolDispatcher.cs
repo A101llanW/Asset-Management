@@ -2,26 +2,34 @@ using System.Threading;
 using System.Threading.Tasks;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Services.Assistant.PendingActions;
+using AssetManagement.Application.Services.Assistant.Security;
+using SecurityToolDispatcher = AssetManagement.Application.Services.Assistant.Security.IAssistantToolDispatcher;
 
 namespace AssetManagement.Application.Services.Assistant.Orchestration
 {
     public sealed class AssistantToolDispatcher : IAssistantToolDispatcher
     {
         private readonly IAssistantToolCatalog _catalog;
+        private readonly IAssistantToolRegistry _registry;
         private readonly IAssistantTenantSettingsProvider _tenantSettings;
         private readonly AssistantToolGatekeeper _gatekeeper;
-        private readonly IAssistantPendingActionService _pendingActions;
+        private readonly IAssistantConfirmActionService _pendingActions;
+        private readonly SecurityToolDispatcher _securityDispatcher;
 
         public AssistantToolDispatcher(
             IAssistantToolCatalog catalog,
+            IAssistantToolRegistry registry,
             IAssistantTenantSettingsProvider tenantSettings,
             AssistantToolGatekeeper gatekeeper,
-            IAssistantPendingActionService pendingActions)
+            IAssistantConfirmActionService pendingActions,
+            SecurityToolDispatcher securityDispatcher = null)
         {
             _catalog = catalog;
+            _registry = registry;
             _tenantSettings = tenantSettings;
             _gatekeeper = gatekeeper;
             _pendingActions = pendingActions;
+            _securityDispatcher = securityDispatcher;
         }
 
         public async Task<AssistantDispatchResult> DispatchAsync(
@@ -31,6 +39,20 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             CancellationToken cancellationToken)
         {
             var settings = await _tenantSettings.GetAsync(context.OrganizationId, cancellationToken).ConfigureAwait(false);
+            if (_securityDispatcher != null)
+            {
+                var security = _securityDispatcher.Execute(context, call.Name, call.ArgumentsJson);
+                if (security == null || !security.Ok)
+                {
+                    return new AssistantDispatchResult
+                    {
+                        Status = AssistantDispatchStatus.Denied,
+                        DenyCode = security == null ? "forbidden" : security.Code,
+                        DenyMessage = security == null ? "Tool blocked." : security.Summary
+                    };
+                }
+            }
+
             var prepared = _gatekeeper.TryPrepare(context, call, settings.Mode, settings.AllowedRoleIds);
             if (prepared.Status == AssistantDispatchStatus.Denied)
             {
@@ -49,7 +71,10 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             }
 
             var argumentsJson = call.ArgumentsJson;
-            if (tool.IsWrite)
+            AssistantToolDescriptor descriptor;
+            _registry.TryGet(call.Name, out descriptor);
+            var isWrite = descriptor != null && AssistantToolInvoker.IsWriteKind(descriptor.Kind);
+            if (isWrite)
             {
                 var preview = await _gatekeeper.PreviewAsync(tool, context, argumentsJson, cancellationToken).ConfigureAwait(false);
                 var pending = await _pendingActions.CreatePreviewAsync(

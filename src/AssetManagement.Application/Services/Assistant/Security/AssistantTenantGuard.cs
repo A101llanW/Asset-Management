@@ -160,23 +160,23 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 includesClassDepartmentAssets = _departmentScope.IncludesClassDepartmentAssets;
             }
 
-            var context = new AssistantExecutionContext(
+            var context = AssistantExecutionContext.FromServer(
                 userId,
                 request.RouteOrganizationId.Value,
-                request.RouteTenantSlug,
-                roleId,
-                tenantSettings.Mode,
-                impersonatedByUserId,
-                impersonationRequestId,
-                impersonationStamp,
                 scopedDepartmentId,
                 bypassDepartmentScope,
                 denyDepartmentScope,
                 includesClassDepartmentAssets,
                 Guid.NewGuid().ToString("N"),
-                IsConfirmed: false,
-                IdempotencyKey: null,
-                UtcNow: DateTime.UtcNow);
+                false,
+                null,
+                DateTime.UtcNow,
+                request.RouteTenantSlug,
+                roleId,
+                tenantSettings.Mode,
+                impersonatedByUserId,
+                impersonationRequestId,
+                impersonationStamp);
 
             return AssistantGuardResult.Success(context);
         }

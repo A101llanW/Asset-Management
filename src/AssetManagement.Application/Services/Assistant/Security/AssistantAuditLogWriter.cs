@@ -15,7 +15,7 @@ namespace AssetManagement.Application.Services.Assistant.Security
             _redactor = redactor ?? new AssistantRedactor();
         }
 
-        public void Append(AssistantAuditEntry entry)
+        public void Append(AssistantAuditLogEntry entry)
         {
             if (entry == null || entry.OrganizationId <= 0 || string.IsNullOrWhiteSpace(entry.ActorUserId))
             {

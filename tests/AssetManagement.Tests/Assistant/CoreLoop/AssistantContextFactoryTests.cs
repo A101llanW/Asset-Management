@@ -4,6 +4,7 @@ using AssetManagement.Application.Contracts.Queries;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Services.Assistant.Orchestration;
+using AssetManagement.Application.Services.Assistant.Security;
 using AssetManagement.Tests.Assistant.CoreLoop.Support;
 using Moq;
 using NUnit.Framework;
@@ -51,7 +52,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             Assert.AreEqual("user-1", context.UserId);
             Assert.AreEqual("acme", context.TenantSlug);
             Assert.AreEqual(7, context.RoleId);
-            Assert.AreEqual(AssistantMode.ReadOnly, context.TenantMode);
+            Assert.AreEqual(AssistantTenantModes.ReadOnly, context.TenantMode);
             Assert.AreEqual("admin-1", context.ImpersonatedByUserId);
             Assert.AreEqual(99, context.ImpersonationRequestId);
             Assert.AreEqual("stamp-1", context.ImpersonationStamp);

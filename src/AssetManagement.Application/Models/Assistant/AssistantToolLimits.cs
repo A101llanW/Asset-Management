@@ -12,7 +12,7 @@ namespace AssetManagement.Application.Models.Assistant
 
         public const int MaxPurchaseRequestLines = 10;
 
-        public const int RoomCreateBatchMaxItems = 20;
+        public const int RoomCreateBatchMaxItems = 10;
 
         public const int AssetCreateBatchMaxItems = 10;
     }

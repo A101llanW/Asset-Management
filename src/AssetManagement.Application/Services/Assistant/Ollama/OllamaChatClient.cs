@@ -112,7 +112,7 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
                             {
                                 try
                                 {
-                                    line = await reader.ReadLineAsync().ConfigureAwait(false);
+                                    line = await reader.ReadLineAsync(idleTimeout.Token).ConfigureAwait(false);
                                 }
                                 catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
                                 {
@@ -190,12 +190,27 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
                     Function = new OllamaFunction
                     {
                         Name = fn.Value<string>("name"),
-                        Arguments = fn.Value<string>("arguments")
+                        Arguments = SerializeToolArguments(fn["arguments"])
                     }
                 });
             }
 
             return list.Count == 0 ? null : list;
+        }
+
+        private static string SerializeToolArguments(JToken argumentsToken)
+        {
+            if (argumentsToken == null || argumentsToken.Type == JTokenType.Null)
+            {
+                return "{}";
+            }
+
+            if (argumentsToken.Type == JTokenType.String)
+            {
+                return argumentsToken.Value<string>() ?? "{}";
+            }
+
+            return argumentsToken.ToString(Formatting.None);
         }
 
         private static CancellationTokenSource CreateTimeout(int milliseconds, CancellationToken outer)

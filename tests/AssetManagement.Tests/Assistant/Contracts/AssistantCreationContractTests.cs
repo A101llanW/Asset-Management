@@ -15,7 +15,7 @@ namespace AssetManagement.Tests.Assistant.Contracts
         [Test]
         public void Room_and_asset_batch_caps_match_plan()
         {
-            Assert.AreEqual(20, AssistantToolLimits.RoomCreateBatchMaxItems);
+            Assert.AreEqual(10, AssistantToolLimits.RoomCreateBatchMaxItems);
             Assert.AreEqual(10, AssistantToolLimits.AssetCreateBatchMaxItems);
         }
     }

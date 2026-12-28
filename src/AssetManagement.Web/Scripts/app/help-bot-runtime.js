@@ -17,8 +17,14 @@
         if (!url || typeof url !== "string") {
             return false;
         }
+        if (/[\u0000-\u001f\u007f]/.test(url) || url.indexOf("\\") >= 0) {
+            return false;
+        }
         var trimmed = url.replace(/^\s+|\s+$/g, "");
-        if (!trimmed || trimmed.indexOf("//") === 0) {
+        if (!trimmed || trimmed.indexOf("//") === 0 || trimmed.indexOf("//") >= 0) {
+            return false;
+        }
+        if (trimmed.indexOf("/\\") >= 0 || trimmed.indexOf("/\\/") >= 0) {
             return false;
         }
         var lower = trimmed.toLowerCase();

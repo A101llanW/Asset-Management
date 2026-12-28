@@ -5,6 +5,7 @@ using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Contracts.Queries;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.DTOs;
+using AssetManagement.Application.Services.Assistant.Security;
 
 namespace AssetManagement.Application.Services.Assistant.Orchestration
 {
@@ -17,6 +18,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
         private readonly IDepartmentScopeService _departmentScope;
         private readonly IAssistantTenantSettingsProvider _tenantSettings;
         private readonly IAssistantClock _clock;
+        private readonly AssistantTenantGuard _tenantGuard;
 
         public AssistantContextFactory(
             ICurrentUserContext currentUser,
@@ -25,7 +27,8 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IAssistantServerIdentity identity,
             IDepartmentScopeService departmentScope,
             IAssistantTenantSettingsProvider tenantSettings,
-            IAssistantClock clock)
+            IAssistantClock clock,
+            AssistantTenantGuard tenantGuard = null)
         {
             _currentUser = currentUser;
             _organizationScope = organizationScope;
@@ -34,6 +37,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             _departmentScope = departmentScope;
             _tenantSettings = tenantSettings;
             _clock = clock;
+            _tenantGuard = tenantGuard;
         }
 
         public AssistantExecutionContext Create()
@@ -50,29 +54,47 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 throw new BusinessException("User context is required for the assistant.");
             }
 
+            if (_tenantGuard != null)
+            {
+                var guardResult = _tenantGuard.Evaluate(new AssistantGuardRequest
+                {
+                    UserId = userId,
+                    RouteOrganizationId = organizationId,
+                    RouteOrganizationIsActive = true,
+                    RouteTenantSlug = _identity.TenantSlug,
+                    SessionImpersonationRequestId = _identity.ImpersonationRequestId,
+                    SessionImpersonatedOrganizationId = organizationId
+                });
+
+                if (!guardResult.Allowed)
+                {
+                    throw new BusinessException(guardResult.Code ?? "assistant_requires_company_context");
+                }
+
+                return guardResult.Context;
+            }
+
             var settings = _tenantSettings.GetAsync(organizationId.Value, default).GetAwaiter().GetResult();
             var bypassScope = _departmentScope.BypassesDepartmentScope;
             var scopedDepartmentId = _departmentScope.ScopedDepartmentId;
 
-            return new AssistantExecutionContext
-            {
-                UserId = userId,
-                OrganizationId = organizationId.Value,
-                TenantSlug = _identity.TenantSlug,
-                RoleId = _users.GetRoleIdByUserId(userId),
-                TenantMode = settings.Mode,
-                ImpersonatedByUserId = _identity.ImpersonatedByUserId,
-                ImpersonationRequestId = _identity.ImpersonationRequestId,
-                ImpersonationStamp = AssistantImpersonationStamp.Normalize(_identity.ImpersonationStamp),
-                ScopedDepartmentId = scopedDepartmentId,
-                BypassDepartmentScope = bypassScope,
-                DenyDepartmentScope = !bypassScope && !scopedDepartmentId.HasValue,
-                IncludesClassDepartmentAssets = _departmentScope.IncludesClassDepartmentAssets,
-                CorrelationId = Guid.NewGuid().ToString("N"),
-                IsConfirmed = false,
-                IdempotencyKey = null,
-                UtcNow = _clock.UtcNow
-            };
+            return AssistantExecutionContext.FromServer(
+                userId,
+                organizationId.Value,
+                scopedDepartmentId,
+                bypassScope,
+                !bypassScope && !scopedDepartmentId.HasValue,
+                _departmentScope.IncludesClassDepartmentAssets,
+                Guid.NewGuid().ToString("N"),
+                false,
+                null,
+                _clock.UtcNow,
+                _identity.TenantSlug,
+                _users.GetRoleIdByUserId(userId),
+                AssistantTenantModeText.FromAssistantMode(settings.Mode),
+                _identity.ImpersonatedByUserId,
+                _identity.ImpersonationRequestId,
+                AssistantImpersonationStamp.Normalize(_identity.ImpersonationStamp));
         }
     }
 }

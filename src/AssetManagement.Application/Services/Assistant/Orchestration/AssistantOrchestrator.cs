@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Services.Assistant.Ollama;
 using AssetManagement.Application.Services.Assistant.PendingActions;
+using IAssistantConfirmActionService = AssetManagement.Application.Services.Assistant.PendingActions.IAssistantConfirmActionService;
 using Newtonsoft.Json;
 
 namespace AssetManagement.Application.Services.Assistant.Orchestration
@@ -20,7 +21,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
         private readonly IOllamaChatClient _ollama;
         private readonly IAssistantToolCatalog _toolCatalog;
         private readonly IAssistantToolDispatcher _dispatcher;
-        private readonly IAssistantPendingActionService _pendingActions;
+        private readonly IAssistantConfirmActionService _pendingActions;
         private readonly IHelpBotFallback _helpBot;
         private readonly OllamaOptions _ollamaOptions;
 
@@ -31,7 +32,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IOllamaChatClient ollama,
             IAssistantToolCatalog toolCatalog,
             IAssistantToolDispatcher dispatcher,
-            IAssistantPendingActionService pendingActions,
+            IAssistantConfirmActionService pendingActions,
             IHelpBotFallback helpBot,
             OllamaOptions ollamaOptions)
         {
@@ -65,7 +66,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return;
             }
 
-            context.TenantMode = settings.Mode;
+            context = context with { TenantMode = AssistantTenantModeText.FromAssistantMode(settings.Mode) };
             if (!AssistantRoleAccess.IsRoleAllowed(context, settings.AllowedRoleIds))
             {
                 await WriteAsync(sse, "error", new { code = "forbidden", message = "Your role cannot use the assistant." }, cancellationToken).ConfigureAwait(false);
@@ -173,8 +174,8 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 await WriteAsync(sse, "tool_result", new
                 {
                     tool = call.Name,
-                    ok = dispatch.ToolResult != null && dispatch.ToolResult.Ok,
-                    result = dispatch.ToolResult?.ResultJson ?? dispatch.ToolResult?.ErrorMessage
+                    ok = dispatch.ToolResult != null && dispatch.ToolResult.IsSuccess,
+                    result = AssistantToolInvoker.ToResultPayload(dispatch.ToolResult)
                 }, cancellationToken).ConfigureAwait(false);
             }
 
@@ -186,9 +187,11 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IAssistantSseWriter sse,
             CancellationToken cancellationToken)
         {
-            var context = _contextFactory.Create();
-            context.IsConfirmed = true;
-            context.IdempotencyKey = request.Token;
+            var context = _contextFactory.Create() with
+            {
+                IsConfirmed = true,
+                IdempotencyKey = request.Token
+            };
             var result = await _pendingActions.ConfirmAndExecuteAsync(context, request, cancellationToken).ConfigureAwait(false);
             if (!result.Succeeded)
             {
@@ -201,7 +204,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             {
                 tool = "confirmed_write",
                 ok = true,
-                result = result.ToolResult?.ResultJson
+                result = AssistantToolInvoker.ToResultPayload(result.ToolResult)
             }, cancellationToken).ConfigureAwait(false);
             await WriteAsync(sse, "done", new { conversationId = request.ConversationId }, cancellationToken).ConfigureAwait(false);
         }
@@ -248,8 +251,8 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                     function = new
                     {
                         name = tool.Name,
-                        description = tool.PermissionCode,
-                        parameters = JsonConvert.DeserializeObject(tool.JsonSchema ?? "{}")
+                        description = tool.Description,
+                        parameters = JsonConvert.DeserializeObject(tool.ParametersJsonSchema ?? "{}")
                     }
                 });
             }

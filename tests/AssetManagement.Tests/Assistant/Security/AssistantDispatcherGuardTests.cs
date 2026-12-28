@@ -80,23 +80,23 @@ namespace AssetManagement.Tests.Assistant.Security
 
         private static AssistantExecutionContext Context(int orgId)
         {
-            return new AssistantExecutionContext(
+            return AssistantExecutionContext.FromServer(
                 "user-1",
                 orgId,
+                null,
+                true,
+                false,
+                false,
+                "corr-1",
+                false,
+                null,
+                DateTime.UtcNow,
                 "tenant",
                 1,
                 AssistantTenantModes.ReadOnly,
                 null,
                 null,
-                AssistantImpersonationStamp.None,
-                null,
-                BypassDepartmentScope: true,
-                DenyDepartmentScope: false,
-                IncludesClassDepartmentAssets: false,
-                "corr-1",
-                IsConfirmed: false,
-                IdempotencyKey: null,
-                UtcNow: DateTime.UtcNow);
+                AssistantImpersonationStamp.None);
         }
     }
 }

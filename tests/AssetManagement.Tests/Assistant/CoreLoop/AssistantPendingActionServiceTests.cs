@@ -26,11 +26,12 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var service = BuildService(store, catalog, write);
 
             var context = AssistantCoreLoopTestComposition.DefaultContext();
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
                 "conv-1",
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
-                new AssistantToolPreview { Summary = "Will write", DetailsJson = write.PreviewDetails },
+                toolPreview,
                 CancellationToken.None);
 
             var confirm = await service.ConfirmAndExecuteAsync(
@@ -52,11 +53,12 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var service = BuildService(store, catalog, write);
 
             var context = AssistantCoreLoopTestComposition.DefaultContext();
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
                 "conv-1",
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
-                new AssistantToolPreview { Summary = "Will write", DetailsJson = write.PreviewDetails },
+                toolPreview,
                 CancellationToken.None);
 
             var first = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token }, CancellationToken.None);
@@ -78,17 +80,17 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var clock = new FixedAssistantClock(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             var service = BuildService(store, catalog, write, clock);
 
-            var context = AssistantCoreLoopTestComposition.DefaultContext();
-            context.UtcNow = clock.UtcNow;
+            var context = AssistantCoreLoopTestComposition.DefaultContext() with { UtcNow = clock.UtcNow };
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
                 "conv-1",
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
-                new AssistantToolPreview { Summary = "Will write", DetailsJson = write.PreviewDetails },
+                toolPreview,
                 CancellationToken.None);
 
             clock.UtcNow = clock.UtcNow.AddMinutes(10);
-            context.UtcNow = clock.UtcNow;
+            context = context with { UtcNow = clock.UtcNow };
             var confirm = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token }, CancellationToken.None);
             Assert.IsFalse(confirm.Succeeded);
             Assert.AreEqual("already_used_or_expired", confirm.ErrorCode);
@@ -105,8 +107,10 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var settings = new FixedTenantSettingsProvider();
             var policy = new CatalogAllowListPolicy(new[] { write.Name });
             var auth = AssistantCoreLoopTestComposition.CreateAuthorization();
-            var gatekeeper = new AssistantToolGatekeeper(catalog, policy, new AssistantJsonSchemaValidator(), auth);
-            return new AssistantPendingActionService(store, catalog, gatekeeper, settings, new CollectingAuditSink(), clock);
+            var registry = new TestToolRegistry();
+            registry.Register(write, "Assets.Edit");
+            var gatekeeper = new AssistantToolGatekeeper(catalog, registry, policy, new AssistantJsonSchemaValidator(), auth);
+            return new AssistantPendingActionService(store, catalog, registry, gatekeeper, settings, new CollectingAuditSink(), clock);
         }
     }
 }

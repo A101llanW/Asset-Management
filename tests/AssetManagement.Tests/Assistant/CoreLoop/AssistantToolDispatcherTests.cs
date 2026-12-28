@@ -26,10 +26,13 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             _context = AssistantCoreLoopTestComposition.DefaultContext();
 
             _catalog = new TestToolCatalog();
-            var read = new StubReadTool { IsWrite = false };
+            var read = new StubReadTool();
             var write = new StubWriteTool();
             _catalog.Register(read);
             _catalog.Register(write);
+            var registry = new TestToolRegistry();
+            registry.Register(read, "Assets.View");
+            registry.Register(write, "Assets.Edit");
 
             _settings = new FixedTenantSettingsProvider { Settings = { Mode = AssistantMode.Write, AllowedRoleIds = new List<int> { 2 } } };
 
@@ -38,16 +41,17 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             _authorization.Setup(x => x.HasPermission("user-1", "Assets.Edit")).Returns(true);
 
             var policy = new CatalogAllowListPolicy(new[] { read.Name, write.Name });
-            var gatekeeper = new AssistantToolGatekeeper(_catalog, policy, new AssistantJsonSchemaValidator(), _authorization.Object);
+            var gatekeeper = new AssistantToolGatekeeper(_catalog, registry, policy, new AssistantJsonSchemaValidator(), _authorization.Object);
             var pending = new AssistantPendingActionService(
                 new InMemoryAssistantPendingActionStore(),
                 _catalog,
+                registry,
                 gatekeeper,
                 _settings,
                 new CollectingAuditSink(),
                 new FixedAssistantClock(System.DateTime.UtcNow));
 
-            _dispatcher = new AssistantToolDispatcher(_catalog, _settings, gatekeeper, pending);
+            _dispatcher = new AssistantToolDispatcher(_catalog, registry, _settings, gatekeeper, pending);
         }
 
         [Test]

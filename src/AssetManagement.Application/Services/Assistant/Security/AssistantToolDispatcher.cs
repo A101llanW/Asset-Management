@@ -34,7 +34,7 @@ namespace AssetManagement.Application.Services.Assistant.Security
             _redactor = redactor ?? new AssistantRedactor();
         }
 
-        public AssistantDispatchResult Execute(AssistantExecutionContext context, string toolName, string argumentsJson)
+        public AssistantToolSecurityResult Execute(AssistantExecutionContext context, string toolName, string argumentsJson)
         {
             if (context == null || context.OrganizationId <= 0 || string.IsNullOrWhiteSpace(context.UserId))
             {
@@ -75,6 +75,12 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return Blocked("forbidden", "Assistant is disabled for this company.");
             }
 
+            if (!AssistantRoleAllowList.IsRoleAllowed(tenantSettings.AllowedRoleIdsJson, context.RoleId))
+            {
+                WriteBlocked(context, toolName, "role_denied");
+                return Blocked("forbidden", "Your role cannot use the assistant.");
+            }
+
             if (AssistantDenyList.IsWriteTool(toolName)
                 && string.Equals(tenantSettings.Mode, AssistantTenantModes.ReadOnly, StringComparison.OrdinalIgnoreCase))
             {
@@ -107,7 +113,7 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return Blocked("forbidden", "You do not have permission for this action.");
             }
 
-            _audit.Append(new AssistantAuditEntry
+            _audit.Append(new AssistantAuditLogEntry
             {
                 OrganizationId = context.OrganizationId,
                 ActorUserId = context.UserId,
@@ -119,7 +125,7 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 ArgumentSummary = _redactor.Redact(toolName)
             });
 
-            return new AssistantDispatchResult
+            return new AssistantToolSecurityResult
             {
                 Ok = true,
                 Code = "not_implemented",
@@ -184,7 +190,7 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return;
             }
 
-            _audit.Append(new AssistantAuditEntry
+            _audit.Append(new AssistantAuditLogEntry
             {
                 OrganizationId = context.OrganizationId,
                 ActorUserId = context.UserId,
@@ -197,9 +203,9 @@ namespace AssetManagement.Application.Services.Assistant.Security
             });
         }
 
-        private static AssistantDispatchResult Blocked(string code, string summary)
+        private static AssistantToolSecurityResult Blocked(string code, string summary)
         {
-            return new AssistantDispatchResult
+            return new AssistantToolSecurityResult
             {
                 Ok = false,
                 Code = code,

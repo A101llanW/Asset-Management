@@ -4,23 +4,25 @@ using System.Threading.Tasks;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
-
 namespace AssetManagement.Application.Services.Assistant.Orchestration
 {
     public sealed class AssistantToolGatekeeper
     {
         private readonly IAssistantToolCatalog _catalog;
+        private readonly IAssistantToolRegistry _registry;
         private readonly IAssistantToolPolicy _policy;
         private readonly IAssistantToolSchemaValidator _schemaValidator;
         private readonly IAuthorizationService _authorization;
 
         public AssistantToolGatekeeper(
             IAssistantToolCatalog catalog,
+            IAssistantToolRegistry registry,
             IAssistantToolPolicy policy,
             IAssistantToolSchemaValidator schemaValidator,
             IAuthorizationService authorization)
         {
             _catalog = catalog;
+            _registry = registry;
             _policy = policy;
             _schemaValidator = schemaValidator;
             _authorization = authorization;
@@ -47,6 +49,12 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return Deny("not_allow_listed", "Tool is not on the allow list.");
             }
 
+            AssistantToolDescriptor descriptor;
+            if (!_registry.TryGet(call.Name, out descriptor))
+            {
+                return Deny("unknown_tool", "Unknown tool.");
+            }
+
             IAssistantTool tool;
             if (!_catalog.TryGet(call.Name, out tool))
             {
@@ -58,7 +66,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return Deny("mode_off", "Assistant is disabled for this tenant.");
             }
 
-            if (tool.IsWrite && mode == AssistantMode.ReadOnly)
+            if (AssistantToolInvoker.IsWriteKind(descriptor.Kind) && mode == AssistantMode.ReadOnly)
             {
                 return Deny("read_only", "Write tools are disabled in read-only mode.");
             }
@@ -75,12 +83,12 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             }
 
             string schemaError;
-            if (!_schemaValidator.TryValidate(tool.JsonSchema, call.ArgumentsJson, out schemaError))
+            if (!_schemaValidator.TryValidate(descriptor.ParametersJsonSchema, call.ArgumentsJson, out schemaError))
             {
                 return Deny("invalid_arguments", schemaError ?? "Arguments failed schema validation.");
             }
 
-            if (!_authorization.HasPermission(context.UserId, tool.PermissionCode))
+            if (!_authorization.HasPermission(context.UserId, descriptor.RequiredPermission))
             {
                 return Deny("missing_permission", "You do not have permission for this action.");
             }
@@ -92,22 +100,22 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             };
         }
 
-        public async Task<AssistantToolResult> ExecuteAsync(
+        public Task<AssistantToolResult> ExecuteAsync(
             IAssistantTool tool,
             AssistantExecutionContext context,
             string argumentsJson,
             CancellationToken cancellationToken)
         {
-            return await tool.ExecuteAsync(context, argumentsJson, cancellationToken).ConfigureAwait(false);
+            return AssistantToolInvoker.ExecuteAsync(tool, context, argumentsJson, context.IsConfirmed, cancellationToken);
         }
 
-        public async Task<AssistantToolPreview> PreviewAsync(
+        public Task<AssistantToolPreview> PreviewAsync(
             IAssistantTool tool,
             AssistantExecutionContext context,
             string argumentsJson,
             CancellationToken cancellationToken)
         {
-            return await tool.PreviewAsync(context, argumentsJson, cancellationToken).ConfigureAwait(false);
+            return AssistantToolInvoker.PreviewAsync(tool, context, argumentsJson, cancellationToken);
         }
 
         private static AssistantDispatchResult Deny(string code, string message)

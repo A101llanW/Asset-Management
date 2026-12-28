@@ -14,7 +14,7 @@ namespace AssetManagement.Application.Contracts.Assistant
 
         public bool Truncated { get; init; }
 
-        public bool Ok
+        public bool IsSuccess
         {
             get { return Code == AssistantToolResultCode.Ok; }
         }

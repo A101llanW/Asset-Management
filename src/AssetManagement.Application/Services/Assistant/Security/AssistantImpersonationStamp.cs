@@ -9,6 +9,11 @@ namespace AssetManagement.Application.Services.Assistant.Security
     {
         public const string None = "none";
 
+        public static string Normalize(string stamp)
+        {
+            return string.IsNullOrWhiteSpace(stamp) ? None : stamp.Trim();
+        }
+
         public static bool IsRequestActive(ImpersonationRequest request)
         {
             if (request == null)

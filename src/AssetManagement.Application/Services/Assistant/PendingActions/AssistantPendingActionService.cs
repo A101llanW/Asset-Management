@@ -4,17 +4,19 @@ using System.Threading.Tasks;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.Orchestration;
+using AssetManagement.Application.Services.Assistant.Security;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace AssetManagement.Application.Services.Assistant.PendingActions
 {
-    public sealed class AssistantPendingActionService : IAssistantPendingActionService
+    public sealed class AssistantPendingActionService : IAssistantConfirmActionService
     {
-        public static readonly TimeSpan PendingTtl = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan PendingTtl = TimeSpan.FromMinutes(10);
 
         private readonly IAssistantPendingActionStore _store;
         private readonly IAssistantToolCatalog _toolCatalog;
+        private readonly IAssistantToolRegistry _registry;
         private readonly AssistantToolGatekeeper _gatekeeper;
         private readonly IAssistantTenantSettingsProvider _tenantSettings;
         private readonly IAssistantAuditSink _audit;
@@ -23,6 +25,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
         public AssistantPendingActionService(
             IAssistantPendingActionStore store,
             IAssistantToolCatalog toolCatalog,
+            IAssistantToolRegistry registry,
             AssistantToolGatekeeper gatekeeper,
             IAssistantTenantSettingsProvider tenantSettings,
             IAssistantAuditSink audit,
@@ -30,6 +33,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
         {
             _store = store;
             _toolCatalog = toolCatalog;
+            _registry = registry;
             _gatekeeper = gatekeeper;
             _tenantSettings = tenantSettings;
             _audit = audit;
@@ -80,10 +84,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 UserId = context.UserId,
                 ImpersonatedByUserId = context.ImpersonatedByUserId,
                 ConversationId = conversationId,
-                Action = "Preview",
+                Action = "Allowed",
                 ToolName = call.Name,
                 PayloadSha256 = payloadSha256,
-                Outcome = "Pending"
+                Outcome = "Allowed"
             }, cancellationToken).ConfigureAwait(false);
 
             return new AssistantPendingPreview
@@ -104,6 +108,8 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             {
                 return Fail("invalid_token", "Confirmation token is required.");
             }
+
+            context = context with { IsConfirmed = true };
 
             byte[] tokenBytes;
             try
@@ -145,7 +151,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             }
 
             IAssistantTool tool;
-            if (!_toolCatalog.TryGet(pending.ToolName, out tool) || !tool.IsWrite)
+            AssistantToolDescriptor descriptor;
+            if (!_toolCatalog.TryGet(pending.ToolName, out tool)
+                || !_registry.TryGet(pending.ToolName, out descriptor)
+                || !AssistantToolInvoker.IsWriteKind(descriptor.Kind))
             {
                 await _store.MarkRejectedAsync(pending.Id, context.OrganizationId, "tool_missing", cancellationToken).ConfigureAwait(false);
                 return Fail("tool_unavailable", "The pending tool is no longer available.");
@@ -174,10 +183,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     UserId = context.UserId,
                     ImpersonatedByUserId = context.ImpersonatedByUserId,
                     ConversationId = request.ConversationId,
-                    Action = "Confirm",
+                    Action = "Blocked",
                     ToolName = pending.ToolName,
                     PayloadSha256 = pending.PayloadSha256,
-                    Outcome = "Denied:" + prepared.DenyCode
+                    Outcome = "Blocked"
                 }, cancellationToken).ConfigureAwait(false);
                 return Fail(prepared.DenyCode, prepared.DenyMessage);
             }
@@ -191,7 +200,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             }
 
             var executed = await _gatekeeper.ExecuteAsync(tool, context, pending.PayloadJson, cancellationToken).ConfigureAwait(false);
-            if (executed.Ok)
+            if (executed.IsSuccess)
             {
                 await _store.MarkExecutedAsync(pending.Id, context.OrganizationId, cancellationToken).ConfigureAwait(false);
                 await _audit.WriteAsync(new AssistantAuditEntry
@@ -200,22 +209,22 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     UserId = context.UserId,
                     ImpersonatedByUserId = context.ImpersonatedByUserId,
                     ConversationId = request.ConversationId,
-                    Action = "Execute",
+                    Action = "Confirmed",
                     ToolName = pending.ToolName,
                     PayloadSha256 = pending.PayloadSha256,
-                    Outcome = "Succeeded"
+                    Outcome = "Confirmed"
                 }, cancellationToken).ConfigureAwait(false);
                 return new AssistantConfirmResult { Succeeded = true, ToolResult = executed };
             }
 
-            await _store.MarkFailedAsync(pending.Id, context.OrganizationId, executed.ErrorMessage, cancellationToken).ConfigureAwait(false);
+            await _store.MarkFailedAsync(pending.Id, context.OrganizationId, executed.Message, cancellationToken).ConfigureAwait(false);
             await _audit.WriteAsync(new AssistantAuditEntry
             {
                 OrganizationId = context.OrganizationId,
                 UserId = context.UserId,
                 ImpersonatedByUserId = context.ImpersonatedByUserId,
                 ConversationId = request.ConversationId,
-                Action = "Execute",
+                Action = "Failed",
                 ToolName = pending.ToolName,
                 PayloadSha256 = pending.PayloadSha256,
                 Outcome = "Failed"
@@ -224,7 +233,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             {
                 Succeeded = false,
                 ErrorCode = "execute_failed",
-                ErrorMessage = executed.ErrorMessage ?? "Tool execution failed.",
+                ErrorMessage = executed.Message ?? "Tool execution failed.",
                 ToolResult = executed
             };
         }

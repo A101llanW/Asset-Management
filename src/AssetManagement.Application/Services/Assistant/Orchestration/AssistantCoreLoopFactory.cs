@@ -3,6 +3,7 @@ using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.Ollama;
 using AssetManagement.Application.Services.Assistant.PendingActions;
+using AssetManagement.Application.Services.Assistant.Registry;
 
 namespace AssetManagement.Application.Services.Assistant.Orchestration
 {
@@ -14,6 +15,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IModelRouter modelRouter,
             IOllamaChatClient ollama,
             IAssistantToolCatalog toolCatalog,
+            IAssistantToolRegistry toolRegistry,
             IAssistantToolPolicy toolPolicy,
             IAssistantToolSchemaValidator schemaValidator,
             IAuthorizationService authorization,
@@ -23,15 +25,17 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IAssistantClock clock,
             OllamaOptions ollamaOptions)
         {
-            var gatekeeper = new AssistantToolGatekeeper(toolCatalog, toolPolicy, schemaValidator, authorization);
+            var registry = toolRegistry ?? new AssistantToolRegistry();
+            var gatekeeper = new AssistantToolGatekeeper(toolCatalog, registry, toolPolicy, schemaValidator, authorization);
             var pendingActions = new AssistantPendingActionService(
                 pendingStore,
                 toolCatalog,
+                registry,
                 gatekeeper,
                 tenantSettings,
                 audit,
                 clock);
-            var dispatcher = new AssistantToolDispatcher(toolCatalog, tenantSettings, gatekeeper, pendingActions);
+            var dispatcher = new AssistantToolDispatcher(toolCatalog, registry, tenantSettings, gatekeeper, pendingActions);
             return new AssistantOrchestrator(
                 contextFactory,
                 tenantSettings,

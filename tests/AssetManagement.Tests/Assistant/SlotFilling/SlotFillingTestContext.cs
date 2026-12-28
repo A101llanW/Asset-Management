@@ -28,22 +28,29 @@ namespace AssetManagement.Tests.Assistant.SlotFilling
             Authorization = authorization ?? new FakeAuthorizationService("Departments.Create", "Assets.Create");
             ReferenceCache = new FakeReferenceDataCache();
             UserService = new FakeUserService();
+            Context = AssistantExecutionContext.FromServer(
+                "user-a",
+                1,
+                null,
+                true,
+                false,
+                false,
+                "corr-1",
+                false,
+                null,
+                DateTime.UtcNow,
+                "test");
             DepartmentService = new DepartmentService(
                 UnitOfWork,
                 DepartmentScope,
                 ReferenceCache,
-                OrganizationScope);
+                OrganizationScope,
+                currentUser: new FakeCurrentUserContext(Context.UserId),
+                authorizationService: Authorization);
             AssetService = TestServiceFactory.CreateAssetService(UnitOfWork, DepartmentScope, UserService);
             SchemaRegistry = new ToolSlotSchemaRegistry();
             Store = new InMemoryAssistantSlotStateStore();
             RebuildServices();
-            Context = new AssistantExecutionContext
-            {
-                OrganizationId = 1,
-                UserId = "user-a",
-                TenantSlug = "test",
-                CorrelationId = "corr-1"
-            };
             ConversationId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         }
 

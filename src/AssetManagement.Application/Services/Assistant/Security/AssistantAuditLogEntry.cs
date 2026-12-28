@@ -2,7 +2,7 @@ using System;
 
 namespace AssetManagement.Application.Services.Assistant.Security
 {
-    public sealed class AssistantAuditEntry
+    public sealed class AssistantAuditLogEntry
     {
         public int OrganizationId { get; set; }
 

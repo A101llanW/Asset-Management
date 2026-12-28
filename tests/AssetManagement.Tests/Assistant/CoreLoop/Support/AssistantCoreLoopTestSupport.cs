@@ -9,6 +9,8 @@ using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.Ollama;
 using AssetManagement.Application.Services.Assistant.Orchestration;
+using AssetManagement.Application.Services.Assistant.Registry;
+using AssetManagement.Application.Services.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.PendingActions;
 using Moq;
 
@@ -107,49 +109,105 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
     {
         public string Name { get; set; } = "read.echo";
 
-        public bool IsWrite { get; set; }
+        public string Description { get; set; } = "Echo read tool";
 
-        public string PermissionCode { get; set; } = "Assets.View";
+        public AssistantToolKind Kind { get; set; } = AssistantToolKind.Read;
 
-        public string JsonSchema { get; set; } = "{}";
+        public string ParametersJsonSchema { get; set; } = "{}";
 
         public int ExecuteCount { get; private set; }
 
-        public Task<AssistantToolPreview> PreviewAsync(AssistantExecutionContext context, string argumentsJson, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new AssistantToolPreview { Summary = "preview", DetailsJson = argumentsJson });
-        }
-
-        public Task<AssistantToolResult> ExecuteAsync(AssistantExecutionContext context, string argumentsJson, CancellationToken cancellationToken)
+        public AssistantToolResult Execute(AssistantExecutionContext context, string argumentsJson)
         {
             ExecuteCount++;
-            return Task.FromResult(new AssistantToolResult { Ok = true, ResultJson = argumentsJson });
+            return AssistantToolResult.Ok(argumentsJson);
         }
     }
 
-    internal sealed class StubWriteTool : IAssistantTool
+    internal sealed class StubWriteTool : IAssistantWriteTool
     {
         public string Name { get; set; } = "write.sample";
 
-        public bool IsWrite { get { return true; } }
+        public string Description { get; set; } = "Sample write tool";
 
-        public string PermissionCode { get; set; } = "Assets.Edit";
+        public AssistantToolKind Kind
+        {
+            get { return AssistantToolKind.Write; }
+        }
 
-        public string JsonSchema { get; set; } = "{}";
+        public string ParametersJsonSchema { get; set; } = "{}";
 
         public int ExecuteCount { get; private set; }
 
         public string PreviewDetails { get; set; } = "{\"action\":\"write\"}";
 
-        public Task<AssistantToolPreview> PreviewAsync(AssistantExecutionContext context, string argumentsJson, CancellationToken cancellationToken)
+        public AssistantToolResult Preview(AssistantExecutionContext context, string argumentsJson)
         {
-            return Task.FromResult(new AssistantToolPreview { Summary = "Will write", DetailsJson = PreviewDetails });
+            return AssistantToolResult.Confirm(new AssistantWritePreview
+            {
+                ToolName = Name,
+                SummaryLines = new[] { "Will write" }
+            });
         }
 
-        public Task<AssistantToolResult> ExecuteAsync(AssistantExecutionContext context, string argumentsJson, CancellationToken cancellationToken)
+        public AssistantToolResult ExecuteConfirmed(AssistantExecutionContext context, string argumentsJson)
         {
             ExecuteCount++;
-            return Task.FromResult(new AssistantToolResult { Ok = true, ResultJson = "{\"written\":true}" });
+            return AssistantToolResult.Ok("{\"written\":true}");
+        }
+
+        public AssistantToolResult Execute(AssistantExecutionContext context, string argumentsJson)
+        {
+            return Preview(context, argumentsJson);
+        }
+    }
+
+    internal sealed class TestToolRegistry : IAssistantToolRegistry
+    {
+        private readonly Dictionary<string, AssistantToolDescriptor> _descriptors =
+            new Dictionary<string, AssistantToolDescriptor>(StringComparer.OrdinalIgnoreCase);
+
+        public IReadOnlyList<string> AllowedToolNames
+        {
+            get { return new List<string>(_descriptors.Keys); }
+        }
+
+        public void Register(IAssistantTool tool, string permission)
+        {
+            _descriptors[tool.Name] = new AssistantToolDescriptor
+            {
+                Name = tool.Name,
+                Description = tool.Description,
+                Kind = tool.Kind,
+                RequiredPermission = permission,
+                ParametersJsonSchema = tool.ParametersJsonSchema
+            };
+        }
+
+        public bool IsAllowed(string toolName)
+        {
+            return _descriptors.ContainsKey(toolName);
+        }
+
+        public bool TryGet(string toolName, out AssistantToolDescriptor descriptor)
+        {
+            return _descriptors.TryGetValue(toolName, out descriptor);
+        }
+
+        public AssistantToolResult ValidateArguments(string toolName, string argumentsJson)
+        {
+            AssistantToolDescriptor descriptor;
+            if (!TryGet(toolName, out descriptor))
+            {
+                return AssistantToolResult.Fail(AssistantToolResultCode.Invalid, "Unknown tool.");
+            }
+
+            return AssistantToolSchemaValidator.Validate(descriptor.ParametersJsonSchema, argumentsJson);
+        }
+
+        public string ExportOllamaToolsJson()
+        {
+            return "[]";
         }
     }
 
@@ -175,7 +233,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
                 return new IAssistantTool[0];
             }
 
-            return _tools.Values.Where(t => !t.IsWrite || mode == AssistantMode.Write).ToList();
+            return _tools.Values.Where(t => t.Kind != AssistantToolKind.Write && t.Kind != AssistantToolKind.MultiStep || mode == AssistantMode.Write).ToList();
         }
     }
 
@@ -227,7 +285,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
                 OrganizationId = 1,
                 TenantSlug = "nanosoft",
                 RoleId = roleId,
-                TenantMode = AssistantMode.Write,
+                TenantMode = AssistantTenantModes.Write,
                 ImpersonationStamp = AssistantImpersonationStamp.None,
                 BypassDepartmentScope = true,
                 DenyDepartmentScope = false,
@@ -237,25 +295,47 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
             };
         }
 
+        public static TestToolRegistry BuildRegistry(TestToolCatalog catalog, params (IAssistantTool tool, string permission)[] extras)
+        {
+            var registry = new TestToolRegistry();
+            foreach (var tool in catalog.ListForMode(AssistantMode.Write, true))
+            {
+                var permission = tool.Kind == AssistantToolKind.Write ? "Assets.Edit" : "Assets.View";
+                registry.Register(tool, permission);
+            }
+
+            if (extras != null)
+            {
+                foreach (var pair in extras)
+                {
+                    registry.Register(pair.tool, pair.permission);
+                }
+            }
+
+            return registry;
+        }
+
         public static IAssistantOrchestrator CreateOrchestrator(
             IAssistantContextFactory contextFactory,
             FixedTenantSettingsProvider settings,
             IOllamaChatClient ollama,
             TestToolCatalog catalog,
             IAssistantToolPolicy policy,
-            IAssistantPendingActionStore store,
+            AssetManagement.Application.Services.Assistant.PendingActions.IAssistantPendingActionStore store,
             CollectingAuditSink audit,
             FixedAssistantClock clock,
             OllamaOptions options,
             IAuthorizationService authorization = null)
         {
             var schema = new AssistantJsonSchemaValidator();
+            var registry = BuildRegistry(catalog);
             return AssistantCoreLoopFactory.Create(
                 contextFactory,
                 settings,
                 new ModelRouter(options),
                 ollama,
                 catalog,
+                registry,
                 policy,
                 schema,
                 authorization ?? CreateAuthorization(),

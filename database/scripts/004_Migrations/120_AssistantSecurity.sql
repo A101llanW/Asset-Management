@@ -107,6 +107,16 @@ BEGIN
         ON [dbo].[AssistantPendingAction] ([OrganizationId], [ConversationId]);
 END
 
+IF COL_LENGTH(N'[dbo].[AssistantPendingAction]', N'PreviewJson') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[AssistantPendingAction] ADD [PreviewJson] NVARCHAR(MAX) NULL;
+END
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_AssistantPendingAction_TokenHash' AND object_id = OBJECT_ID(N'[dbo].[AssistantPendingAction]'))
+BEGIN
+    CREATE UNIQUE INDEX [UQ_AssistantPendingAction_TokenHash] ON [dbo].[AssistantPendingAction] ([TokenHash]);
+END
+
 IF OBJECT_ID(N'[dbo].[AssistantAuditLog]', N'U') IS NULL
 BEGIN
     CREATE TABLE [dbo].[AssistantAuditLog] (
