@@ -68,6 +68,19 @@ namespace AssetManagement.Application.Services.Assistant.Security
                 return Blocked("forbidden", "Tool arguments are not allowed.");
             }
 
+            string assetErrorCode;
+            string assetSummary;
+            if (!AssistantAssetArgumentGuard.TryValidateScopedAsset(
+                _unitOfWork,
+                context.OrganizationId,
+                argumentsJson,
+                out assetErrorCode,
+                out assetSummary))
+            {
+                WriteBlocked(context, toolName, assetErrorCode);
+                return Blocked(assetErrorCode ?? "forbidden", assetSummary ?? "Asset was not found.");
+            }
+
             var tenantSettings = _settings.GetOrOff(context.OrganizationId);
             if (string.Equals(tenantSettings.Mode, AssistantTenantModes.Off, StringComparison.OrdinalIgnoreCase))
             {

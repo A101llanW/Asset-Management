@@ -3,10 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace AssetManagement.Application.Services.Assistant.Ollama
 {
-    internal static class OllamaFailureSanitizer
+    public static class OllamaFailureSanitizer
     {
         private static readonly Regex SecretPattern = new Regex(
             @"(api[_-]?key|password|token|authorization|bearer)\s*[:=]\s*\S+",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex ConnectionStringPattern = new Regex(
+            @"(Server|Data Source|Password|Pwd|User ID)\s*=\s*[^;]+",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public static OllamaUnreachableException Unreachable(string publicMessage)
@@ -27,7 +31,8 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
                 return text;
             }
 
-            return SecretPattern.Replace(text, "$1=[redacted]");
+            var redacted = SecretPattern.Replace(text, "$1=[redacted]");
+            return ConnectionStringPattern.Replace(redacted, "$1=[redacted]");
         }
     }
 }

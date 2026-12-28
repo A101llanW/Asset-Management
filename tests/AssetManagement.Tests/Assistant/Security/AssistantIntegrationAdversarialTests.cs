@@ -20,7 +20,41 @@ namespace AssetManagement.Tests.Assistant.Security
     public class AssistantIntegrationAdversarialTests
     {
         [Test]
-        public void T1_CrossTenantOrganizationId_InArguments_IsBlockedBySecurityDispatcher()
+        public void T1_CrossTenantAssetId_Lookup_IsDeniedAsNotFound()
+        {
+            var uow = new FakeUnitOfWork();
+            uow.Seed(new TenantAssistantSettings
+            {
+                OrganizationId = 1,
+                Mode = AssistantTenantModes.ReadOnly,
+                AllowedRoleIdsJson = "[1]",
+                MaxTurnsPerHour = 30,
+                MaxWritesPerDay = 10,
+                MaxTurnsPerDay = 200
+            });
+            uow.Seed(new Asset
+            {
+                Id = 99,
+                OrganizationId = 2,
+                AssetTag = "OTHER-ORG",
+                IsActive = true,
+                DepartmentId = 1,
+                CategoryId = 1,
+                AssetTypeId = 1,
+                SupplierId = 1,
+                CurrentStatus = AssetManagement.Domain.Enums.AssetStatus.InStore,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            var dispatcher = BuildSecurityDispatcher(uow);
+            var result = dispatcher.Execute(Context(1), "asset_get", "{\"assetId\":99}");
+            Assert.IsFalse(result.Ok);
+            Assert.AreEqual("not_found", result.Code);
+            StringAssert.Contains("not found", result.Summary.ToLowerInvariant());
+        }
+
+        [Test]
+        public void T18_ModelSuppliedOrganizationId_InArguments_IsBlockedBySecurityDispatcher()
         {
             var dispatcher = BuildSecurityDispatcher();
             var result = dispatcher.Execute(Context(1), "asset_get", "{\"organizationId\":99,\"assetId\":1}");
@@ -133,7 +167,7 @@ namespace AssetManagement.Tests.Assistant.Security
             catalog.Register(write);
             var registry = new TestToolRegistry();
             registry.Register(write, "Assets.Assign");
-            var auth = new PermissionToggleAuthorization("Assets.Edit", allow: true);
+            var auth = new PermissionToggleAuthorization("Assets.Assign", allow: true);
             var gatekeeper = new AssistantToolGatekeeper(
                 catalog,
                 registry,
@@ -159,6 +193,7 @@ namespace AssetManagement.Tests.Assistant.Security
                 CancellationToken.None);
 
             auth.Allow = false;
+            Assert.IsTrue(preview.Token != null);
             var confirm = await service.ConfirmAndExecuteAsync(
                 context,
                 new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
@@ -358,9 +393,9 @@ namespace AssetManagement.Tests.Assistant.Security
             return new TenantAssistantSettingsReader(uow);
         }
 
-        private static AssetManagement.Application.Services.Assistant.Security.AssistantToolDispatcher BuildSecurityDispatcher()
+        private static AssetManagement.Application.Services.Assistant.Security.AssistantToolDispatcher BuildSecurityDispatcher(FakeUnitOfWork uow = null)
         {
-            var uow = new FakeUnitOfWork();
+            uow = uow ?? new FakeUnitOfWork();
             uow.Seed(new TenantAssistantSettings
             {
                 OrganizationId = 1,

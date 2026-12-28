@@ -3,6 +3,7 @@ using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Services.Assistant.Security;
 using AssetManagement.Domain.Entities;
+using AssetManagement.Domain.Enums;
 using AssetManagement.Tests.Helpers;
 using Moq;
 using NUnit.Framework;
@@ -34,6 +35,19 @@ namespace AssetManagement.Tests.Assistant.Security
         {
             var uow = new FakeUnitOfWork();
             uow.Seed(Settings(1, AssistantTenantModes.ReadOnly));
+            uow.Seed(new Asset
+            {
+                Id = 1,
+                OrganizationId = 1,
+                AssetTag = "ORG1-1",
+                IsActive = true,
+                DepartmentId = 1,
+                CategoryId = 1,
+                AssetTypeId = 1,
+                SupplierId = 1,
+                CurrentStatus = AssetManagement.Domain.Enums.AssetStatus.InStore,
+                CreatedAt = System.DateTime.UtcNow
+            });
             var dispatcher = BuildDispatcher(uow);
             var result = dispatcher.Execute(Context(1), "asset_assign", "{\"assetId\":1}");
             Assert.IsFalse(result.Ok);
