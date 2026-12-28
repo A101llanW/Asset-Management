@@ -523,7 +523,8 @@ namespace AssetManagement.Tests.Requisitions
                 outbox,
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
         }
 
         private sealed class CapturingOutbox : IOutboxWriter

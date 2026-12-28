@@ -52,7 +52,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.SubmitCompleted(unitOfWork, new PurchaseRequestCreateVm
             {
@@ -105,7 +106,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.SubmitCompleted(unitOfWork, new PurchaseRequestCreateVm
             {
@@ -159,7 +161,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             // Current behaviour (DepartmentScopeService.EnsureCanCreateForRequisitionTarget): a department-scoped user
             // without Purchases.CreateForAnyDepartment may only target their own department, not a child of it.
@@ -213,7 +216,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             Assert.Throws<BusinessException>(() => service.Submit(new PurchaseRequestCreateVm
             {

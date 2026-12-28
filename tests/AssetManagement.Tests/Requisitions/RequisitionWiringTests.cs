@@ -108,7 +108,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var requiredDate = DateTime.UtcNow.Date.AddDays(14);
             var id = service.SubmitCompleted(unitOfWork, new PurchaseRequestCreateVm
@@ -148,7 +149,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             Assert.Throws<BusinessException>(() => service.Submit(new PurchaseRequestCreateVm
             {
@@ -196,7 +198,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.Submit(new PurchaseRequestCreateVm
             {
@@ -247,7 +250,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.Submit(new PurchaseRequestCreateVm
             {
@@ -284,7 +288,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.SubmitCompleted(unitOfWork, new PurchaseRequestCreateVm
             {
@@ -349,7 +354,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             var id = service.SubmitCompleted(unitOfWork, new PurchaseRequestCreateVm
             {
@@ -378,7 +384,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(unitOfWork, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
 
             Assert.Throws<BusinessException>(() => service.Submit(new PurchaseRequestCreateVm
             {

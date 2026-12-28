@@ -497,6 +497,8 @@ namespace AssetManagement.Application.Services
                 throw new BusinessException("Asset details are required.");
             }
 
+            EnsureAssetCreateAuthorized();
+
             // Server-side name guard (never trust the form): trimmed, not blank, within AssetNameRules.MaxLength.
             model.AssetName = AssetNameRules.EnsureValid(model.AssetName);
             model.AcquisitionCost = EnsureValidOwnPrice(model.AcquisitionCost);
@@ -1169,6 +1171,11 @@ namespace AssetManagement.Application.Services
 
         public void RequestDisposal(AssetDisposalRequestVm model, string requestedByUserId)
         {
+            RequestDisposal(model, requestedByUserId, true);
+        }
+
+        public void RequestDisposal(AssetDisposalRequestVm model, string requestedByUserId, bool allowImmediateWriteOff)
+        {
             EnsureDisposalRequestInput(model, requestedByUserId);
             var asset = _unitOfWork.Repository<Asset>().GetById(model.AssetId);
             if (asset == null || !asset.IsActive)
@@ -1176,12 +1183,30 @@ namespace AssetManagement.Application.Services
                 throw new BusinessException("Asset not found.");
             }
 
+            if (_authorizationService == null
+                || !_authorizationService.HasPermission(requestedByUserId, "Assets.Dispose"))
+            {
+                throw new BusinessException("You do not have permission to request asset disposal.");
+            }
+
+            if (_departmentScope == null)
+            {
+                throw new BusinessException("Asset is outside your department scope.");
+            }
+
+            _departmentScope.EnsureCanAccessAsset(asset);
+
             _workflowGuard.EnsureNoBlockingWorkflow(model.AssetId);
             EnsureCanRequestDisposal(asset, model.AssetId);
             var approvalConfig = ApprovalWorkflowHelper.GetAssetProcessConfiguration(_unitOfWork, asset, ApprovalProcessCodes.Disposal);
 
             if (!approvalConfig.UsesApproval)
             {
+                if (!allowImmediateWriteOff)
+                {
+                    throw new BusinessException("This company completes disposal immediately. Use the asset disposal screen.");
+                }
+
                 CompleteDisposalWithoutApproval(asset, model, requestedByUserId);
                 return;
             }
@@ -1604,6 +1629,17 @@ namespace AssetManagement.Application.Services
             if (string.IsNullOrWhiteSpace(approvedByUserId))
             {
                 throw new BusinessException("Approver user is required.");
+            }
+        }
+
+        private void EnsureAssetCreateAuthorized()
+        {
+            var actorUserId = _currentUser == null ? null : _currentUser.UserId;
+            if (_authorizationService == null
+                || string.IsNullOrWhiteSpace(actorUserId)
+                || !_authorizationService.HasPermission(actorUserId, "Assets.Create"))
+            {
+                throw new BusinessException("You do not have permission to create assets.");
             }
         }
 

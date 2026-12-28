@@ -28,6 +28,8 @@ namespace AssetManagement.Application.Services
         private readonly IOrganizationScopeService _organizationScope;
         private readonly IAuditWriter _auditWriter;
         private readonly IAssetTagSequenceStore _tagSequenceStore;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IAuthorizationService _authorizationService;
 
         public DepartmentService(
             IUnitOfWork unitOfWork,
@@ -35,7 +37,9 @@ namespace AssetManagement.Application.Services
             IReferenceDataCache referenceDataCache,
             IOrganizationScopeService organizationScope,
             IAuditWriter auditWriter = null,
-            IAssetTagSequenceStore tagSequenceStore = null)
+            IAssetTagSequenceStore tagSequenceStore = null,
+            ICurrentUserContext currentUser = null,
+            IAuthorizationService authorizationService = null)
         {
             _tagSequenceStore = tagSequenceStore;
             _unitOfWork = unitOfWork;
@@ -43,6 +47,8 @@ namespace AssetManagement.Application.Services
             _referenceDataCache = referenceDataCache;
             _organizationScope = organizationScope;
             _auditWriter = auditWriter;
+            _currentUser = currentUser;
+            _authorizationService = authorizationService;
         }
 
         public IEnumerable<DepartmentVm> GetAll()
@@ -260,6 +266,7 @@ namespace AssetManagement.Application.Services
 
         public int Create(DepartmentVm model)
         {
+            EnsureDepartmentCreateAuthorized();
             var createOrganizationId = _organizationScope == null ? null : _organizationScope.GetCurrentOrganizationId();
             if (createOrganizationId.HasValue && model != null)
             {
@@ -286,6 +293,8 @@ namespace AssetManagement.Application.Services
             {
                 throw new BusinessException("Department details are required.");
             }
+
+            EnsureDepartmentCreateAuthorized();
 
             EnforceLockedParent(model);
 
@@ -1593,6 +1602,17 @@ namespace AssetManagement.Application.Services
             {
                 // Show the effective source, e.g. "Inherit - from Sub: X | ..." / "Inherit - from Dept: Y | ...".
                 model.EffectiveRequisitionFlowSummary = detailed.InheritSourceDisplay + " | " + stageSummary;
+            }
+        }
+
+        private void EnsureDepartmentCreateAuthorized()
+        {
+            var userId = _currentUser == null ? null : _currentUser.UserId;
+            if (_authorizationService == null
+                || string.IsNullOrWhiteSpace(userId)
+                || !_authorizationService.HasPermission(userId, "Departments.Create"))
+            {
+                throw new BusinessException("You do not have permission to create departments.");
             }
         }
     }

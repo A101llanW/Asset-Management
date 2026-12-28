@@ -229,7 +229,8 @@ namespace AssetManagement.Tests.Security
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(uow, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
         }
 
         private static PurchaseRequestCreateVm RoomForm(int departmentId)

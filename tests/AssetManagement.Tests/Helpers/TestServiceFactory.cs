@@ -75,7 +75,10 @@ namespace AssetManagement.Tests.Helpers
                 unitOfWork,
                 new NoOpAuditWriter(),
                 users ?? new FakeUserService(),
-                new NoOpWorkflowGuard());
+                new NoOpWorkflowGuard(),
+                new FakeCurrentUserContext("test-user"),
+                new NoOpAuthorizationService(),
+                new NoOpDepartmentScopeService());
         }
 
         public static MaintenanceService CreateMaintenanceService(

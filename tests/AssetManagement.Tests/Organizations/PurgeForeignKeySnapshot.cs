@@ -164,6 +164,17 @@ namespace AssetManagement.Tests.Organizations
             new ForeignKeyEdge("FK_OrganizationSection_DeputyUser", "OrganizationSection", "DeputyHeadUserId", "Users", "NO_ACTION"),
             new ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "SectionId", "OrganizationSection", "NO_ACTION"),
             new ForeignKeyEdge("FK_Department_OrganizationSection", "Department", "OrganizationId", "OrganizationSection", "NO_ACTION"),
+
+            // Migration 120: assistant security (purge children before Organization / Users).
+            new ForeignKeyEdge("FK_TenantAssistantSettings_Organization", "TenantAssistantSettings", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantConversation_Organization", "AssistantConversation", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantConversation_User", "AssistantConversation", "UserId", "Users", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantMessage_Organization", "AssistantMessage", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantMessage_Conversation", "AssistantMessage", "ConversationId", "AssistantConversation", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantPendingAction_Organization", "AssistantPendingAction", "OrganizationId", "Organization", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantPendingAction_User", "AssistantPendingAction", "UserId", "Users", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantPendingAction_Conversation", "AssistantPendingAction", "ConversationId", "AssistantConversation", "NO_ACTION"),
+            new ForeignKeyEdge("FK_AssistantAuditLog_Organization", "AssistantAuditLog", "OrganizationId", "Organization", "NO_ACTION"),
         };
     }
 }

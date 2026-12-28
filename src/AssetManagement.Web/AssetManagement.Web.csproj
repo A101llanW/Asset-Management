@@ -336,7 +336,10 @@
     <Content Include="Content\fonts\OFL-Outfit.txt" />
     <Content Include="Scripts\bootstrap.bundle.min.js" />
     <Content Include="Scripts\jquery-3.7.1.min.js" />
+    <Content Include="Scripts\app\help-bot-boot.js" />
+    <Content Include="Scripts\app\help-bot-runtime.js" />
     <Content Include="Scripts\app\help-bot.js" />
+    <Content Include="Content\css\help-bot.css" />
     <Content Include="Scripts\app\help-videos-upload.js" />
     <Content Include="Scripts\app\permissions.js" />
     <Content Include="Scripts\app\role-template-save-modal.js" />

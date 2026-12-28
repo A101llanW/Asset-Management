@@ -314,7 +314,7 @@ namespace AssetManagement.Tests.Helpers
         private readonly bool _platformAdmin;
 
         public FakeOrganizationScopeService(
-            int organizationId = 1,
+            int? organizationId = 1,
             bool companyAdmin = true,
             bool impersonating = false,
             bool platformAdmin = false)
