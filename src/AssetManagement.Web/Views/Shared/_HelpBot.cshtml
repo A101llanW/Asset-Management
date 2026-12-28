@@ -2,10 +2,22 @@
 @using AssetManagement.Web.Helpers
 @if (Request.IsAuthenticated && ProcessAssistantConfig.IsEnabled)
 {
+    var helpBotBootVersion = System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/help-bot-boot.js")).Ticks;
+    var helpBotRuntimeVersion = System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/help-bot-runtime.js")).Ticks;
+    var helpBotGuideVersion = System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/help-bot.js")).Ticks;
+    var helpBotCssVersion = System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/help-bot.css")).Ticks;
     <div id="amHelpBot"
          class="am-helpbot"
          data-current-controller="@ViewContext.RouteData.Values["controller"]"
          data-current-action="@ViewContext.RouteData.Values["action"]"
+         data-assistant-mode="static"
+         data-assistant-stream-url=""
+         data-assistant-confirm-url=""
+         data-assistant-cancel-url=""
+         data-boot-src="@Url.Content("~/Scripts/app/help-bot-boot.js")?v=@helpBotBootVersion"
+         data-runtime-src="@Url.Content("~/Scripts/app/help-bot-runtime.js")?v=@helpBotRuntimeVersion"
+         data-guide-src="@Url.Content("~/Scripts/app/help-bot.js")?v=@helpBotGuideVersion"
+         data-css-href="@Url.Content("~/Content/css/help-bot.css")?v=@helpBotCssVersion"
          data-dashboard-url="@Url.Action("Index", "Dashboard")"
          data-assets-url="@Url.Action("Index", "Assets")"
          data-assets-create-url="@Url.Action("Create", "Assets")"
@@ -40,9 +52,13 @@
                     <span class="am-helpbot-kicker">System guide</span>
                     <h2>Process Assistant</h2>
                 </div>
-                <button type="button" id="amHelpBotClose" class="am-helpbot-close" aria-label="Close assistant">&times;</button>
+                <div class="am-helpbot-header-actions">
+                    <button type="button" id="amHelpBotStop" class="am-helpbot-stop" aria-label="Stop response">Stop</button>
+                    <button type="button" id="amHelpBotClose" class="am-helpbot-close" aria-label="Close assistant">&times;</button>
+                </div>
             </header>
 
+            <div id="amHelpBotStatus" class="am-helpbot-status" aria-live="polite"></div>
             <div id="amHelpBotMessages" class="am-helpbot-messages">
                 <article class="am-helpbot-message am-helpbot-message-bot">
                     <p>I can help users navigate the module and understand the actual system processes.</p>
@@ -79,10 +95,12 @@
             </div>
 
             <form id="amHelpBotForm" class="am-helpbot-form" autocomplete="off">
+                @Html.AntiForgeryToken()
                 <label class="visually-hidden" for="amHelpBotInput">Ask the process assistant</label>
                 <input type="text" id="amHelpBotInput" class="form-control" placeholder="Ask about a system process" />
                 <button type="submit" class="btn btn-primary">Send</button>
             </form>
         </section>
     </div>
+    <script src="@Url.Content("~/Scripts/app/help-bot-boot.js")?v=@helpBotBootVersion"></script>
 }
