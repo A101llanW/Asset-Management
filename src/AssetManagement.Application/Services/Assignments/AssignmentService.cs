@@ -189,8 +189,9 @@ namespace AssetManagement.Application.Services
             // Cross-department recipient with no explicit Move/Keep choice: keep the current department (see ResolveEffectiveDepartmentId).
 
             // Validate person against the selected/teacher department on the form.
-            EnsureUserBelongsToDepartment(toUserId, model.ToDepartmentId);
-            EnsureUserBelongsToDepartment(receivedById, model.ToDepartmentId);
+            var allowOrgLevelCustodian = model.AllowOrgLevelCustodianForBatchAssign;
+            EnsureUserBelongsToDepartment(toUserId, model.ToDepartmentId, allowOrgLevelCustodian);
+            EnsureUserBelongsToDepartment(receivedById, model.ToDepartmentId, false);
 
             // rel1009h: a pool into a sub-department/department follows Move/Keep too (Keep = no silent move).
             var targetDepartment = model.ToDepartmentId.HasValue
@@ -326,14 +327,16 @@ namespace AssetManagement.Application.Services
                     {
                         AssetId = item.AssetId,
                         ToUserId = isPoolRow ? null : item.ToUserId,
-                        // Recipient's own department, so a cross-department custodian follows the page's Move/Keep choice.
-                        ToDepartmentId = request.ToDepartmentId ?? (recipient != null ? recipient.DepartmentId : null) ?? asset.DepartmentId,
+                        ToDepartmentId = isPoolRow
+                            ? (request.ToDepartmentId ?? asset.DepartmentId)
+                            : ResolveBatchAssignToDepartmentId(request.ToDepartmentId, recipient, asset.DepartmentId),
                         DepartmentDisposition = request.DepartmentDisposition,
                         HandedOverById = request.HandedOverById,
                         AssignmentType = (isPoolRow ? AssignmentType.DepartmentPool : AssignmentType.Permanent).ToString(),
                         AssignedDate = DateTime.UtcNow,
                         ConditionBeforeHandover = asset.Condition.ToString(),
-                        HandoverNotes = request.HandoverNotes
+                        HandoverNotes = request.HandoverNotes,
+                        AllowOrgLevelCustodianForBatchAssign = !isPoolRow
                     };
 
                     _unitOfWork.ExecuteInTransaction(() => { assignment = AssignWithoutSave(model); });
@@ -379,7 +382,36 @@ namespace AssetManagement.Application.Services
             return asset?.AssetTag;
         }
 
+        /// <summary>
+        /// Batch assign: when the page department is blank, org-level custodians keep the asset's
+        /// department (null selected department skips membership check; Keep is the default).
+        /// </summary>
+        private static int? ResolveBatchAssignToDepartmentId(int? requestDepartmentId, UserVm recipient, int? assetDepartmentId)
+        {
+            if (requestDepartmentId.HasValue)
+            {
+                return requestDepartmentId;
+            }
+
+            if (recipient != null && recipient.DepartmentId.HasValue)
+            {
+                return recipient.DepartmentId;
+            }
+
+            if (recipient != null && !recipient.DepartmentId.HasValue)
+            {
+                return null;
+            }
+
+            return assetDepartmentId;
+        }
+
         private void EnsureUserBelongsToDepartment(string userId, int? departmentId)
+        {
+            EnsureUserBelongsToDepartment(userId, departmentId, false);
+        }
+
+        private void EnsureUserBelongsToDepartment(string userId, int? departmentId, bool allowOrgLevelCustodianForBatchAssign)
         {
             if (string.IsNullOrWhiteSpace(userId) || !departmentId.HasValue)
             {
@@ -390,6 +422,11 @@ namespace AssetManagement.Application.Services
             if (user == null || !user.IsActive)
             {
                 throw new BusinessException("Selected user was not found or is inactive.");
+            }
+
+            if (!user.DepartmentId.HasValue && allowOrgLevelCustodianForBatchAssign)
+            {
+                return;
             }
 
             if (!user.DepartmentId.HasValue || user.DepartmentId.Value != departmentId.Value)

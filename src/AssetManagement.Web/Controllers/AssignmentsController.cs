@@ -243,7 +243,7 @@ namespace AssetManagement.Web.Controllers
                     continue;
                 }
 
-                if (!ValidateUserBelongsToDepartment(row.ToUserId, model.ToDepartmentId))
+                if (!ValidateBatchAssignCustodianBelongsToDepartment(row.ToUserId, model.ToDepartmentId))
                 {
                     ModelState.AddModelError("", "Selected user does not belong to the target department for asset " + (row.AssetTag ?? row.AssetId.ToString()) + ".");
                 }
@@ -438,6 +438,34 @@ namespace AssetManagement.Web.Controllers
             }
 
             return Url.Action("Index", "Assets");
+        }
+
+        /// <summary>
+        /// Batch assign only: org-level custodians (no home department) may be selected when a
+        /// page department is set. Other workflows keep using <see cref="ValidateUserBelongsToDepartment"/>.
+        /// </summary>
+        private bool ValidateBatchAssignCustodianBelongsToDepartment(string userId, int? departmentId)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || !departmentId.HasValue)
+            {
+                return true;
+            }
+
+            var users = GetActiveUsers();
+            var user = users == null
+                ? null
+                : users.FirstOrDefault(x => string.Equals(x.Id, userId, StringComparison.OrdinalIgnoreCase));
+            if (user == null || !user.IsActive)
+            {
+                return false;
+            }
+
+            if (!user.DepartmentId.HasValue)
+            {
+                return true;
+            }
+
+            return DepartmentUserWorkflowHelper.UserBelongsToDepartment(userId, departmentId, users);
         }
 
         private void PopulateBatchLookups(BatchAssignPageVm model)

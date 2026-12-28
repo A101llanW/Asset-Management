@@ -64,6 +64,12 @@ namespace AssetManagement.Application.ViewModels
 
         [StringLength(128)]
         public string ReceivedById { get; set; }
+
+        /// <summary>
+        /// Set only by batch assign: org-level custodians (no home department) may receive assets
+        /// without failing the target-department membership check.
+        /// </summary>
+        public bool AllowOrgLevelCustodianForBatchAssign { get; set; }
     }
 
     public class AssetTransferVm
