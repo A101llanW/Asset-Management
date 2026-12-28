@@ -65,7 +65,8 @@ namespace AssetManagement.Tests.Assets
             StringAssert.Contains("118_AssetTagHistory.sql", sql);
             Assert.IsFalse(Regex.IsMatch(sql, "<[A-Za-z]"), "live console forbids less-than followed by a letter");
             Assert.IsFalse(sql.Contains("&#"), "live console forbids ampersand-hash");
-            Assert.IsTrue(File.Exists(MigrationPath("118_Rollback_AssetTagHistory_PREPARE_DO_NOT_RUN.sql")));
+            Assert.IsTrue(File.Exists(Path.Combine(RepoRoot(), "database", "scripts", "ops", "118_Rollback_AssetTagHistory_PREPARE_DO_NOT_RUN.sql")));
+            Assert.IsFalse(File.Exists(MigrationPath("118_Rollback_AssetTagHistory_PREPARE_DO_NOT_RUN.sql")));
         }
 
         [Test]

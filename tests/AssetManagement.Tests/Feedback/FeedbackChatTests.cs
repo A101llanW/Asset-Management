@@ -53,7 +53,8 @@ namespace AssetManagement.Tests.Feedback
             StringAssert.Contains("[EmailAlertStatus]", sql);
             StringAssert.Contains("119_Feedback.sql", sql);
             Assert.IsFalse(Regex.IsMatch(sql, "<[A-Za-z]"));
-            Assert.IsTrue(File.Exists(MigrationPath("119_Rollback_Feedback_PREPARE_DO_NOT_RUN.sql")));
+            Assert.IsTrue(File.Exists(Path.Combine(RepoRoot(), "database", "scripts", "ops", "119_Rollback_Feedback_PREPARE_DO_NOT_RUN.sql")));
+            Assert.IsFalse(File.Exists(MigrationPath("119_Rollback_Feedback_PREPARE_DO_NOT_RUN.sql")));
         }
 
         [Test]
@@ -81,6 +82,15 @@ namespace AssetManagement.Tests.Feedback
             var layout = File.ReadAllText(Path.Combine(RepoRoot(), "src", "AssetManagement.Web", "Views", "Shared", "_Layout.cshtml"));
             StringAssert.Contains("_FeedbackChat", layout);
             StringAssert.Contains("feedback-chat.js", layout);
+        }
+
+        [Test]
+        public void TenantFeedbackController_BlocksImpersonatingAdmins_OnEveryAction()
+        {
+            var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "AssetManagement.Web", "Controllers", "FeedbackController.cs"));
+            StringAssert.Contains("scope.IsImpersonating()", source);
+            Assert.AreEqual(5, Regex.Matches(source, "if \\(IsImpersonating\\(\\)\\)").Count, "List, Thread, Screenshot, Create and Reply must each block impersonation");
+            StringAssert.Contains("Response.StatusCode = 403;", source);
         }
 
         private static string MigrationPath(string name)

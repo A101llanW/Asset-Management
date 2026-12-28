@@ -3,6 +3,7 @@ using System.IO;
 using System.Web;
 using System.Web.Mvc;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Application.Services;
@@ -18,6 +19,11 @@ namespace AssetManagement.Web.Controllers
         [HttpGet]
         public JsonResult List()
         {
+            if (IsImpersonating())
+            {
+                return ImpersonationJson(JsonRequestBehavior.AllowGet);
+            }
+
             var organizationId = ResolveCurrentOrganizationId();
             var userId = CurrentUserContext == null ? null : CurrentUserContext.UserId;
             if (!organizationId.HasValue || string.IsNullOrWhiteSpace(userId))
@@ -36,6 +42,11 @@ namespace AssetManagement.Web.Controllers
         [HttpGet]
         public ActionResult Thread(int id)
         {
+            if (IsImpersonating())
+            {
+                return ImpersonationJson(JsonRequestBehavior.AllowGet);
+            }
+
             var organizationId = ResolveCurrentOrganizationId();
             var userId = CurrentUserContext == null ? null : CurrentUserContext.UserId;
             if (!organizationId.HasValue || string.IsNullOrWhiteSpace(userId))
@@ -57,6 +68,13 @@ namespace AssetManagement.Web.Controllers
         [HttpGet]
         public ActionResult Screenshot(int id)
         {
+            if (IsImpersonating())
+            {
+                Response.StatusCode = 403;
+                Response.TrySkipIisCustomErrors = true;
+                return new HttpStatusCodeResult(403, "Feedback is not available during impersonation.");
+            }
+
             var organizationId = ResolveCurrentOrganizationId();
             var userId = CurrentUserContext == null ? null : CurrentUserContext.UserId;
             if (!organizationId.HasValue || string.IsNullOrWhiteSpace(userId))
@@ -92,6 +110,11 @@ namespace AssetManagement.Web.Controllers
         {
             try
             {
+                if (IsImpersonating())
+                {
+                    return ImpersonationJson(JsonRequestBehavior.DenyGet);
+                }
+
                 var organizationId = ResolveCurrentOrganizationId();
                 var userId = CurrentUserContext == null ? null : CurrentUserContext.UserId;
                 if (!organizationId.HasValue || string.IsNullOrWhiteSpace(userId))
@@ -140,6 +163,11 @@ namespace AssetManagement.Web.Controllers
         {
             try
             {
+                if (IsImpersonating())
+                {
+                    return ImpersonationJson(JsonRequestBehavior.DenyGet);
+                }
+
                 var organizationId = ResolveCurrentOrganizationId();
                 var userId = CurrentUserContext == null ? null : CurrentUserContext.UserId;
                 if (!organizationId.HasValue || string.IsNullOrWhiteSpace(userId))
@@ -223,6 +251,19 @@ namespace AssetManagement.Web.Controllers
             }
 
             return Path.Combine(Server.MapPath(ScreenshotRootVirtualPath + "/" + organizationId), storedName);
+        }
+
+        private bool IsImpersonating()
+        {
+            var scope = DependencyResolver.Current.GetService<IOrganizationScopeService>();
+            return scope != null && scope.IsImpersonating();
+        }
+
+        private JsonResult ImpersonationJson(JsonRequestBehavior behavior)
+        {
+            Response.StatusCode = 403;
+            Response.TrySkipIisCustomErrors = true;
+            return Json(new { ok = false, error = "Feedback is not available during impersonation.", threads = new object[0], unread = 0 }, behavior);
         }
 
         private FeedbackService BuildService()
