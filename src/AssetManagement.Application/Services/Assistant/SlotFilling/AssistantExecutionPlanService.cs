@@ -25,6 +25,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         private readonly DepartmentCreatePlanExecutor _departmentExecutor;
         private readonly AssetCreatePlanExecutor _assetExecutor;
         private readonly ToolSlotSchemaRegistry _schemaRegistry;
+        private readonly IAssistantPendingActionService _pendingActionService;
 
         public AssistantExecutionPlanService(
             IAuthorizationService authorizationService,
@@ -34,7 +35,8 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             SlotLookupResolvers resolvers,
             DepartmentCreatePlanExecutor departmentExecutor,
             AssetCreatePlanExecutor assetExecutor,
-            ToolSlotSchemaRegistry schemaRegistry)
+            ToolSlotSchemaRegistry schemaRegistry,
+            IAssistantPendingActionService pendingActionService = null)
         {
             _authorizationService = authorizationService;
             _departmentService = departmentService;
@@ -44,6 +46,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             _departmentExecutor = departmentExecutor;
             _assetExecutor = assetExecutor;
             _schemaRegistry = schemaRegistry;
+            _pendingActionService = pendingActionService ?? new InMemoryAssistantPendingActionService();
         }
 
         public AssistantPlanPreviewResult BuildPreview(AssistantExecutionContext context, AssistantSlotState state)
@@ -82,10 +85,13 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 Items = items
             };
 
-            foreach (var item in items)
+            foreach (var item in plan.Items)
             {
+                item.IdempotencyKey = plan.PlanId.ToString("D") + ":" + item.Index.ToString(CultureInfo.InvariantCulture);
                 plan.PreviewLines.Add(item.PreviewLine);
             }
+
+            _pendingActionService.RegisterExecutionPlan(context, plan);
 
             return AssistantPlanPreviewResult.Success(plan);
         }
@@ -103,10 +109,64 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 return new AssistantPlanExecuteResult { Ok = false, Code = "forbidden", Summary = "Permission denied." };
             }
 
-            var dryState = RebuildStateFromPlan(plan);
+            if (_pendingActionService.IsExecutionConsumed(context, plan))
+            {
+                return new AssistantPlanExecuteResult
+                {
+                    Ok = false,
+                    Code = "invalid",
+                    Summary = "This confirmation was already applied."
+                };
+            }
+
+            var registeredPlan = _pendingActionService.GetRegisteredExecutionPlan(context, plan.PlanId);
+            if (registeredPlan == null)
+            {
+                return new AssistantPlanExecuteResult { Ok = false, Code = "invalid", Summary = "Plan was not found or has expired." };
+            }
+
+            if (registeredPlan.Items == null || plan.Items == null || registeredPlan.Items.Count != plan.Items.Count)
+            {
+                return new AssistantPlanExecuteResult { Ok = false, Code = "invalid", Summary = "Plan item count does not match the confirmed batch." };
+            }
+
+            var dryState = RebuildStateFromPlan(registeredPlan);
             IList<AssistantExecutionPlanItem> items;
             string error;
             if (!TryBuildResolvedItems(context, dryState, schema, out items, out error))
+            {
+                return new AssistantPlanExecuteResult { Ok = false, Code = "invalid", Summary = error };
+            }
+
+            if (registeredPlan.Items.Count != items.Count)
+            {
+                return new AssistantPlanExecuteResult
+                {
+                    Ok = false,
+                    Code = "invalid",
+                    Summary = "Plan item count does not match the confirmed batch."
+                };
+            }
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var expected = registeredPlan.Items.FirstOrDefault(x => x.Index == items[i].Index);
+                var client = plan.Items.FirstOrDefault(x => x.Index == items[i].Index);
+                if (expected == null
+                    || client == null
+                    || !string.Equals(expected.IdempotencyKey, items[i].IdempotencyKey, StringComparison.Ordinal)
+                    || !string.Equals(client.IdempotencyKey, items[i].IdempotencyKey, StringComparison.Ordinal))
+                {
+                    return new AssistantPlanExecuteResult
+                    {
+                        Ok = false,
+                        Code = "invalid",
+                        Summary = "Plan items no longer match the latest preview."
+                    };
+                }
+            }
+
+            if (!_pendingActionService.TryConsumeExecution(context, plan, out error))
             {
                 return new AssistantPlanExecuteResult { Ok = false, Code = "invalid", Summary = error };
             }
@@ -116,7 +176,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             {
                 _unitOfWork.ExecuteInTransaction(() =>
                 {
-                    foreach (var item in plan.Items.OrderBy(x => x.Index))
+                    foreach (var item in items.OrderBy(x => x.Index))
                     {
                         if (plan.ToolName == AssistantSlotToolNames.DepartmentCreateUnits)
                         {
@@ -349,6 +409,16 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
 
                 if (independent)
                 {
+                    try
+                    {
+                        _departmentExecutor.EnsureStandaloneRoomAllowed();
+                    }
+                    catch (BusinessException ex)
+                    {
+                        error = ex.Message;
+                        return false;
+                    }
+
                     var code = GetItem(state, index, "Code");
                     if (string.IsNullOrWhiteSpace(code))
                     {
@@ -420,6 +490,16 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
 
                         payload["GeneratedCode"] = generated;
                     }
+                }
+            }
+
+            var sectionRaw = GetShared(state, "Section");
+            if (!string.IsNullOrWhiteSpace(sectionRaw))
+            {
+                int sectionId;
+                if (int.TryParse(sectionRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out sectionId))
+                {
+                    payload["SectionId"] = sectionId.ToString(CultureInfo.InvariantCulture);
                 }
             }
 
@@ -504,7 +584,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         {
             var state = new AssistantSlotState
             {
-                ConversationId = Guid.Empty,
+                ConversationId = plan.PlanId,
                 ToolName = plan.ToolName,
                 ItemCount = plan.Items.Count
             };
@@ -538,6 +618,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     {
                         state.SharedValues["Year"] = first.ResolvedPayload["YearId"];
                     }
+
+                    if (first.ResolvedPayload.ContainsKey("SectionId"))
+                    {
+                        state.SharedValues["Section"] = first.ResolvedPayload["SectionId"];
+                    }
                 }
 
                 for (var i = 0; i < plan.Items.Count; i++)
@@ -548,6 +633,14 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                         if (pair.Key == "Name" || pair.Key == "TagInitials" || pair.Key == "Code")
                         {
                             state.ItemValues[i][pair.Key] = pair.Value;
+                        }
+                        else if (pair.Key == "RoomCustodianUserId")
+                        {
+                            state.ItemValues[i]["RoomCustodian"] = pair.Value;
+                        }
+                        else if (pair.Key == "ClassTeacherUserId")
+                        {
+                            state.ItemValues[i]["ClassTeacher"] = pair.Value;
                         }
                     }
                 }

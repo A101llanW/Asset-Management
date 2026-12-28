@@ -14,6 +14,8 @@ namespace AssetManagement.Application.Contracts.Assistant
 
         public string YearName { get; set; }
 
+        public string SectionName { get; set; }
+
         public IList<string> TagInitials { get; set; }
 
         public string AssetName { get; set; }

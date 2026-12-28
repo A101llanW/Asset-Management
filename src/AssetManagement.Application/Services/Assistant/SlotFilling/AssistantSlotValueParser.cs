@@ -72,6 +72,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 SetShared(state, "YearText", proposal.YearName.Trim());
             }
 
+            if (!string.IsNullOrWhiteSpace(proposal.SectionName))
+            {
+                SetShared(state, "SectionText", proposal.SectionName.Trim());
+            }
+
             if (proposal.Names != null)
             {
                 EnsureItemRows(state, Math.Max(state.ItemCount, proposal.Names.Count));
@@ -165,6 +170,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     state.PendingCandidates = null;
                     return;
                 }
+            }
+
+            if (TryApplyPendingSlotAnswer(state, text))
+            {
+                return;
             }
 
             var changeMatch = ChangeNameRegex.Match(text);
@@ -310,6 +320,175 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 case "twenty": return 20;
                 default: return 0;
             }
+        }
+
+        public static bool TryApplyPendingSlotAnswer(AssistantSlotState state, string userText)
+        {
+            if (state == null || string.IsNullOrWhiteSpace(state.PendingSlotName) || string.IsNullOrWhiteSpace(userText))
+            {
+                return false;
+            }
+
+            if (state.PendingCandidates != null && state.PendingCandidates.Count > 1)
+            {
+                return false;
+            }
+
+            var text = userText.Trim();
+            var pending = state.PendingSlotName;
+
+            if (string.Equals(pending, "IndependentRoom", StringComparison.OrdinalIgnoreCase)
+                && !LooksLikeIndependentRoomAnswer(text))
+            {
+                return false;
+            }
+
+            if (pending.StartsWith("Item:", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = pending.Split(':');
+                if (parts.Length != 3)
+                {
+                    return false;
+                }
+
+                int index;
+                if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
+                {
+                    return false;
+                }
+
+                var slotName = parts[2];
+                var value = FormatPendingItemValue(slotName, text);
+                SetItem(state, index, slotName, value);
+            }
+            else if (IsLookupSlot(pending))
+            {
+                int id;
+                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                {
+                    SetShared(state, pending, id.ToString(CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    SetShared(state, pending + "Text", text);
+                    return false;
+                }
+            }
+            else
+            {
+                ApplyPendingSharedSlot(state, pending, text);
+            }
+
+            state.PendingSlotName = null;
+            state.PendingCandidates = null;
+            return true;
+        }
+
+        private static bool IsLookupSlot(string slotName)
+        {
+            return string.Equals(slotName, "ParentDepartment", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "Year", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "Section", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "Category", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "AssetType", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "AssetSubType", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slotName, "Department", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool LooksLikeIndependentRoomAnswer(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            var lower = text.Trim().ToLowerInvariant();
+            return lower == "yes"
+                || lower == "y"
+                || lower == "no"
+                || lower == "n"
+                || lower == "true"
+                || lower == "false"
+                || lower == "standalone"
+                || lower == "independent"
+                || lower.Contains("no parent")
+                || lower.Contains("under ");
+        }
+
+        private static void ApplyPendingSharedSlot(AssistantSlotState state, string slotName, string text)
+        {
+            if (string.Equals(slotName, "ItemCount", StringComparison.OrdinalIgnoreCase))
+            {
+                int count;
+                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out count) && count > 0)
+                {
+                    SetShared(state, "ItemCount", count.ToString(CultureInfo.InvariantCulture));
+                    EnsureItemRows(state, count);
+                }
+                else
+                {
+                    SetShared(state, slotName, text);
+                }
+
+                return;
+            }
+
+            if (string.Equals(slotName, "UnitKind", StringComparison.OrdinalIgnoreCase))
+            {
+                var kind = NormalizeUnitKind(text);
+                SetShared(state, "UnitKind", string.IsNullOrWhiteSpace(kind) ? text.Trim() : kind);
+                return;
+            }
+
+            if (string.Equals(slotName, "IndependentRoom", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!LooksLikeIndependentRoomAnswer(text))
+                {
+                    return;
+                }
+
+                var lower = text.ToLowerInvariant();
+                var truthy = lower == "yes" || lower == "y" || lower == "true" || lower == "standalone" || lower == "independent";
+                SetShared(state, "IndependentRoom", truthy ? "true" : "false");
+                return;
+            }
+
+            if (string.Equals(slotName, "Name", StringComparison.OrdinalIgnoreCase))
+            {
+                EnsureItemRows(state, Math.Max(1, state.ItemCount));
+                var index = FindNextOpenNameSlot(state);
+                SetItem(state, index, "Name", NormalizeRoomName(text));
+                return;
+            }
+
+            if (string.Equals(slotName, "AssetTag", StringComparison.OrdinalIgnoreCase)
+                && text.StartsWith("tag ", StringComparison.OrdinalIgnoreCase))
+            {
+                SetShared(state, "AssetTag", text.Substring(4).Trim());
+                return;
+            }
+
+            SetShared(state, slotName, text);
+        }
+
+        private static string FormatPendingItemValue(string slotName, string text)
+        {
+            if (string.Equals(slotName, "Code", StringComparison.OrdinalIgnoreCase))
+            {
+                return text.Trim().ToUpperInvariant();
+            }
+
+            if (string.Equals(slotName, "Name", StringComparison.OrdinalIgnoreCase))
+            {
+                return NormalizeRoomName(text);
+            }
+
+            if (string.Equals(slotName, "TagInitials", StringComparison.OrdinalIgnoreCase))
+            {
+                return text.Trim();
+            }
+
+            return text.Trim();
         }
 
         private static int FindNextOpenNameSlot(AssistantSlotState state)

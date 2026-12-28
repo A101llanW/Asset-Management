@@ -69,6 +69,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 var independent = string.Equals(Get(payload, "IndependentRoom"), "true", StringComparison.OrdinalIgnoreCase);
                 if (independent)
                 {
+                    EnsureStandaloneRoomAllowed();
                     model.Code = Get(payload, "Code");
                 }
                 else
@@ -115,6 +116,14 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
 
             var parentLabel = Get(payload, "ParentDepartmentLabel") ?? Get(payload, "ParentDepartmentId");
             return "Create staff room \"" + name + "\" under " + parentLabel + ", tag initials " + tag + ".";
+        }
+
+        public void EnsureStandaloneRoomAllowed()
+        {
+            if (_departmentScope != null && !_departmentScope.BypassesDepartmentScope)
+            {
+                throw new BusinessException("Department-scoped users cannot create standalone rooms. Choose a parent unit.");
+            }
         }
 
         public void EnsureParentScope(AssistantExecutionContext context, int parentDepartmentId)

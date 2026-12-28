@@ -4,6 +4,7 @@ using System.Linq;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Security;
+using AssetManagement.Application.Services;
 
 namespace AssetManagement.Application.Services.Assistant.SlotFilling
 {
@@ -14,19 +15,22 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         private readonly IAssistantExecutionPlanService _planService;
         private readonly SlotLookupResolvers _resolvers;
         private readonly IAuthorizationService _authorizationService;
+        private readonly IUnitOfWork _unitOfWork;
 
         public AssistantSlotFillingEngine(
             IAssistantSlotStateStore store,
             ToolSlotSchemaRegistry schemaRegistry,
             IAssistantExecutionPlanService planService,
             SlotLookupResolvers resolvers,
-            IAuthorizationService authorizationService)
+            IAuthorizationService authorizationService,
+            IUnitOfWork unitOfWork)
         {
             _store = store;
             _schemaRegistry = schemaRegistry;
             _planService = planService;
             _resolvers = resolvers;
             _authorizationService = authorizationService;
+            _unitOfWork = unitOfWork;
         }
 
         public AssistantSlotTurnResult Advance(
@@ -135,6 +139,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         {
             ResolveSharedLookup(state, "ParentDepartment", "ParentDepartmentText", AssistantSlotResolverNames.RoomParents, context.OrganizationId);
             ResolveSharedLookup(state, "Year", "YearText", AssistantSlotResolverNames.Grades, context.OrganizationId);
+            ResolveSharedLookup(state, "Section", "SectionText", AssistantSlotResolverNames.Sections, context.OrganizationId);
             ResolveSharedLookup(state, "Category", "CategoryText", AssistantSlotResolverNames.Categories, context.OrganizationId);
             ResolveSharedLookup(state, "AssetType", "AssetTypeText", AssistantSlotResolverNames.AssetTypes, context.OrganizationId);
             ResolveAssetSubTypeLookup(state, context.OrganizationId);
@@ -186,6 +191,13 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             {
                 state.PendingSlotName = "AssetSubType";
                 state.PendingCandidates = matches.Take(10).ToList();
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                state.PendingSlotName = "AssetSubType";
+                state.PendingCandidates = null;
             }
         }
 
@@ -217,6 +229,13 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             {
                 state.PendingSlotName = idKey;
                 state.PendingCandidates = matches.Take(10).ToList();
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                state.PendingSlotName = idKey;
+                state.PendingCandidates = null;
             }
         }
 
@@ -249,12 +268,24 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 state.PendingSlotName = "Item:" + index + ":" + idKey;
                 state.PendingCandidates = matches.Take(10).ToList();
             }
+            else if (!string.IsNullOrWhiteSpace(existing))
+            {
+                state.PendingSlotName = "Item:" + index + ":" + idKey;
+                state.PendingCandidates = null;
+            }
         }
 
         private bool TryGetNextMissingSlot(AssistantSlotState state, ToolSlotSchema schema, out ToolSlotDefinition next, out int itemIndex)
         {
             next = null;
             itemIndex = 0;
+
+            if (!string.IsNullOrWhiteSpace(state.PendingSlotName)
+                && (state.PendingCandidates == null || state.PendingCandidates.Count <= 1)
+                && TryResolvePendingSlotQuestion(state, schema, out next, out itemIndex))
+            {
+                return true;
+            }
 
             if (state.PendingCandidates != null && state.PendingCandidates.Count > 1)
             {
@@ -308,7 +339,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             return false;
         }
 
-        private static bool SlotApplies(AssistantSlotState state, ToolSlotDefinition slot)
+        private bool SlotApplies(AssistantSlotState state, ToolSlotDefinition slot)
         {
             if (state.ToolName == AssistantSlotToolNames.AssetCreate)
             {
@@ -353,11 +384,52 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     && !independent;
             }
 
-            return slot.Name != "Section" || OrganizationHasSections(state);
+            return slot.Name != "Section" || OrganizationHasSections();
         }
 
-        private static bool OrganizationHasSections(AssistantSlotState state)
+        private bool OrganizationHasSections()
         {
+            var catalog = OrganizationSectionService.LoadCatalog(_unitOfWork);
+            return catalog.HasActiveSections;
+        }
+
+        private static bool TryResolvePendingSlotQuestion(
+            AssistantSlotState state,
+            ToolSlotSchema schema,
+            out ToolSlotDefinition next,
+            out int itemIndex)
+        {
+            next = null;
+            itemIndex = 0;
+            var pending = state.PendingSlotName;
+            if (string.IsNullOrWhiteSpace(pending))
+            {
+                return false;
+            }
+
+            var slotName = pending;
+            if (pending.StartsWith("Item:", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = pending.Split(':');
+                if (parts.Length != 3)
+                {
+                    return false;
+                }
+
+                int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out itemIndex);
+                slotName = parts[2];
+                if (!string.IsNullOrWhiteSpace(GetItem(state, itemIndex, slotName)))
+                {
+                    return false;
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(GetShared(state, pending)))
+            {
+                return false;
+            }
+
+            next = schema.Slots.FirstOrDefault(s => s.Name == slotName)
+                ?? new ToolSlotDefinition { Name = slotName, Prompt = "Please provide a value for " + slotName + "." };
             return true;
         }
 

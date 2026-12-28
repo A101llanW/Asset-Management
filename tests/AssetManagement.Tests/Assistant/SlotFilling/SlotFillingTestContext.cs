@@ -96,7 +96,7 @@ namespace AssetManagement.Tests.Assistant.SlotFilling
                 departmentExecutor,
                 assetExecutor,
                 SchemaRegistry);
-            Engine = new AssistantSlotFillingEngine(Store, SchemaRegistry, PlanService, Resolvers, Authorization);
+            Engine = new AssistantSlotFillingEngine(Store, SchemaRegistry, PlanService, Resolvers, Authorization, UnitOfWork);
         }
 
         public static SlotFillingTestContext CreateStandardDepartmentFixture()

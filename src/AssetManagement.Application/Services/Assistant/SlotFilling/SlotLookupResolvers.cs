@@ -262,7 +262,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 .Where(x => x.Label != null && x.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 .ToList();
 
-            return matches.Count > 0 ? matches : list;
+            return matches;
         }
     }
 }

@@ -19,5 +19,16 @@ namespace AssetManagement.Application.Contracts.Assistant
             AssistantExecutionContext context,
             Guid conversationId,
             AssistantExecutionPlan plan);
+
+        void RegisterExecutionPlan(AssistantExecutionContext context, AssistantExecutionPlan plan);
+
+        AssistantExecutionPlan GetRegisteredExecutionPlan(AssistantExecutionContext context, Guid planId);
+
+        bool IsExecutionConsumed(AssistantExecutionContext context, AssistantExecutionPlan plan);
+
+        /// <summary>
+        /// Marks a plan as consumed for execution. Returns false when the same plan was already confirmed (idempotent no-op).
+        /// </summary>
+        bool TryConsumeExecution(AssistantExecutionContext context, AssistantExecutionPlan plan, out string error);
     }
 }
