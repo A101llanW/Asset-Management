@@ -98,14 +98,14 @@ namespace AssetManagement.Tests.Suppliers
         [Test]
         public void Script_AppliesTheSupplierToEveryPoLine_NotOnlyUnitCost()
         {
-            var js = QaSixRequisitionFormTests.Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-create.js");
+            var js = QaSixRequisitionTestSupport.Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-create.js");
             Assert.IsFalse(js.Contains("#UnitCost"), "no single-line #UnitCost logic left");
             StringAssert.Contains("poRows().each(function () {", js);
             StringAssert.Contains("input[name$=\".PurchaseRequestLineId\"]", js);
             StringAssert.Contains("input.attr(EDITED) !== 'true'", js);
-            QaSixRequisitionFormTests.AssertIe11Safe(js);
+            QaSixRequisitionTestSupport.AssertIe11Safe(js);
 
-            var lines = QaSixRequisitionFormTests.Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-order-lines.js");
+            var lines = QaSixRequisitionTestSupport.Read("src", "AssetManagement.Web", "Scripts", "app", "purchase-order-lines.js");
             StringAssert.Contains("table.addEventListener(\"am:po-recalc\"", lines);
             Assert.IsFalse(lines.Contains("getElementById(\"UnitCost\")"));
         }

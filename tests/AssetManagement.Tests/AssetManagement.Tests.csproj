@@ -1,57 +1,78 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-
-    <TargetFramework>net40</TargetFramework>
-
-    <LangVersion>6</LangVersion>
-
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-
     <IsPackable>false</IsPackable>
-
     <IsTestProject>true</IsTestProject>
-
+    <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
 
   <ItemGroup>
-
     <ProjectReference Include="..\..\src\AssetManagement.Domain\AssetManagement.Domain.csproj" />
-
     <ProjectReference Include="..\..\src\AssetManagement.Application\AssetManagement.Application.csproj" />
-
     <ProjectReference Include="..\..\src\AssetManagement.Infrastructure\AssetManagement.Infrastructure.csproj" />
-
-    <ProjectReference Include="..\..\src\AssetManagement.Web\AssetManagement.Web.csproj" />
-
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.21" />
+    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+  </ItemGroup>
 
-    <Reference Include="System.ComponentModel.DataAnnotations" />
-    <Reference Include="System.Configuration" />
-
-    <Reference Include="System.Drawing" />
+  <!-- Legacy MVC 3 / controller tests: restored when Web targets net11 (PR 4+). -->
+  <ItemGroup>
+    <Compile Remove="Assets\AssetTagSearchTests.cs" />
+    <Compile Remove="Assets\LabelPrintLogServiceTests.cs" />
+    <Compile Remove="Assets\LabelPrintLayoutTests.cs" />
+    <Compile Remove="Assets\LabelPrintTypeaheadTests.cs" />
+    <Compile Remove="Assets\LayoutRoughEdgesTests.cs" />
+    <Compile Remove="Assets\PrintCandidateQueryTests.cs" />
+    <Compile Remove="Departments\DepartmentSectionWebTests.cs" />
+    <Compile Remove="Helpers\BulkPrintDepartmentOptionsTests.cs" />
+    <Compile Remove="Helpers\DepartmentPickerVisibilityTests.cs" />
+    <Compile Remove="Helpers\DepartmentRoomPickerTests.cs" />
+    <Compile Remove="Helpers\LabelPrintFeatureTests.cs" />
+    <Compile Remove="Helpers\LiveFilterHelperTests.cs" />
+    <Compile Remove="Helpers\SessionEndLoginUrlTests.cs" />
+    <Compile Remove="Helpers\TenantRedirectQueryTests.cs" />
+    <Compile Remove="HelpVideos\HelpVideoYouTubeAndAccessTests.cs" />
+    <Compile Remove="Platform\Ga4SuperAdminSettingTests.cs" />
+    <Compile Remove="Requisitions\QaSixRequisitionFormTests.cs" />
+    <Compile Remove="Requisitions\RequisitionLineAssetNameTests.cs" />
+    <Compile Remove="Requisitions\RequisitionTargetRoomOrPersonTests.cs" />
+    <Compile Remove="ScalabilityBoundaryTests.cs" />
+    <Compile Remove="Security\AssetLabelsBulkPrintTests.cs" />
+    <Compile Remove="Security\DatabaseConsoleIpAllowlistTests.cs" />
+    <Compile Remove="Security\ForeignTenantRedirectTests.cs" />
+    <Compile Remove="Security\QaRetestPurchasesAndTimesTests.cs" />
+    <Compile Remove="Security\RequisitionRoleAccessTests.cs" />
+    <Compile Remove="Security\RequisitionScopeAnswersTests.cs" />
+    <Compile Remove="Security\UserCacheInvalidationTests.cs" />
+    <Compile Remove="Assets\AssetTypePickerCacheTests.cs" />
+    <Compile Remove="Assets\QaFindingsBatchTests.cs" />
+    <Compile Remove="HelpVideos\HelpVideoTests.cs" />
+    <Compile Remove="Requisitions\RequisitionTargetReceivingTests.cs" />
+  </ItemGroup>
 
-    <Reference Include="System.Web" />
-
-    <Reference Include="System.Web.Mvc">
-      <HintPath>$(NuGetPackageRoot)microsoft.aspnet.mvc\3.0.50813.1\lib\net40\System.Web.Mvc.dll</HintPath>
-    </Reference>
-
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="15.9.2" />
-
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net40" Version="1.0.3" PrivateAssets="all" />
-
-    <PackageReference Include="Moq" Version="4.2.1402.2112" />
-
-    <PackageReference Include="NUnit" Version="2.6.4" />
-
-    <PackageReference Include="NUnitTestAdapter" Version="2.3.0" />
-
+  <ItemGroup>
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\EncryptionHelper.cs" Link="LinkedWeb\EncryptionHelper.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\FeatureFlags.cs" Link="LinkedWeb\FeatureFlags.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\HelpVideoFiles.cs" Link="LinkedWeb\HelpVideoFiles.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\ListRoleDefaultsHelper.cs" Link="LinkedWeb\ListRoleDefaultsHelper.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\AssetPhotoHtmlHelpers.cs" Link="LinkedWeb\AssetPhotoHtmlHelpers.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\AssetPhotoImageResizer.cs" Link="LinkedWeb\AssetPhotoImageResizer.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\DepartmentBreadcrumbs.cs" Link="LinkedWeb\DepartmentBreadcrumbs.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\ExternalUrlHelper.cs" Link="LinkedWeb\ExternalUrlHelper.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\ViewModels\UiChromeViewModels.cs" Link="LinkedWeb\UiChromeViewModels.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\PurchaseFilterOptions.cs" Link="LinkedWeb\PurchaseFilterOptions.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Security\AuthTicketHelper.cs" Link="LinkedWeb\AuthTicketHelper.cs" />
   </ItemGroup>
 
 </Project>
-

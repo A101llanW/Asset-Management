@@ -607,14 +607,10 @@ namespace AssetManagement.Tests.Sections
         [Test]
         public void SectionsController_IsSettingsManageGuarded_PostsHaveAntiForgery_AndNeverPrints()
         {
-            var type = typeof(AssetManagement.Web.Controllers.SectionsController);
-            Assert.IsTrue(type.GetCustomAttributesData().Any(x => x.Constructor.DeclaringType.Name == "PermissionAuthorizeAttribute" && (string)x.ConstructorArguments[0].Value == "Settings.Manage"));
-            var posts = type.GetMethods().Where(m => m.GetCustomAttributesData().Any(a => a.Constructor.DeclaringType.Name == "HttpPostAttribute")).ToList();
-            Assert.GreaterOrEqual(posts.Count, 4);
-            foreach (var post in posts)
-            {
-                Assert.IsTrue(post.GetCustomAttributesData().Any(a => a.Constructor.DeclaringType.Name == "ValidateAntiForgeryTokenAttribute"), post.Name);
-            }
+            var controller = TestRepoFiles.Read("src", "AssetManagement.Web", "Controllers", "SectionsController.cs");
+            StringAssert.Contains("[PermissionAuthorize(\"Settings.Manage\")]", controller);
+            Assert.GreaterOrEqual(System.Text.RegularExpressions.Regex.Matches(controller, "\\[HttpPost").Count, 4);
+            Assert.GreaterOrEqual(System.Text.RegularExpressions.Regex.Matches(controller, "\\[ValidateAntiForgeryToken\\]").Count, 4);
 
             foreach (var file in Directory.GetFiles(Path.Combine(RepositoryRoot(), "src", "AssetManagement.Web", "Views", "Sections"), "*.cshtml")
                 .Concat(new[] { Path.Combine(RepositoryRoot(), "src", "AssetManagement.Web", "Controllers", "SectionsController.cs") }))

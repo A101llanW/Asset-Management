@@ -5,7 +5,6 @@ using System.IO;
 using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.ViewModels;
 using AssetManagement.Infrastructure.Queries;
-using AssetManagement.Web.Security;
 using Moq;
 using NUnit.Framework;
 using AssetManagement.Tests.Helpers;

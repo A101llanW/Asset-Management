@@ -13,7 +13,7 @@ namespace AssetManagement.Tests.Purchases
     {
         private static string CreateView()
         {
-            return QaSixRequisitionFormTests.Read("src", "AssetManagement.Web", "Views", "Purchases", "Create.cshtml");
+            return QaSixRequisitionTestSupport.Read("src", "AssetManagement.Web", "Views", "Purchases", "Create.cshtml");
         }
 
         [Test]
@@ -53,7 +53,7 @@ namespace AssetManagement.Tests.Purchases
         [Test]
         public void Css_GivesTheInputsAFloor_AndLetsLongTextWrap()
         {
-            var css = QaSixRequisitionFormTests.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
+            var css = QaSixRequisitionTestSupport.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
             StringAssert.Contains("#po-lines-table .am-po-qty { min-width: 4.5rem; }", css);
             StringAssert.Contains("#po-lines-table .am-po-cost { min-width: 7rem; }", css);
             StringAssert.Contains("#po-lines-table .am-po-class-col { min-width: 180px; }", css);
@@ -63,7 +63,7 @@ namespace AssetManagement.Tests.Purchases
         [Test]
         public void DetailsTable_WrapsClassification_AndKeepsMoneyOnOneLine()
         {
-            var view = QaSixRequisitionFormTests.Read("src", "AssetManagement.Web", "Views", "Purchases", "Details.cshtml");
+            var view = QaSixRequisitionTestSupport.Read("src", "AssetManagement.Web", "Views", "Purchases", "Details.cshtml");
             StringAssert.Contains("<th class=\"am-po-class-col\">Classification</th>", view);
             StringAssert.Contains("<td class=\"small am-po-class-cell\">", view);
             StringAssert.Contains("<td class=\"text-end am-po-line-total\">@Html.FormatCurrency(line.UnitCost)</td>", view);

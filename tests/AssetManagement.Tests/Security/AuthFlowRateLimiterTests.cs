@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using AssetManagement.Application.Security;
 using AssetManagement.Infrastructure.Persistence;
 using AssetManagement.Infrastructure.Security;
