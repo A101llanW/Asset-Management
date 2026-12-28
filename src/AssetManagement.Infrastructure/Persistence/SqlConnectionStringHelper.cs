@@ -21,12 +21,9 @@ namespace AssetManagement.Infrastructure.Persistence
             }
 
             var builder = new SqlConnectionStringBuilder(connectionString);
-            if (!SpecifiesEncryptKeyword(connectionString))
+            if (!SpecifiesEncryptKeyword(connectionString) && !builder.ShouldSerialize("Encrypt"))
             {
-                if (builder.ContainsKey("Encrypt"))
-                {
-                    builder.Encrypt = false;
-                }
+                builder.Encrypt = false;
             }
 
             return builder.ConnectionString;

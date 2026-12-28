@@ -23,7 +23,8 @@
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.21" />
-    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+    <PackageReference Include="System.Drawing.Common" Version="9.0.10" />
+    <PackageReference Include="Microsoft.Windows.Compatibility" Version="9.0.10" />
   </ItemGroup>
 
   <!-- Legacy MVC 3 / controller tests: restored when Web targets net11 (PR 4+). -->
@@ -39,7 +40,6 @@
     <Compile Remove="Helpers\DepartmentPickerVisibilityTests.cs" />
     <Compile Remove="Helpers\DepartmentRoomPickerTests.cs" />
     <Compile Remove="Helpers\LabelPrintFeatureTests.cs" />
-    <Compile Remove="Helpers\LiveFilterHelperTests.cs" />
     <Compile Remove="Helpers\SessionEndLoginUrlTests.cs" />
     <Compile Remove="Helpers\TenantRedirectQueryTests.cs" />
     <Compile Remove="HelpVideos\HelpVideoYouTubeAndAccessTests.cs" />
@@ -73,6 +73,9 @@
     <Compile Include="..\..\src\AssetManagement.Web\ViewModels\UiChromeViewModels.cs" Link="LinkedWeb\UiChromeViewModels.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Helpers\PurchaseFilterOptions.cs" Link="LinkedWeb\PurchaseFilterOptions.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Security\AuthTicketHelper.cs" Link="LinkedWeb\AuthTicketHelper.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Security\AuthSessionHelper.cs" Link="LinkedWeb\AuthSessionHelper.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\LiveFilterRequest.cs" Link="LinkedWeb\LiveFilterRequest.cs" />
+    <Compile Include="..\..\src\AssetManagement.Web\Helpers\LiveFilterQuery.cs" Link="LinkedWeb\LiveFilterQuery.cs" />
   </ItemGroup>
 
 </Project>

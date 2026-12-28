@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>AssetManagement.Web.Core</RootNamespace>
+    <AssemblyName>AssetManagement.Web.Core</AssemblyName>
+  </PropertyGroup>
+
+  <!-- Legacy MVC 3 site remains under src/AssetManagement.Web until PR 5+ ports controllers and DI. -->
+
+</Project>
