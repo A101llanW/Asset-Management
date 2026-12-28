@@ -12,6 +12,18 @@ namespace AssetManagement.Application.Contracts.Assistant
 
         public AssistantClarification Clarification { get; init; }
 
+        public bool Truncated { get; init; }
+
+        public bool Ok
+        {
+            get { return Code == AssistantToolResultCode.Ok; }
+        }
+
+        public string Summary
+        {
+            get { return Message; }
+        }
+
         public static AssistantToolResult Ok(object data, string message = null)
         {
             return new AssistantToolResult
@@ -29,6 +41,16 @@ namespace AssetManagement.Application.Contracts.Assistant
                 Code = code,
                 Message = message
             };
+        }
+
+        public static AssistantToolResult Fail(string code, string summary)
+        {
+            return Fail(AssistantToolResultCode.Error, summary);
+        }
+
+        public static AssistantToolResult Success(string summary, object data = null)
+        {
+            return Ok(data, summary);
         }
 
         public static AssistantToolResult Confirm(AssistantWritePreview preview)
