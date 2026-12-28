@@ -45,7 +45,7 @@ namespace AssetManagement.Application.Contracts.Assistant
 
         public static AssistantToolResult Fail(string code, string summary)
         {
-            return Fail(AssistantToolResultCode.Error, summary);
+            return Fail(AssistantToolResultCode.Invalid, summary);
         }
 
         public static AssistantToolResult Success(string summary, object data = null)
