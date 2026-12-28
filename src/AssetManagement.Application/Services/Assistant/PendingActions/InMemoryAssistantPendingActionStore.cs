@@ -67,28 +67,28 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     return Task.FromResult(0);
                 }
 
-                if (action.ExpiresAtUtc <= claim.ExecutingAtUtc)
+                if (action.ExpiresAtUtc <= claim.ClaimedAtUtc)
                 {
                     return Task.FromResult(0);
                 }
 
                 if (action.OrganizationId != claim.OrganizationId
                     || !string.Equals(action.UserId, claim.UserId, StringComparison.OrdinalIgnoreCase)
-                    || !string.Equals(action.ConversationId, claim.ConversationId, StringComparison.Ordinal)
+                    || action.ConversationId != claim.ConversationId
                     || !string.Equals(action.ImpersonationStamp, claim.ImpersonationStamp, StringComparison.Ordinal))
                 {
                     return Task.FromResult(0);
                 }
 
                 action.Status = AssistantPendingStatus.Executing;
-                action.ExecutingAtUtc = claim.ExecutingAtUtc;
+                action.ClaimedAtUtc = claim.ClaimedAtUtc;
                 return Task.FromResult(1);
             }
         }
 
         public Task MarkExecutedAsync(Guid id, int organizationId, CancellationToken cancellationToken)
         {
-            UpdateStatus(id, organizationId, AssistantPendingStatus.Executed);
+            UpdateStatus(id, organizationId, AssistantPendingStatus.Executed, DateTime.UtcNow);
             return Task.CompletedTask;
         }
 
@@ -122,7 +122,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             }
         }
 
-        private void UpdateStatus(Guid id, int organizationId, string status)
+        private void UpdateStatus(Guid id, int organizationId, string status, DateTime? executedAtUtc = null)
         {
             lock (_sync)
             {
@@ -130,6 +130,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 if (action != null)
                 {
                     action.Status = status;
+                    if (executedAtUtc.HasValue)
+                    {
+                        action.ExecutedAtUtc = executedAtUtc;
+                    }
                 }
             }
         }
@@ -143,15 +147,18 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 UserId = source.UserId,
                 ConversationId = source.ConversationId,
                 ImpersonationStamp = source.ImpersonationStamp,
+                ImpersonatedByUserId = source.ImpersonatedByUserId,
                 ToolName = source.ToolName,
                 PayloadJson = source.PayloadJson,
                 PayloadSha256 = source.PayloadSha256,
                 TokenHash = source.TokenHash,
                 PreviewJson = source.PreviewJson,
+                IdempotencyKey = source.IdempotencyKey,
                 Status = source.Status,
                 ExpiresAtUtc = source.ExpiresAtUtc,
                 CreatedAtUtc = source.CreatedAtUtc,
-                ExecutingAtUtc = source.ExecutingAtUtc
+                ClaimedAtUtc = source.ClaimedAtUtc,
+                ExecutedAtUtc = source.ExecutedAtUtc
             };
         }
     }

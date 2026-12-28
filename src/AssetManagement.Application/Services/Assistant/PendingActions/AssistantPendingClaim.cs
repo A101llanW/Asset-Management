@@ -10,10 +10,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public string UserId { get; set; }
 
-        public string ConversationId { get; set; }
+        public Guid ConversationId { get; set; }
 
         public string ImpersonationStamp { get; set; }
 
-        public DateTime ExecutingAtUtc { get; set; }
+        public DateTime ClaimedAtUtc { get; set; }
     }
 }

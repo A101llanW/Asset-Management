@@ -61,7 +61,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         [Test]
         public async Task UnknownTool_Denied()
         {
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "missing", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "missing", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -69,7 +69,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         [Test]
         public async Task HardDenyList_DeniedBlocked()
         {
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "debug.eval", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "debug.eval", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -79,7 +79,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         {
             _settings.Settings.Mode = AssistantMode.ReadOnly;
             var dispatcher = BuildDispatcherWithTenantMode(AssetManagement.Application.Services.Assistant.Security.AssistantTenantModes.ReadOnly);
-            var result = await dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -88,7 +88,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         public async Task MissingPermission_Denied()
         {
             _authorization.Setup(x => x.HasPermission("user-1", "Assets.View")).Returns(false);
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "asset_search", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "asset_search", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -97,7 +97,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         public async Task EmptyAllowedRoleIds_Forbidden()
         {
             _settings.Settings.AllowedRoleIds = new List<int>();
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "asset_search", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "asset_search", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -105,7 +105,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         [Test]
         public async Task ForbiddenOrganizationId_Blocked()
         {
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{\"organizationId\":99}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{\"organizationId\":99}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("forbidden", result.DenyCode);
         }
@@ -116,7 +116,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             IAssistantTool writeTool;
             Assert.IsTrue(_catalog.TryGet("asset_assign", out writeTool));
             var write = (StubWriteTool)writeTool;
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, AssistantTestConversations.Conv1Text, new AssistantToolCall { Name = "asset_assign", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.AwaitingConfirmation, result.Status);
             Assert.IsNotNull(result.PendingPreview.Token);
             Assert.AreEqual(0, write.ExecuteCount);

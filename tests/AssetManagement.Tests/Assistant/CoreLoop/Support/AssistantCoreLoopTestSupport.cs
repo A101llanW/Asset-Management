@@ -93,6 +93,23 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
         }
     }
 
+    internal static class AssistantTestConversations
+    {
+        public static readonly Guid Conv1 = new Guid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+
+        public static readonly Guid OrchestratorConv = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+        public static string Conv1Text
+        {
+            get { return Conv1.ToString("D"); }
+        }
+
+        public static string OrchestratorConvText
+        {
+            get { return OrchestratorConv.ToString("D"); }
+        }
+    }
+
     internal sealed class FixedServerIdentity : IAssistantServerIdentity
     {
         public string UserId { get; set; } = "user-1";
@@ -106,6 +123,10 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
         public int? ImpersonationRequestId { get; set; }
 
         public string ImpersonationStamp { get; set; } = AssistantImpersonationStamp.None;
+
+        public bool RouteOrganizationIsActive { get; set; } = true;
+
+        public int? SessionImpersonatedOrganizationId { get; set; }
     }
 
     internal sealed class StubReadTool : IAssistantTool

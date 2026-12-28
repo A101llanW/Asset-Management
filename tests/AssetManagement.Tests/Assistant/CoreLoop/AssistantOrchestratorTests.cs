@@ -39,7 +39,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(ollama);
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "help" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "help" }, sse, CancellationToken.None);
 
             Assert.IsTrue(sse.Events.Any(x => x.Event == "fallback"));
             Assert.IsTrue(sse.Events.Any(x => x.Event == "delta"));
@@ -53,7 +53,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(new ScriptOllamaClient(new OllamaChatChunk[0]));
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "hi" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "hi" }, sse, CancellationToken.None);
 
             Assert.IsTrue(sse.Events.Any(x => x.Event == "error" && x.DataJson.Contains("forbidden")));
         }
@@ -66,7 +66,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(ollama);
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "help" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "help" }, sse, CancellationToken.None);
 
             Assert.IsTrue(sse.Events.Any(x => x.Event == "fallback" && x.DataJson.Contains("ollama_unreachable")));
         }
@@ -91,7 +91,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "do write" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "do write" }, sse, CancellationToken.None);
 
             Assert.IsTrue(sse.Events.Any(x => x.Event == "confirm_required"));
             Assert.AreEqual(0, write.ExecuteCount);
@@ -110,7 +110,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "tools" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "tools" }, sse, CancellationToken.None);
 
             Assert.IsTrue(sse.Events.Any(x => x.Event == "error" && x.DataJson.Contains("max_tool_steps")));
         }
@@ -136,7 +136,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
-            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "tools" }, sse, CancellationToken.None);
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = AssistantTestConversations.OrchestratorConvText, UserMessage = "tools" }, sse, CancellationToken.None);
 
             Assert.IsFalse(sse.Events.Any(x => x.Event == "tool_start"));
             Assert.AreEqual(0, read.ExecuteCount);

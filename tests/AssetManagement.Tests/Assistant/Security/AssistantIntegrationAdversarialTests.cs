@@ -75,6 +75,56 @@ namespace AssetManagement.Tests.Assistant.Security
         }
 
         [Test]
+        public void T3_InactiveRouteOrganization_IsBlockedByTenantGuard()
+        {
+            var guard = BuildGuardForOrg(42);
+            var result = guard.Evaluate(new AssistantGuardRequest
+            {
+                UserId = "user-1",
+                RouteTenantSlug = "acme",
+                RouteOrganizationId = 42,
+                RouteOrganizationIsActive = false
+            });
+
+            Assert.IsFalse(result.Allowed);
+            Assert.AreEqual("assistant_requires_company_context", result.Code);
+        }
+
+        [Test]
+        public void T3b_SessionImpersonatedOrganizationIdMismatch_IsBlockedByTenantGuard()
+        {
+            var uow = new FakeUnitOfWork();
+            uow.Seed(new ImpersonationRequest
+            {
+                Id = 7,
+                OrganizationId = 42,
+                Status = ImpersonationRequestStatus.Active,
+                ExpiryDate = DateTime.UtcNow.AddHours(1)
+            });
+
+            var guard = new AssistantTenantGuard(
+                new FakeOrganizationScopeService(organizationId: 42, platformAdmin: true, impersonating: true),
+                new FakeCurrentUserContext("admin-1"),
+                UsersWithRole(2, "admin-1"),
+                new NoOpDepartmentScopeService(),
+                uow,
+                SettingsReader(uow, 42, "[2]"));
+
+            var result = guard.Evaluate(new AssistantGuardRequest
+            {
+                UserId = "admin-1",
+                RouteTenantSlug = "acme",
+                RouteOrganizationId = 42,
+                RouteOrganizationIsActive = true,
+                SessionImpersonationRequestId = 7,
+                SessionImpersonatedOrganizationId = 99
+            });
+
+            Assert.IsFalse(result.Allowed);
+            Assert.AreEqual("assistant_requires_company_context", result.Code);
+        }
+
+        [Test]
         public async Task T10_Confirm_ReChecksPermission_OnExecute()
         {
             var store = new AssetManagement.Application.Services.Assistant.PendingActions.InMemoryAssistantPendingActionStore();
@@ -103,7 +153,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
@@ -111,7 +161,7 @@ namespace AssetManagement.Tests.Assistant.Security
             auth.Allow = false;
             var confirm = await service.ConfirmAndExecuteAsync(
                 context,
-                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
                 CancellationToken.None);
 
             Assert.IsFalse(confirm.Succeeded);
@@ -147,7 +197,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(previewContext, "{}"));
             var preview = await service.CreatePreviewAsync(
                 previewContext,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
@@ -155,7 +205,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var confirmContext = previewContext with { DenyDepartmentScope = true };
             var confirm = await service.ConfirmAndExecuteAsync(
                 confirmContext,
-                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
                 CancellationToken.None);
 
             Assert.IsFalse(confirm.Succeeded);
@@ -192,7 +242,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
@@ -200,7 +250,7 @@ namespace AssetManagement.Tests.Assistant.Security
             clock.UtcNow = clock.UtcNow.Add(AssistantPendingActionService.PendingTtl).AddSeconds(1);
             var confirm = await service.ConfirmAndExecuteAsync(
                 context with { UtcNow = clock.UtcNow },
-                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
                 CancellationToken.None);
 
             Assert.IsFalse(confirm.Succeeded);
@@ -235,7 +285,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
@@ -246,7 +296,7 @@ namespace AssetManagement.Tests.Assistant.Security
 
             var confirm = await service.ConfirmAndExecuteAsync(
                 context,
-                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
                 CancellationToken.None);
 
             Assert.IsFalse(confirm.Succeeded);
@@ -273,6 +323,39 @@ namespace AssetManagement.Tests.Assistant.Security
 
             Assert.IsNotNull(capture);
             StringAssert.Contains("assetId", capture.Function.Arguments);
+        }
+
+        private static AssistantTenantGuard BuildGuardForOrg(int orgId)
+        {
+            var uow = new FakeUnitOfWork();
+            return new AssistantTenantGuard(
+                new FakeOrganizationScopeService(organizationId: orgId),
+                new FakeCurrentUserContext("user-1"),
+                UsersWithRole(2, "user-1"),
+                new NoOpDepartmentScopeService(),
+                uow,
+                SettingsReader(uow, orgId, "[2]"));
+        }
+
+        private static FakeUserService UsersWithRole(int roleId, string userId)
+        {
+            var users = new FakeUserService();
+            users.Seed(new AssetManagement.Application.ViewModels.UserVm { Id = userId, RoleId = roleId, IsActive = true });
+            return users;
+        }
+
+        private static TenantAssistantSettingsReader SettingsReader(FakeUnitOfWork uow, int orgId, string rolesJson)
+        {
+            uow.Seed(new TenantAssistantSettings
+            {
+                OrganizationId = orgId,
+                Mode = AssistantTenantModes.Write,
+                AllowedRoleIdsJson = rolesJson,
+                MaxTurnsPerHour = 30,
+                MaxWritesPerDay = 10,
+                MaxTurnsPerDay = 200
+            });
+            return new TenantAssistantSettingsReader(uow);
         }
 
         private static AssetManagement.Application.Services.Assistant.Security.AssistantToolDispatcher BuildSecurityDispatcher()

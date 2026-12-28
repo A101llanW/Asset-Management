@@ -60,18 +60,21 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 details = preview.DetailsJson
             });
 
+            var conversationGuid = AssistantConversationIds.ParseRequired(conversationId);
             var entity = new AssistantPendingAction
             {
                 Id = Guid.NewGuid(),
                 OrganizationId = context.OrganizationId,
                 UserId = context.UserId,
-                ConversationId = conversationId ?? string.Empty,
+                ConversationId = conversationGuid,
                 ImpersonationStamp = stamp,
+                ImpersonatedByUserId = context.ImpersonatedByUserId,
                 ToolName = call.Name,
                 PayloadJson = canonicalPayload,
                 PayloadSha256 = payloadSha256,
                 TokenHash = tokenHash,
                 PreviewJson = previewJson,
+                IdempotencyKey = tokenHash,
                 Status = AssistantPendingStatus.Pending,
                 ExpiresAtUtc = expiresAt,
                 CreatedAtUtc = _clock.UtcNow
@@ -128,7 +131,9 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 return Fail("already_used_or_expired", "This confirmation is invalid or has expired.");
             }
 
-            if (!string.Equals(pending.ConversationId, request.ConversationId, StringComparison.Ordinal)
+            Guid requestConversationId;
+            if (!AssistantConversationIds.TryParse(request.ConversationId, out requestConversationId)
+                || pending.ConversationId != requestConversationId
                 || !string.Equals(pending.UserId, context.UserId, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(pending.ImpersonationStamp, AssistantImpersonationStamp.Normalize(context.ImpersonationStamp), StringComparison.Ordinal))
             {
@@ -140,9 +145,9 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 TokenHash = tokenHash,
                 OrganizationId = context.OrganizationId,
                 UserId = context.UserId,
-                ConversationId = request.ConversationId,
+                ConversationId = requestConversationId,
                 ImpersonationStamp = AssistantImpersonationStamp.Normalize(context.ImpersonationStamp),
-                ExecutingAtUtc = _clock.UtcNow
+                ClaimedAtUtc = _clock.UtcNow
             };
 
             if (await _store.TryClaimAsync(claim, cancellationToken).ConfigureAwait(false) != 1)

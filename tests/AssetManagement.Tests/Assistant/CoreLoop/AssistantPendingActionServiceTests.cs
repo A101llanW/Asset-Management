@@ -29,14 +29,14 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
 
             var confirm = await service.ConfirmAndExecuteAsync(
                 context,
-                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token },
                 CancellationToken.None);
 
             Assert.IsTrue(confirm.Succeeded);
@@ -56,13 +56,13 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
 
-            var first = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token }, CancellationToken.None);
-            var second = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token }, CancellationToken.None);
+            var first = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token }, CancellationToken.None);
+            var second = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token }, CancellationToken.None);
 
             Assert.IsTrue(first.Succeeded);
             Assert.IsFalse(second.Succeeded);
@@ -84,14 +84,14 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
             var preview = await service.CreatePreviewAsync(
                 context,
-                "conv-1",
+                AssistantTestConversations.Conv1Text,
                 new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
                 toolPreview,
                 CancellationToken.None);
 
             clock.UtcNow = clock.UtcNow.AddMinutes(10);
             context = context with { UtcNow = clock.UtcNow };
-            var confirm = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token }, CancellationToken.None);
+            var confirm = await service.ConfirmAndExecuteAsync(context, new AssistantConfirmRequest { ConversationId = AssistantTestConversations.Conv1Text, Token = preview.Token }, CancellationToken.None);
             Assert.IsFalse(confirm.Succeeded);
             Assert.AreEqual("already_used_or_expired", confirm.ErrorCode);
             Assert.AreEqual(0, write.ExecuteCount);

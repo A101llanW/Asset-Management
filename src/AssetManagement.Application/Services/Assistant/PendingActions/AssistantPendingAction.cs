@@ -19,9 +19,11 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public string UserId { get; set; }
 
-        public string ConversationId { get; set; }
+        public Guid ConversationId { get; set; }
 
         public string ImpersonationStamp { get; set; }
+
+        public string ImpersonatedByUserId { get; set; }
 
         public string ToolName { get; set; }
 
@@ -33,12 +35,16 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public string PreviewJson { get; set; }
 
+        public string IdempotencyKey { get; set; }
+
         public string Status { get; set; }
 
         public DateTime ExpiresAtUtc { get; set; }
 
         public DateTime CreatedAtUtc { get; set; }
 
-        public DateTime? ExecutingAtUtc { get; set; }
+        public DateTime? ClaimedAtUtc { get; set; }
+
+        public DateTime? ExecutedAtUtc { get; set; }
     }
 }

@@ -13,5 +13,9 @@ namespace AssetManagement.Application.Contracts.Assistant.Security
         int? ImpersonationRequestId { get; }
 
         string ImpersonationStamp { get; }
+
+        bool RouteOrganizationIsActive { get; }
+
+        int? SessionImpersonatedOrganizationId { get; }
     }
 }
