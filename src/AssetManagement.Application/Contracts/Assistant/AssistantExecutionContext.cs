@@ -4,9 +4,23 @@ namespace AssetManagement.Application.Contracts.Assistant
 {
     public sealed record AssistantExecutionContext
     {
+        public const string NoImpersonationStamp = "none";
+
         public string UserId { get; init; }
 
         public int OrganizationId { get; init; }
+
+        public string TenantSlug { get; init; }
+
+        public int? RoleId { get; init; }
+
+        public string TenantMode { get; init; }
+
+        public string ImpersonatedByUserId { get; init; }
+
+        public int? ImpersonationRequestId { get; init; }
+
+        public string ImpersonationStamp { get; init; }
 
         public int? ScopedDepartmentId { get; init; }
 
@@ -34,7 +48,13 @@ namespace AssetManagement.Application.Contracts.Assistant
             string correlationId,
             bool isConfirmed,
             string idempotencyKey,
-            DateTime utcNow)
+            DateTime utcNow,
+            string tenantSlug = null,
+            int? roleId = null,
+            string tenantMode = null,
+            string impersonatedByUserId = null,
+            int? impersonationRequestId = null,
+            string impersonationStamp = null)
         {
             if (string.IsNullOrWhiteSpace(userId))
             {
@@ -46,10 +66,20 @@ namespace AssetManagement.Application.Contracts.Assistant
                 throw new ArgumentException("OrganizationId must be positive.", nameof(organizationId));
             }
 
+            var stamp = string.IsNullOrWhiteSpace(impersonationStamp)
+                ? NoImpersonationStamp
+                : impersonationStamp.Trim();
+
             return new AssistantExecutionContext
             {
                 UserId = userId.Trim(),
                 OrganizationId = organizationId,
+                TenantSlug = string.IsNullOrWhiteSpace(tenantSlug) ? null : tenantSlug.Trim(),
+                RoleId = roleId,
+                TenantMode = string.IsNullOrWhiteSpace(tenantMode) ? null : tenantMode.Trim(),
+                ImpersonatedByUserId = string.IsNullOrWhiteSpace(impersonatedByUserId) ? null : impersonatedByUserId.Trim(),
+                ImpersonationRequestId = impersonationRequestId,
+                ImpersonationStamp = stamp,
                 ScopedDepartmentId = scopedDepartmentId,
                 BypassDepartmentScope = bypassDepartmentScope,
                 DenyDepartmentScope = denyDepartmentScope,

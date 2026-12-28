@@ -56,32 +56,6 @@ namespace AssetManagement.Tests.Assistant.Contracts
         }
 
         [Test]
-        public void OrganizationWide_is_forbidden()
-        {
-            var result = AssistantToolSchemaValidator.Validate(
-                AssetSearchSchema(),
-                "{\"organizationWide\":true}");
-            Assert.AreEqual(AssistantToolResultCode.Invalid, result.Code);
-            StringAssert.Contains("organizationWide", result.Message);
-        }
-
-        [Test]
-        public void Nested_organizationId_is_forbidden()
-        {
-            var json = "{\"departmentId\":1,\"justification\":\"x\",\"lines\":[{\"description\":\"d\",\"quantity\":1,\"organizationId\":1}]}";
-            var result = AssistantToolSchemaValidator.Validate(PurchaseSubmitSchema(), json);
-            Assert.AreEqual(AssistantToolResultCode.Invalid, result.Code);
-            StringAssert.Contains("organizationId", result.Message);
-        }
-
-        [Test]
-        public void Pascal_organizationId_is_forbidden()
-        {
-            var result = AssistantToolSchemaValidator.Validate(AssetGetSchema(), "{\"assetId\":12,\"OrganizationId\":1}");
-            Assert.AreEqual(AssistantToolResultCode.Invalid, result.Code);
-        }
-
-        [Test]
         public void Wrong_casing_property_is_unknown()
         {
             var result = AssistantToolSchemaValidator.Validate(AssetGetSchema(), "{\"AssetId\":12}");

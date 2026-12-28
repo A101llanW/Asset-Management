@@ -8,7 +8,12 @@ namespace AssetManagement.Application.Contracts.Assistant
         private static readonly HashSet<string> Forbidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "organizationId",
-            "organizationWide"
+            "organizationWide",
+            "userId",
+            "impersonatedByUserId",
+            "impersonationStamp",
+            "permissions",
+            "roleId"
         };
 
         public static bool IsForbidden(string propertyName)

@@ -59,5 +59,52 @@ namespace AssetManagement.Tests.Assistant.Contracts
             Assert.IsTrue(context.IsConfirmed);
             Assert.AreEqual("key-1", context.IdempotencyKey);
         }
+
+        [Test]
+        public void FromServer_defaults_impersonation_stamp_to_none()
+        {
+            var context = AssistantExecutionContext.FromServer(
+                "user-1",
+                1,
+                null,
+                false,
+                false,
+                false,
+                "corr",
+                false,
+                null,
+                DateTime.UtcNow);
+
+            Assert.AreEqual(AssistantExecutionContext.NoImpersonationStamp, context.ImpersonationStamp);
+        }
+
+        [Test]
+        public void FromServer_persists_tenant_and_impersonation_metadata()
+        {
+            var context = AssistantExecutionContext.FromServer(
+                "user-1",
+                9,
+                null,
+                true,
+                false,
+                false,
+                "corr-2",
+                false,
+                null,
+                DateTime.UtcNow,
+                tenantSlug: "nanosoft",
+                roleId: 3,
+                tenantMode: "school",
+                impersonatedByUserId: "admin-1",
+                impersonationRequestId: 42,
+                impersonationStamp: "stamp-abc");
+
+            Assert.AreEqual("nanosoft", context.TenantSlug);
+            Assert.AreEqual(3, context.RoleId);
+            Assert.AreEqual("school", context.TenantMode);
+            Assert.AreEqual("admin-1", context.ImpersonatedByUserId);
+            Assert.AreEqual(42, context.ImpersonationRequestId);
+            Assert.AreEqual("stamp-abc", context.ImpersonationStamp);
+        }
     }
 }
