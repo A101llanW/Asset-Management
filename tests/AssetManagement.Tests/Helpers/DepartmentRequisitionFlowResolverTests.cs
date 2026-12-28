@@ -364,5 +364,128 @@ namespace AssetManagement.Tests.Helpers
             Assert.AreEqual(3, detailed.Configuration.StageRoleIds[0]);
         }
 
+        [Test]
+        public void Resolve_RequisitionInheritSub_UsesSubCustom_NotParentDept()
+        {
+            var room = new Department
+            {
+                Id = 3,
+                ParentDepartmentId = 2,
+                DepartmentKind = DepartmentKind.Room,
+                RequisitionFlowMode = RequisitionFlowMode.InheritParent,
+                RequisitionInheritFrom = RequisitionInheritSource.SubDepartment
+            };
+            var sub = new Department
+            {
+                Id = 2,
+                ParentDepartmentId = 1,
+                Name = "Lab",
+                DepartmentKind = DepartmentKind.SubDepartment,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "4"
+            };
+            var admin = new Department
+            {
+                Id = 1,
+                DepartmentKind = DepartmentKind.Administrative,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "99"
+            };
+            var org = new ApprovalProcessConfiguration { RequiresApproval = true, StageRoleIds = new List<int> { 9 } };
+            var detailed = DepartmentRequisitionFlowResolver.ResolveDetailed(room, id =>
+            {
+                if (id == 2) return sub;
+                if (id == 1) return admin;
+                return null;
+            }, org);
+            Assert.AreEqual(4, detailed.Configuration.StageRoleIds[0]);
+            Assert.AreEqual(RequisitionInheritSource.SubDepartment, detailed.AppliedInheritChoice);
+        }
+
+        [Test]
+        public void Resolve_ClassCustom_UsesClassStages_NotOrgMatrix()
+        {
+            var stream = new Department
+            {
+                Id = 20,
+                ParentDepartmentId = 10,
+                DepartmentKind = DepartmentKind.Class,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "4"
+            };
+            var org = new ApprovalProcessConfiguration { RequiresApproval = true, StageRoleIds = new List<int> { 9 } };
+            var detailed = DepartmentRequisitionFlowResolver.ResolveDetailed(stream, id => null, org);
+            Assert.AreEqual("CustomDepartment", detailed.SourceKind);
+            Assert.AreEqual(4, detailed.Configuration.StageRoleIds[0]);
+        }
+
+        [Test]
+        public void Resolve_UseCustomRequisitionApproval_ReadsRequisitionApprovalStageRoleIds()
+        {
+            var room = new Department
+            {
+                Id = 2,
+                RequisitionFlowMode = RequisitionFlowMode.InheritParent,
+                UseCustomRequisitionApproval = true,
+                CustomStageRoleIds = null,
+                RequisitionApprovalStageRoleIds = "42,43"
+            };
+            var org = new ApprovalProcessConfiguration { RequiresApproval = true, StageRoleIds = new List<int> { 9 } };
+            var detailed = DepartmentRequisitionFlowResolver.ResolveDetailed(room, id => null, org);
+            Assert.AreEqual(42, detailed.Configuration.StageRoleIds[0]);
+            Assert.AreEqual(43, detailed.Configuration.StageRoleIds[1]);
+            Assert.AreEqual("CustomDepartment", detailed.SourceKind);
+        }
+
+        [Test]
+        public void Resolve_ClassCustom_DoesNotWalkToGrade()
+        {
+            var stream = new Department
+            {
+                Id = 20,
+                ParentDepartmentId = 10,
+                Name = "1A",
+                DepartmentKind = DepartmentKind.Class,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "4"
+            };
+            var grade = new Department
+            {
+                Id = 10,
+                Name = "Grade 1",
+                DepartmentKind = DepartmentKind.Grade,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "99"
+            };
+            var org = new ApprovalProcessConfiguration { RequiresApproval = true, StageRoleIds = new List<int> { 9 } };
+            var detailed = DepartmentRequisitionFlowResolver.ResolveDetailed(stream, id => id == 10 ? grade : null, org);
+            Assert.AreEqual("CustomDepartment", detailed.SourceKind);
+            Assert.AreEqual(4, detailed.Configuration.StageRoleIds[0]);
+        }
+
+        [Test]
+        public void Resolve_ClassInherit_UsesGradeCustomStages()
+        {
+            var stream = new Department
+            {
+                Id = 20,
+                ParentDepartmentId = 10,
+                DepartmentKind = DepartmentKind.Class,
+                RequisitionFlowMode = RequisitionFlowMode.InheritParent
+            };
+            var grade = new Department
+            {
+                Id = 10,
+                Name = "Grade 1",
+                DepartmentKind = DepartmentKind.Grade,
+                RequisitionFlowMode = RequisitionFlowMode.Custom,
+                CustomStageRoleIds = "15"
+            };
+            var org = new ApprovalProcessConfiguration { RequiresApproval = true, StageRoleIds = new List<int> { 9 } };
+            var detailed = DepartmentRequisitionFlowResolver.ResolveDetailed(stream, id => id == 10 ? grade : null, org);
+            Assert.AreEqual("Inherited", detailed.SourceKind);
+            Assert.AreEqual(15, detailed.Configuration.StageRoleIds[0]);
+        }
+
     }
 }

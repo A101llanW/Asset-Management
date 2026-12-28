@@ -2,6 +2,8 @@ using System;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Services;
 using AssetManagement.Application.ViewModels;
+using AssetManagement.Domain.Entities;
+using AssetManagement.Tests.Helpers;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Helpers
@@ -113,6 +115,88 @@ namespace AssetManagement.Tests.Helpers
                 Requester,
                 Other,
                 ApprovalProcessCodes.Transfer));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_MatchingStageRole_IsBlocked()
+        {
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Requester,
+                false,
+                StageRoleId,
+                StageRoleId,
+                null));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_MatchingStageUser_IsBlocked()
+        {
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Requester,
+                false,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_WrongStageUser_IsBlocked()
+        {
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Requester,
+                false,
+                StageRoleId,
+                StageRoleId,
+                Other));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_AdminBypassWithoutSetting_IsBlocked()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                unitOfWork,
+                Requester,
+                Requester,
+                true,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_AdminBypassWithSetting_Allowed()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            unitOfWork.Seed(new SystemSetting
+            {
+                SettingKey = ApprovalWorkflowHelper.AllowAdminSelfApprovalSettingKey,
+                SettingValue = "true",
+                IsActive = true
+            });
+            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
+                unitOfWork,
+                Requester,
+                Requester,
+                true,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_NonSelf_MatchingStageRole_Allowed()
+        {
+            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Other,
+                false,
+                StageRoleId,
+                StageRoleId,
+                null));
         }
     }
 }
