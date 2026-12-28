@@ -137,6 +137,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             ResolveSharedLookup(state, "Year", "YearText", AssistantSlotResolverNames.Grades, context.OrganizationId);
             ResolveSharedLookup(state, "Category", "CategoryText", AssistantSlotResolverNames.Categories, context.OrganizationId);
             ResolveSharedLookup(state, "AssetType", "AssetTypeText", AssistantSlotResolverNames.AssetTypes, context.OrganizationId);
+            ResolveAssetSubTypeLookup(state, context.OrganizationId);
             ResolveSharedLookup(state, "Department", "DepartmentText", AssistantSlotResolverNames.Departments, context.OrganizationId);
 
             if (state.ItemValues == null)
@@ -148,6 +149,43 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             {
                 ResolveItemLookup(state, i, "RoomCustodian", "RoomCustodianText", AssistantSlotResolverNames.Users, context.OrganizationId);
                 ResolveItemLookup(state, i, "ClassTeacher", "ClassTeacherText", AssistantSlotResolverNames.Users, context.OrganizationId);
+            }
+        }
+
+        private void ResolveAssetSubTypeLookup(AssistantSlotState state, int organizationId)
+        {
+            if (!string.IsNullOrWhiteSpace(GetShared(state, "AssetSubType")))
+            {
+                return;
+            }
+
+            var typeRaw = GetShared(state, "AssetType");
+            int typeId;
+            if (!int.TryParse(typeRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out typeId))
+            {
+                return;
+            }
+
+            var text = GetShared(state, "AssetSubTypeText");
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            var matches = _resolvers.ResolveAssetSubTypes(organizationId, typeId, text);
+            if (matches.Count == 1)
+            {
+                SetShared(state, "AssetSubType", matches[0].Id);
+                SetShared(state, "AssetSubTypeLabel", matches[0].Label);
+                state.PendingCandidates = null;
+                state.PendingSlotName = null;
+                return;
+            }
+
+            if (matches.Count > 1)
+            {
+                state.PendingSlotName = "AssetSubType";
+                state.PendingCandidates = matches.Take(10).ToList();
             }
         }
 

@@ -54,6 +54,14 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     },
                     new ToolSlotDefinition
                     {
+                        Name = "AssetSubType",
+                        Prompt = "Which asset sub-type? (Required — brand/model come from the sub-type.)",
+                        Kind = ToolSlotKind.Text,
+                        Required = true,
+                        LookupResolver = AssistantSlotResolverNames.AssetSubTypes
+                    },
+                    new ToolSlotDefinition
+                    {
                         Name = "Department",
                         Prompt = "Which room or class department should hold this asset?",
                         Kind = ToolSlotKind.Department,

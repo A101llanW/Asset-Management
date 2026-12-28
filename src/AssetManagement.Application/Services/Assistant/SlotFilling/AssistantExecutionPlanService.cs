@@ -257,16 +257,21 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
 
             payload["TagInitials"] = tag.Trim();
 
-            var roomCustodian = GetItem(state, index, "RoomCustodian");
-            if (!string.IsNullOrWhiteSpace(roomCustodian))
+            if (string.Equals(unitKind, "Room", StringComparison.OrdinalIgnoreCase))
             {
-                payload["RoomCustodianUserId"] = roomCustodian;
+                var roomCustodian = GetItem(state, index, "RoomCustodian");
+                if (!string.IsNullOrWhiteSpace(roomCustodian))
+                {
+                    payload["RoomCustodianUserId"] = roomCustodian;
+                }
             }
-
-            var classTeacher = GetItem(state, index, "ClassTeacher");
-            if (!string.IsNullOrWhiteSpace(classTeacher))
+            else if (string.Equals(unitKind, "Class", StringComparison.OrdinalIgnoreCase))
             {
-                payload["ClassTeacherUserId"] = classTeacher;
+                var classTeacher = GetItem(state, index, "ClassTeacher");
+                if (!string.IsNullOrWhiteSpace(classTeacher))
+                {
+                    payload["ClassTeacherUserId"] = classTeacher;
+                }
             }
 
             var initialsCheck = _departmentService.CheckTagInitialsForCreate(tag);
@@ -296,6 +301,25 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 if (!int.TryParse(yearIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out yearId))
                 {
                     error = "Year is invalid.";
+                    return false;
+                }
+
+                try
+                {
+                    var yearEntity = AssistantSlotOrganizationGuards.RequireActiveDepartmentInOrganization(
+                        _unitOfWork,
+                        yearId,
+                        context.OrganizationId,
+                        "Year");
+                    if (yearEntity.DepartmentKind != DepartmentKind.Grade)
+                    {
+                        error = "Select an active year.";
+                        return false;
+                    }
+                }
+                catch (BusinessException ex)
+                {
+                    error = ex.Message;
                     return false;
                 }
 
@@ -434,34 +458,43 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 return false;
             }
 
-            var categoryId = GetShared(state, "Category");
-            var typeId = GetShared(state, "AssetType");
-            var departmentId = GetShared(state, "Department");
-            if (string.IsNullOrWhiteSpace(categoryId) || string.IsNullOrWhiteSpace(typeId) || string.IsNullOrWhiteSpace(departmentId))
+            var categoryIdRaw = GetShared(state, "Category");
+            var typeIdRaw = GetShared(state, "AssetType");
+            var subTypeIdRaw = GetShared(state, "AssetSubType");
+            var departmentIdRaw = GetShared(state, "Department");
+            if (string.IsNullOrWhiteSpace(categoryIdRaw)
+                || string.IsNullOrWhiteSpace(typeIdRaw)
+                || string.IsNullOrWhiteSpace(subTypeIdRaw)
+                || string.IsNullOrWhiteSpace(departmentIdRaw))
             {
-                error = "Category, asset type, and department are required.";
+                error = "Category, asset type, sub-type, and department are required.";
                 return false;
             }
 
-            payload["CategoryId"] = categoryId;
-            payload["AssetTypeId"] = typeId;
-            payload["DepartmentId"] = departmentId;
+            int categoryId;
+            int typeId;
+            int subTypeId;
+            int deptId;
+            if (!int.TryParse(categoryIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out categoryId)
+                || !int.TryParse(typeIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out typeId)
+                || !int.TryParse(subTypeIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out subTypeId)
+                || !int.TryParse(departmentIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out deptId))
+            {
+                error = "Classification or department id is invalid.";
+                return false;
+            }
+
+            if (!_assetExecutor.TryValidateForPreview(context, categoryId, typeId, subTypeId, deptId, out error))
+            {
+                return false;
+            }
+
+            payload["CategoryId"] = categoryIdRaw;
+            payload["AssetTypeId"] = typeIdRaw;
+            payload["AssetSubTypeId"] = subTypeIdRaw;
+            payload["DepartmentId"] = departmentIdRaw;
             payload["DepartmentLabel"] = GetShared(state, "DepartmentLabel");
             payload["PurchaseDate"] = GetShared(state, "PurchaseDate") ?? DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-            int deptId;
-            if (int.TryParse(departmentId, NumberStyles.Integer, CultureInfo.InvariantCulture, out deptId))
-            {
-                try
-                {
-                    _departmentScope.EnsureCanAccessDepartmentId(deptId);
-                }
-                catch (BusinessException ex)
-                {
-                    error = ex.Message;
-                    return false;
-                }
-            }
 
             previewLine = _assetExecutor.BuildPreviewLine(payload);
             return true;
@@ -529,6 +562,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             state.SharedValues["AssetTag"] = Get(payload, "AssetTag");
             state.SharedValues["Category"] = Get(payload, "CategoryId");
             state.SharedValues["AssetType"] = Get(payload, "AssetTypeId");
+            state.SharedValues["AssetSubType"] = Get(payload, "AssetSubTypeId");
             state.SharedValues["Department"] = Get(payload, "DepartmentId");
             state.SharedValues["DepartmentLabel"] = Get(payload, "DepartmentLabel");
             state.SharedValues["PurchaseDate"] = Get(payload, "PurchaseDate");

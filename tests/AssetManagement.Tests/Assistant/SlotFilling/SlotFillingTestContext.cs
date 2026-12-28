@@ -55,7 +55,7 @@ namespace AssetManagement.Tests.Assistant.SlotFilling
 
         public FakeAuthorizationService Authorization { get; internal set; }
 
-        public FakeReferenceDataCache ReferenceCache { get; internal set; }
+        public IReferenceDataCache ReferenceCache { get; internal set; }
 
         public FakeUserService UserService { get; private set; }
 
@@ -85,8 +85,8 @@ namespace AssetManagement.Tests.Assistant.SlotFilling
                 ReferenceCache,
                 UnitOfWork,
                 OrganizationScope);
-            var departmentExecutor = new DepartmentCreatePlanExecutor(DepartmentService, DepartmentScope, OrganizationScope, Resolvers);
-            var assetExecutor = new AssetCreatePlanExecutor(AssetService, DepartmentScope, DepartmentService);
+            var departmentExecutor = new DepartmentCreatePlanExecutor(DepartmentService, DepartmentScope, OrganizationScope, UnitOfWork, Resolvers);
+            var assetExecutor = new AssetCreatePlanExecutor(AssetService, DepartmentScope, DepartmentService, UnitOfWork, Resolvers);
             PlanService = new AssistantExecutionPlanService(
                 Authorization,
                 DepartmentService,

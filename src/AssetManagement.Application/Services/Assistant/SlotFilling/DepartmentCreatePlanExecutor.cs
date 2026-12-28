@@ -18,17 +18,20 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         private readonly IDepartmentService _departmentService;
         private readonly IDepartmentScopeService _departmentScope;
         private readonly IOrganizationScopeService _organizationScope;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly SlotLookupResolvers _resolvers;
 
         public DepartmentCreatePlanExecutor(
             IDepartmentService departmentService,
             IDepartmentScopeService departmentScope,
             IOrganizationScopeService organizationScope,
+            IUnitOfWork unitOfWork,
             SlotLookupResolvers resolvers)
         {
             _departmentService = departmentService;
             _departmentScope = departmentScope;
             _organizationScope = organizationScope;
+            _unitOfWork = unitOfWork;
             _resolvers = resolvers;
         }
 
@@ -45,8 +48,20 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             if (string.Equals(unitKind, "Class", StringComparison.OrdinalIgnoreCase))
             {
                 model.SetupMode = DepartmentService.SetupModeClass;
-                model.ParentDepartmentId = ParseInt(Get(payload, "YearId"));
-                model.ClassTeacherUserId = Get(payload, "ClassTeacherUserId");
+                var yearId = ParseInt(Get(payload, "YearId"));
+                if (!yearId.HasValue)
+                {
+                    throw new BusinessException("Year is required for classes.");
+                }
+
+                AssistantSlotOrganizationGuards.RequireActiveDepartmentInOrganization(
+                    _unitOfWork,
+                    yearId.Value,
+                    context.OrganizationId,
+                    "Year");
+                model.ParentDepartmentId = yearId;
+                model.ClassTeacherUserId = NormalizeOptionalUserId(Get(payload, "ClassTeacherUserId"));
+                model.RoomCustodianUserId = null;
             }
             else
             {
@@ -68,7 +83,8 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     model.ParentDepartmentId = parentId;
                 }
 
-                model.RoomCustodianUserId = Get(payload, "RoomCustodianUserId");
+                model.RoomCustodianUserId = NormalizeOptionalUserId(Get(payload, "RoomCustodianUserId"));
+                model.ClassTeacherUserId = null;
             }
 
             var sectionId = ParseInt(Get(payload, "SectionId"));
@@ -103,10 +119,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
 
         public void EnsureParentScope(AssistantExecutionContext context, int parentDepartmentId)
         {
-            if (!_resolvers.IsParentInOrganization(parentDepartmentId, context.OrganizationId))
-            {
-                throw new BusinessException("Parent department is not in your organization.");
-            }
+            AssistantSlotOrganizationGuards.RequireActiveDepartmentInOrganization(
+                _unitOfWork,
+                parentDepartmentId,
+                context.OrganizationId,
+                "Parent department");
 
             var parentVm = _departmentService.GetById(parentDepartmentId);
             if (parentVm == null || !parentVm.IsActive)
@@ -145,6 +162,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         {
             int value;
             return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) ? (int?)value : null;
+        }
+
+        private static string NormalizeOptionalUserId(string raw)
+        {
+            return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
         }
     }
 }

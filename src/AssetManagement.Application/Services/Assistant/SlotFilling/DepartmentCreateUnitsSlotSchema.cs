@@ -23,7 +23,7 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                     new ToolSlotDefinition
                     {
                         Name = "UnitKind",
-                        Prompt = "Should these be staff or teacher rooms, or student class streams?",
+                        Prompt = "Should these be staff/office/shared rooms (DepartmentKind.Room), or student classrooms/streams (DepartmentKind.Class)?",
                         Kind = ToolSlotKind.Enum,
                         Required = true,
                         AllowedValues = new[] { "Room", "Class" }

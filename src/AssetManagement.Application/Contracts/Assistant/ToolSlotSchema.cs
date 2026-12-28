@@ -39,6 +39,7 @@ namespace AssetManagement.Application.Contracts.Assistant
         public const string Users = "Users";
         public const string Categories = "Categories";
         public const string AssetTypes = "AssetTypes";
+        public const string AssetSubTypes = "AssetSubTypes";
         public const string Departments = "Departments";
     }
 

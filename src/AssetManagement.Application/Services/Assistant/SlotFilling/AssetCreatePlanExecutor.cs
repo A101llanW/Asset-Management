@@ -16,15 +16,21 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
         private readonly IAssetService _assetService;
         private readonly IDepartmentScopeService _departmentScope;
         private readonly IDepartmentService _departmentService;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly SlotLookupResolvers _resolvers;
 
         public AssetCreatePlanExecutor(
             IAssetService assetService,
             IDepartmentScopeService departmentScope,
-            IDepartmentService departmentService)
+            IDepartmentService departmentService,
+            IUnitOfWork unitOfWork,
+            SlotLookupResolvers resolvers)
         {
             _assetService = assetService;
             _departmentScope = departmentScope;
             _departmentService = departmentService;
+            _unitOfWork = unitOfWork;
+            _resolvers = resolvers;
         }
 
         public int ExecuteItem(AssistantExecutionContext context, IDictionary<string, string> payload)
@@ -41,7 +47,21 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
                 throw new BusinessException("Department is required.");
             }
 
-            EnsureDepartmentScope(departmentId.Value);
+            EnsureDepartmentScope(context, departmentId.Value);
+
+            var categoryId = ParseInt(Get(payload, "CategoryId")) ?? 0;
+            var typeId = ParseInt(Get(payload, "AssetTypeId")) ?? 0;
+            var subTypeId = ParseInt(Get(payload, "AssetSubTypeId"));
+            string classificationError;
+            if (!_resolvers.TryValidateAssetClassification(
+                    context.OrganizationId,
+                    categoryId,
+                    typeId,
+                    subTypeId,
+                    out classificationError))
+            {
+                throw new BusinessException(classificationError);
+            }
 
             var purchaseDate = ParseDate(Get(payload, "PurchaseDate"));
 
@@ -49,9 +69,11 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             {
                 AssetName = Get(payload, "AssetName"),
                 AssetTag = tag.Trim(),
-                CategoryId = ParseInt(Get(payload, "CategoryId")) ?? 0,
-                AssetTypeId = ParseInt(Get(payload, "AssetTypeId")) ?? 0,
+                CategoryId = categoryId,
+                AssetTypeId = typeId,
+                AssetSubTypeId = subTypeId,
                 DepartmentId = departmentId,
+                AcquisitionCost = null,
                 PurchaseDate = purchaseDate ?? DateTime.UtcNow.Date,
                 DepreciationStartDate = purchaseDate ?? DateTime.UtcNow.Date,
                 DepreciationMethod = DepreciationMethod.StraightLine
@@ -86,21 +108,42 @@ namespace AssetManagement.Application.Services.Assistant.SlotFilling
             }
         }
 
-        private void EnsureDepartmentScope(int departmentId)
+        private void EnsureDepartmentScope(AssistantExecutionContext context, int departmentId)
         {
-            var departmentVm = _departmentService.GetById(departmentId);
-            if (departmentVm == null || !departmentVm.IsActive)
-            {
-                throw new BusinessException("Department was not found.");
-            }
-
-            if (departmentVm.DepartmentKind != DepartmentKind.Room
-                && departmentVm.DepartmentKind != DepartmentKind.Class)
-            {
-                throw new BusinessException("Assets must be registered to a room or class department.");
-            }
-
+            var entity = AssistantSlotOrganizationGuards.RequireActiveDepartmentInOrganization(
+                _unitOfWork,
+                departmentId,
+                context.OrganizationId,
+                "Department");
+            AssistantSlotOrganizationGuards.EnsureRoomOrClassDepartment(entity);
             _departmentScope.EnsureCanAccessDepartmentId(departmentId);
+        }
+
+        public bool TryValidateForPreview(
+            AssistantExecutionContext context,
+            int categoryId,
+            int typeId,
+            int? subTypeId,
+            int departmentId,
+            out string error)
+        {
+            error = null;
+            if (!_resolvers.TryValidateAssetClassification(context.OrganizationId, categoryId, typeId, subTypeId, out error))
+            {
+                return false;
+            }
+
+            try
+            {
+                EnsureDepartmentScope(context, departmentId);
+            }
+            catch (BusinessException ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+
+            return true;
         }
 
         private static string Get(IDictionary<string, string> payload, string key)
