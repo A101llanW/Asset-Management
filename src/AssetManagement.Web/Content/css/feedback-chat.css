@@ -1,0 +1,74 @@
+.am-feedback-toggle {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1040;
+    border: 0;
+    border-radius: 999px;
+    background: #1f4b7a;
+    color: #fff;
+    padding: 0.55rem 0.95rem;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.am-feedback-badge {
+    display: inline-block;
+    min-width: 1.2rem;
+    margin-left: 0.35rem;
+    border-radius: 999px;
+    background: #c0392b;
+    color: #fff;
+    font-size: 0.75rem;
+    padding: 0 0.35rem;
+}
+.am-feedback-panel {
+    position: fixed;
+    right: 1rem;
+    bottom: 3.6rem;
+    z-index: 1040;
+    width: min(24rem, calc(100vw - 2rem));
+    max-height: min(34rem, calc(100vh - 6rem));
+    overflow: auto;
+    background: #fff;
+    border: 1px solid #d7dee8;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    padding: 0.85rem;
+}
+.am-feedback-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.6rem;
+}
+.am-feedback-threads button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: #f4f7fb;
+    border-radius: 0.4rem;
+    padding: 0.4rem 0.55rem;
+    margin-bottom: 0.35rem;
+}
+.am-feedback-msg {
+    border: 1px solid #e6ebf1;
+    border-radius: 0.4rem;
+    padding: 0.4rem 0.55rem;
+    margin-bottom: 0.4rem;
+    white-space: pre-wrap;
+}
+.am-tag-reuse-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-left: 0.35rem;
+    border-radius: 999px;
+    color: #6c757d;
+    text-decoration: none;
+    vertical-align: middle;
+}
+.am-tag-reuse-icon:hover {
+    color: #343a40;
+}

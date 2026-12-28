@@ -21,6 +21,9 @@
         <div class="card card-kpi border-0 shadow-sm">
             <div class="card-body">
                 <dl class="row mb-0">
+                    <dt class="col-sm-4">Asset</dt>
+                    <dd class="col-sm-8"><span class="d-inline-flex align-items-center gap-2">@Html.AssetPhotoThumb(Model.AssetId, Model.AssetName, AssetPhotoThumbSize.Small)<a href="@Url.Action("Details", "Assets", new { id = Model.AssetId })">@Model.AssetTag - @Model.AssetName</a></span></dd>
+
                     <dt class="col-sm-4">Status</dt>
                     <dd class="col-sm-8"><span class="badge bg-@(isOpen ? "warning" : "success")">@Model.Status</span></dd>
 

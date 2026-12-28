@@ -1,0 +1,24 @@
+/* Requisition wizard (Views/PurchaseRequests/Create.cshtml, Scripts/app/requisition-wizard.js).
+   Without the script (no .am-wiz-on) every step shows at once, as before. */
+.am-wiz-steps { list-style: none; display: flex; gap: .5rem; padding: 0; margin: 0 0 1rem; counter-reset: none; flex-wrap: wrap; }
+.am-wiz-steps li { flex: 1 1 0; min-width: 9rem; }
+.am-wiz-steps button { width: 100%; display: flex; align-items: center; gap: .5rem; border: 1px solid #dee2e6; background: #fff; border-radius: .5rem; padding: .5rem .75rem; color: #495057; text-align: left; font-size: .95rem; }
+.am-wiz-steps .am-wiz-num { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #e9ecef; font-weight: 600; }
+.am-wiz-steps li.am-wiz-current button { border-color: #0d6efd; color: #0d6efd; box-shadow: 0 0 0 .15rem rgba(13,110,253,.15); }
+.am-wiz-steps li.am-wiz-current .am-wiz-num { background: #0d6efd; color: #fff; }
+.am-wiz-steps li.am-wiz-done .am-wiz-num { background: #198754; color: #fff; }
+.am-js-only { display: none; }
+.am-wiz-on .am-js-only { display: block; }
+.am-wiz-on .am-wiz-step { display: none; }
+.am-wiz-on .am-wiz-step.am-wiz-active,
+.am-wiz-on .am-wiz-step.am-wiz-checking { display: block; }
+.am-wiz-step-title { font-size: 1.1rem; font-weight: 600; margin-bottom: .25rem; }
+.am-wiz-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: 1.25rem; }
+.am-wiz-find-results { max-height: 18rem; overflow-y: auto; margin-top: .5rem; }
+.am-wiz-flash { background: #fff3cd; transition: background-color 1s ease; }
+@media (max-width: 575.98px) {
+    .am-wiz-steps li { min-width: 0; }
+    .am-wiz-steps .am-wiz-label { display: none; }
+    .am-wiz-steps li.am-wiz-current .am-wiz-label { display: inline; }
+    .am-wiz-steps button { justify-content: center; }
+}

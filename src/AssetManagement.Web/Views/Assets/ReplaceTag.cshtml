@@ -1,0 +1,81 @@
+@model AssetManagement.Web.ViewModels.AssetTagReplaceFormVm
+@using System.Linq
+@{
+    ViewBag.Title = "Replace tag";
+    var spares = Model.Spares ?? new System.Collections.Generic.List<AssetManagement.Application.Contracts.AssetTagSpareCandidate>();
+    var reasons = Model.Reasons ?? new string[0];
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Replace tag",
+    Subtitle = Model.AssetName + " · current tag " + Model.CurrentTag,
+    BackUrl = Url.Action("Details", "Assets", new { id = Model.AssetId }),
+    BackLabel = "Back to asset"
+})
+
+<p>Pick the spare label in your hand, type the current tag to confirm this asset, then check the swap on the next screen.</p>
+
+@using (Html.BeginForm("ReplaceTag", "Assets", FormMethod.Get, new { @class = "mb-3" }))
+{
+    <input type="hidden" name="id" value="@Model.AssetId" />
+    <div class="input-group" style="max-width: 28rem;">
+        <input class="form-control" type="search" name="search" value="@Model.Search" placeholder="Search spare tags" />
+        <button class="btn btn-outline-secondary" type="submit">Search</button>
+    </div>
+}
+
+@using (Html.BeginForm("ReplaceTag", "Assets", FormMethod.Post))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(m => m.AssetId)
+    @Html.HiddenFor(m => m.Search)
+    @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+
+    <div class="mb-3">
+        <label class="form-label">Free tags in Spare Tags</label>
+        @if (!spares.Any())
+        {
+            <p class="text-muted">No free spare tags match this search, or you cannot see the Spare Tags room.</p>
+        }
+        else
+        {
+            <div class="list-group" style="max-width: 36rem;">
+                @foreach (var spare in spares)
+                {
+                    <label class="list-group-item">
+                        <input class="form-check-input me-2" type="radio" name="SpareAssetId" value="@spare.AssetId" @(Model.SpareAssetId == spare.AssetId ? "checked" : null) />
+                        <strong>@spare.AssetTag</strong>
+                        <span class="text-muted">@spare.AssetName</span>
+                    </label>
+                }
+            </div>
+        }
+        @Html.ValidationMessage("SpareAssetId", "", new { @class = "text-danger" })
+    </div>
+
+    <div class="mb-3" style="max-width: 28rem;">
+        <label class="form-label" for="TypedCurrentTag">Type the current tag (@Model.CurrentTag)</label>
+        @Html.TextBoxFor(m => m.TypedCurrentTag, new { @class = "form-control", autocomplete = "off" })
+        @Html.ValidationMessage("TypedCurrentTag", "", new { @class = "text-danger" })
+    </div>
+
+    <div class="mb-3" style="max-width: 28rem;">
+        <label class="form-label" for="Reason">Reason</label>
+        <select class="form-select" id="Reason" name="Reason">
+            <option value="">Choose a reason</option>
+            @foreach (var reason in reasons)
+            {
+                <option value="@reason" @(string.Equals(Model.Reason, reason, System.StringComparison.OrdinalIgnoreCase) ? "selected" : null)>@reason</option>
+            }
+        </select>
+        @Html.ValidationMessage("Reason", "", new { @class = "text-danger" })
+    </div>
+
+    <div class="mb-3" style="max-width: 28rem;">
+        <label class="form-label" for="Note">Note (required when the reason is Other, up to 300 characters)</label>
+        @Html.TextAreaFor(m => m.Note, new { @class = "form-control", maxlength = "300", rows = "3" })
+    </div>
+
+    <button class="btn btn-primary" type="submit">Continue</button>
+    <a class="btn btn-outline-secondary" href="@Url.Action("Details", "Assets", new { id = Model.AssetId })">Cancel</a>
+}

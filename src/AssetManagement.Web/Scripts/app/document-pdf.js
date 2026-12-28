@@ -70,6 +70,10 @@
 
         var pdfRoot = ensurePdfRoot();
         pdfRoot.innerHTML = html;
+        // The Photo column of asset reports is for the on-screen preview only: the PDF has no pictures to load.
+        Array.prototype.forEach.call(pdfRoot.querySelectorAll('.report-photo-col'), function (cell) {
+            cell.parentNode.removeChild(cell);
+        });
         var styleClone = attachEmbeddedStyles(pdfRoot);
         var target = pdfRoot.querySelector('.report-frame') || pdfRoot;
         var isWide = pdfRoot.querySelector('.report-table--wide') !== null;

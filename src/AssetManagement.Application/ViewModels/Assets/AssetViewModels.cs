@@ -362,6 +362,9 @@ namespace AssetManagement.Application.ViewModels
         public IEnumerable<AssetDocumentVm> Documents { get; set; } = new List<AssetDocumentVm>();
 
         public IEnumerable<AssetDocumentStatusRowVm> DocumentRows { get; set; } = new List<AssetDocumentStatusRowVm>();
+
+        /// <summary>When this asset's current tag was previously used on a retired asset, that retired asset id.</summary>
+        public int? ReusedFromRetiredAssetId { get; set; }
     }
 
     public class AssetCustodyTimelineVm

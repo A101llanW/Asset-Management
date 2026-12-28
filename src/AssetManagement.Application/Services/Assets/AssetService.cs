@@ -33,6 +33,7 @@ namespace AssetManagement.Application.Services
 
         private readonly IAssetTagSequenceStore _tagSequenceStore;
         private readonly IAssetTagRenameStore _tagRenameStore;
+        private readonly IAssetTagHistoryStore _tagHistoryStore;
 
         public AssetService(
             IUnitOfWork unitOfWork,
@@ -52,10 +53,12 @@ namespace AssetManagement.Application.Services
             IOperationsQueryRepository operationsQueryRepository,
             IAuthorizationService authorizationService,
             IAssetTagSequenceStore tagSequenceStore = null,
-            IAssetTagRenameStore tagRenameStore = null)
+            IAssetTagRenameStore tagRenameStore = null,
+            IAssetTagHistoryStore tagHistoryStore = null)
         {
             _tagSequenceStore = tagSequenceStore;
             _tagRenameStore = tagRenameStore;
+            _tagHistoryStore = tagHistoryStore;
             _unitOfWork = unitOfWork;
             _auditWriter = auditWriter;
             _departmentScope = departmentScope;
@@ -364,7 +367,7 @@ namespace AssetManagement.Application.Services
             var depreciationSettings = DepreciationSettingsResolver.Resolve(asset, assetType, category);
             var depreciationPosition = DepreciationCalculator.Compute(asset, depreciationSettings, DateTime.UtcNow);
 
-            return new AssetDetailsVm
+            var details = new AssetDetailsVm
             {
                 Id = asset.Id,
                 ViewedAsCustodianOnly = viewedAsCustodianOnly,
@@ -422,6 +425,13 @@ namespace AssetManagement.Application.Services
                     .ToList(),
                 TotalCostOfOwnership = GetTotalCostOfOwnership(id, enforceDepartmentScope)
             };
+
+            if (_tagHistoryStore != null && organizationId.HasValue)
+            {
+                details.ReusedFromRetiredAssetId = _tagHistoryStore.FindRetiredAssetIdForCurrentTag(organizationId.Value, asset.Id, asset.AssetTag);
+            }
+
+            return details;
         }
 
         private List<MaintenanceRecordListVm> BuildMaintenanceList(int assetId)
@@ -566,6 +576,7 @@ namespace AssetManagement.Application.Services
             _unitOfWork.Repository<Asset>().Add(entity);
             SaveChangesTranslatingTagClash(entity, null);
             _auditWriter.Write("Assets.Create", nameof(Asset), entity.Id.ToString(), null, entity.AssetTag);
+            MarkTagReused(entity);
             return entity.Id;
         }
 
@@ -987,6 +998,7 @@ namespace AssetManagement.Application.Services
 
             _unitOfWork.Repository<Asset>().Update(entity);
             SaveChangesTranslatingTagClash(entity, entity.Id);
+            MarkTagReused(entity);
             _auditWriter.Write("Assets.Edit", nameof(Asset), entity.Id.ToString(), oldSnapshot, entity.AssetName + "|" + entity.AssetTag + "|" + entity.CurrentStatus);
             if (departmentChanged)
             {
@@ -1809,6 +1821,16 @@ namespace AssetManagement.Application.Services
 
                 throw new BusinessException(message);
             }
+        }
+
+        private void MarkTagReused(Asset entity)
+        {
+            if (_tagHistoryStore == null || entity == null || !entity.OrganizationId.HasValue || string.IsNullOrWhiteSpace(entity.AssetTag))
+            {
+                return;
+            }
+
+            _tagHistoryStore.MarkReused(entity.OrganizationId.Value, entity.AssetTag, entity.Id);
         }
 
         public static string NormalizeAssetTag(string assetTag)

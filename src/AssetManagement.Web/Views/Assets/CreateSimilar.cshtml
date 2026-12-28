@@ -39,7 +39,7 @@
         SupplierId = Model.SupplierId
     };
     var defaultDate = Model.DefaultPurchaseDate.HasValue ? Model.DefaultPurchaseDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
-    var defaultCost = Model.DefaultAcquisitionCost.HasValue ? Model.DefaultAcquisitionCost.Value.ToString("0.##", CultureInfo.InvariantCulture) : "0";
+    var defaultCost = Model.DefaultAcquisitionCost.HasValue ? Model.DefaultAcquisitionCost.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
     var condition = Model.Condition == 0 ? AssetManagement.Domain.Enums.AssetCondition.New : Model.Condition;
     var method = Model.DepreciationMethod == 0 ? AssetManagement.Domain.Enums.DepreciationMethod.StraightLine : Model.DepreciationMethod;
     var sourceLabel = Model.SourceAssetName + (string.IsNullOrWhiteSpace(Model.SourceAssetTag) ? "" : " (" + Model.SourceAssetTag + ")");

@@ -170,7 +170,10 @@
     <Compile Include="Controllers\AssetsController.cs" />
     <Compile Include="Controllers\AssetsController.CreateSimilar.cs" />
     <Compile Include="Controllers\AssetsController.Photo.cs" />
+    <Compile Include="Controllers\AssetsController.ReplaceTag.cs" />
     <Compile Include="Controllers\AssetPhotosController.cs" />
+    <Compile Include="Controllers\RetiredAssetsController.cs" />
+    <Compile Include="Controllers\FeedbackController.cs" />
     <Compile Include="Controllers\InsurancePoliciesController.cs" />
     <Compile Include="Controllers\AssignmentsController.cs" />
     <Compile Include="Controllers\CustodianController.cs" />
@@ -217,6 +220,7 @@
     <Compile Include="Areas\Platform\Controllers\SecurityLogsController.cs" />
     <Compile Include="Areas\Platform\Controllers\UsersController.cs" />
     <Compile Include="Areas\Platform\Controllers\UsageController.cs" />
+    <Compile Include="Areas\Platform\Controllers\FeedbackController.cs" />
     <Compile Include="Filters\RequireTenantRouteAttribute.cs" />
     <Compile Include="Filters\ImpersonationExpiryFilterAttribute.cs" />
     <Compile Include="Filters\TenantAuthorizeAttribute.cs" />
@@ -310,6 +314,7 @@
     <Compile Include="ViewModels\AssetScanViewModels.cs" />
     <Compile Include="ViewModels\DepartmentRoomPickerVm.cs" />
     <Compile Include="ViewModels\HelpCenterViewModels.cs" />
+    <Compile Include="ViewModels\AssetTagFeatureViewModels.cs" />
     <Content Include="Web.config" />
     <Content Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
@@ -327,6 +332,8 @@
     <Content Include="Content\css\am-animations.css" />
     <Content Include="Content\css\am-modules.css" />
     <Content Include="Content\css\am-asset-photo.css" />
+    <Content Include="Content\css\requisition-wizard.css" />
+    <Content Include="Content\css\feedback-chat.css" />
     <Content Include="Content\css\fonts.css" />
     <Content Include="Content\fonts\inter-latin.woff2" />
     <Content Include="Content\fonts\inter-latin-ext.woff2" />
@@ -344,6 +351,7 @@
     <Content Include="Scripts\app\list-bulk.js" />
     <Content Include="Scripts\app\assets-by-room.js" />
     <Content Include="Scripts\app\asset-photo.js" />
+    <Content Include="Scripts\app\feedback-chat.js" />
     <Content Include="Scripts\app\assets-grouped.js" />
     <Content Include="Scripts\app\approval-approver-picker.js" />
     <Content Include="Scripts\app\approval-process-matrix.js" />
@@ -374,6 +382,7 @@
     <Content Include="Scripts\app\supplier-create.js" />
     <Content Include="Scripts\app\purchase-request-details.js" />
     <Content Include="Scripts\app\purchase-request-create.js" />
+    <Content Include="Scripts\app\requisition-wizard.js" />
     <Content Include="Scripts\app\purchase-request-linked-stock.js" />
     <Content Include="Scripts\app\purchase-request-classification.js" />
     <Content Include="Scripts\app\classification-inline-create.js" />
@@ -452,6 +461,8 @@
     <Content Include="Views\Assets\_AssetPhotoField.cshtml" />
     <Content Include="Views\Assets\_AssetClassificationFields.cshtml" />
     <Content Include="Views\Assets\Details.cshtml" />
+    <Content Include="Views\Assets\ReplaceTag.cshtml" />
+    <Content Include="Views\Assets\ReplaceTagConfirm.cshtml" />
     <Content Include="Views\Assets\PrintLabel.cshtml" />
     <Content Include="Views\Assets\_AssetLabelContent.cshtml" />
     <Content Include="Views\Assets\_AssetLabelTemplateSelector.cshtml" />
@@ -493,6 +504,9 @@
     <Content Include="Views\Home\Terms.cshtml" />
     <Content Include="Views\Home\Forbidden.cshtml" />
     <Content Include="Views\HelpVideos\Index.cshtml" />
+    <Content Include="Views\RetiredAssets\Index.cshtml" />
+    <Content Include="Views\RetiredAssets\Details.cshtml" />
+    <Content Include="Views\RetiredAssets\Retire.cshtml" />
     <Content Include="Views\Departments\Create.cshtml" />
     <Content Include="Views\Departments\Details.cshtml" />
     <Content Include="Views\Departments\Edit.cshtml" />
@@ -546,6 +560,7 @@
     <Content Include="Views\Shared\_CaptchaPartial.cshtml" />
     <Content Include="Views\Shared\Error.cshtml" />
     <Content Include="Views\Shared\_HelpBot.cshtml" />
+    <Content Include="Views\Shared\_FeedbackChat.cshtml" />
     <Content Include="Views\Shared\_AuthPortalBrand.cshtml" />
     <Content Include="Views\Shared\_SupportSessionOverlay.cshtml" />
     <Content Include="Views\Shared\_LoginBackground.cshtml" />
@@ -588,6 +603,8 @@
     <Content Include="Areas\Platform\Views\PlatformSettings\Email.cshtml" />
     <Content Include="Areas\Platform\Views\PlatformSettings\Analytics.cshtml" />
     <Content Include="Areas\Platform\Views\Usage\Index.cshtml" />
+    <Content Include="Areas\Platform\Views\Feedback\Index.cshtml" />
+    <Content Include="Areas\Platform\Views\Feedback\Details.cshtml" />
     <Content Include="Views\Account\LicenseSuspended.cshtml" />
     <Content Include="Views\Account\LicenseExpired.cshtml" />
     <Content Include="Views\Account\VerifyEmail.cshtml" />

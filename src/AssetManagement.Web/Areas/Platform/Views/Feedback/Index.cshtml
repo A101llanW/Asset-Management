@@ -1,0 +1,80 @@
+@model System.Collections.Generic.IList<AssetManagement.Application.Contracts.FeedbackThreadInfo>
+@using AssetManagement.Application.Helpers
+@{
+    ViewBag.Title = "Feedback inbox";
+    Layout = "~/Areas/Platform/Views/Shared/_PlatformLayout.cshtml";
+    var rows = Model ?? new System.Collections.Generic.List<AssetManagement.Application.Contracts.FeedbackThreadInfo>();
+    var status = ViewBag.Status as string;
+    var feedbackType = ViewBag.FeedbackType as string;
+}
+<h3>Feedback inbox</h3>
+<p class="text-muted">Error reports and change requests from signed-in users.</p>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+@using (Html.BeginForm("AlertEmail", "Feedback", new { area = "Platform" }, FormMethod.Post, new { @class = "mb-3" }))
+{
+    @Html.AntiForgeryToken()
+    <label class="form-label" for="alertEmail">Alert email (FeedbackAlertEmail)</label>
+    <div class="input-group" style="max-width: 32rem;">
+        <input class="form-control" id="alertEmail" name="alertEmail" value="@(ViewBag.AlertEmail as string)" />
+        <button class="btn btn-outline-secondary" type="submit">Save</button>
+    </div>
+}
+
+@using (Html.BeginForm("Index", "Feedback", new { area = "Platform" }, FormMethod.Get, new { @class = "row g-2 mb-3" }))
+{
+    <div class="col-auto">
+        <select class="form-select" name="status">
+            <option value="">All statuses</option>
+            <option value="@FeedbackRules.StatusNew" @(status == FeedbackRules.StatusNew ? "selected" : null)>New</option>
+            <option value="@FeedbackRules.StatusSeen" @(status == FeedbackRules.StatusSeen ? "selected" : null)>Seen</option>
+            <option value="@FeedbackRules.StatusFixed" @(status == FeedbackRules.StatusFixed ? "selected" : null)>Fixed</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <select class="form-select" name="feedbackType">
+            <option value="">All types</option>
+            <option value="@FeedbackRules.TypeError" @(feedbackType == FeedbackRules.TypeError ? "selected" : null)>Error</option>
+            <option value="@FeedbackRules.TypeChangeRequest" @(feedbackType == FeedbackRules.TypeChangeRequest ? "selected" : null)>Change request</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary" type="submit">Filter</button>
+    </div>
+}
+
+<table class="table table-sm">
+    <thead>
+        <tr>
+            <th>When (UTC)</th>
+            <th>Company</th>
+            <th>From</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Subject</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in rows)
+        {
+            <tr>
+                <td>@row.LastMessageAt.ToString("yyyy-MM-dd HH:mm")</td>
+                <td>@row.OrganizationName</td>
+                <td>@row.CreatedByName</td>
+                <td>@row.FeedbackType</td>
+                <td>@row.Status</td>
+                <td>@row.Subject</td>
+                <td><a href="@Url.Action("Details", new { id = row.Id })">Open</a></td>
+            </tr>
+        }
+    </tbody>
+</table>

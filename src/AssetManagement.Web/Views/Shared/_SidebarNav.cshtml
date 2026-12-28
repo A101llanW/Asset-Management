@@ -79,6 +79,10 @@
                 <li class="nav-item"><a class="nav-link @Html.SidebarLinkClassForAction(ctrlAssets, actIndex)" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, ctrlAssets)">Assets</a></li>
                 <li class="nav-item"><a class="nav-link @Html.SidebarLinkClassForAction(ctrlAssets, actMyAssets)" href="@TenantUrlHelper.TenantRouteUrl(Url, actMyAssets, ctrlAssets)">My Assets</a></li>
                 <li class="nav-item"><a class="nav-link @Html.SidebarLinkClassForAction(ctrlAssets, actDepartmentAssets)" href="@TenantUrlHelper.TenantRouteUrl(Url, actDepartmentAssets, ctrlAssets)">Department Assets</a></li>
+                @if (Html.HasPermission("Assets.ViewAll"))
+                {
+                    <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass("RetiredAssets")" href="@TenantUrlHelper.TenantRouteUrl(Url, actIndex, "RetiredAssets")">Retired assets</a></li>
+                }
                 <li class="nav-item"><a class="nav-link @Html.SidebarLinkClass(ctrlAssignments)" href="@TenantUrlHelper.TenantRouteUrl(Url, actList, ctrlAssignments)">Assignments</a></li>
                 <li class="nav-item"><a class="nav-link @Html.SidebarLinkClassForAction(ctrlAssetLabels, actBulkPrint)" href="@TenantUrlHelper.TenantRouteUrl(Url, actBulkPrint, ctrlAssetLabels)">Bulk Label Print</a></li>
                 @if (Html.HasPermission("Assets.Movements.View"))

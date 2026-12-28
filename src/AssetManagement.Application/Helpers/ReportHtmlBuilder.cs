@@ -53,7 +53,8 @@ namespace AssetManagement.Application.Helpers
             IList<string> headers,
             IList<IList<string>> rows,
             string footerNote,
-            ReportBrandingVm branding = null)
+            ReportBrandingVm branding = null,
+            IList<int?> rowAssetIds = null)
         {
             var color = ResolveThemeColor(themeColor);
             var sb = new StringBuilder();
@@ -106,7 +107,7 @@ namespace AssetManagement.Application.Helpers
                 sb.Append("</div>");
             }
 
-            sb.Append(BuildTable(headers, rows));
+            sb.Append(BuildTable(headers, rows, rowAssetIds));
             sb.AppendFormat(
                 "<div class=\"report-footer\"><p>{0}</p><p class=\"report-footer-note\">{1}</p></div>",
                 Encode("Nanosoft Asset Suite - Confidential"),
@@ -277,8 +278,51 @@ namespace AssetManagement.Application.Helpers
                 Encode(string.IsNullOrWhiteSpace(value) ? "" : value));
         }
 
-        private static string BuildTable(IList<string> headers, IList<IList<string>> rows)
+        /// <summary>
+        /// The Photo column of an asset report: shown only when rowAssetIds lines up with the rows and at least one row
+        /// has an asset. The cell is the same thumbnail as the asset lists (Scripts/app/asset-photo.js loads it in the
+        /// on-screen preview); it is marked report-photo-col so the PDF export can leave it out.
+        /// </summary>
+        private static bool HasPhotoColumn(IList<IList<string>> rows, IList<int?> rowAssetIds)
         {
+            if (rows == null || rowAssetIds == null || rows.Count == 0 || rowAssetIds.Count != rows.Count)
+            {
+                return false;
+            }
+
+            return rowAssetIds.Any(x => x.HasValue && x.Value > 0);
+        }
+
+        private static string BuildPhotoCell(int? assetId, string assetName)
+        {
+            if (!assetId.HasValue || assetId.Value <= 0)
+            {
+                return "<td class=\"report-photo-col am-photo-col\"></td>";
+            }
+
+            return "<td class=\"report-photo-col am-photo-col\"><span class=\"am-asset-thumb is-empty\" data-am-asset-photo=\""
+                + assetId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + "\" data-am-asset-name=\"" + Encode(assetName) + "\"></span></td>";
+        }
+
+        private static int NameColumn(IList<string> headers)
+        {
+            var names = new[] { "asset", "name", "subject" };
+            for (var i = 0; headers != null && i < headers.Count; i++)
+            {
+                if (headers[i] != null && names.Contains(headers[i].Trim().ToLowerInvariant()))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static string BuildTable(IList<string> headers, IList<IList<string>> rows, IList<int?> rowAssetIds = null)
+        {
+            var showPhotos = HasPhotoColumn(rows, rowAssetIds);
+            var nameColumn = showPhotos ? NameColumn(headers) : -1;
             var columnCount = headers == null ? 0 : headers.Count;
             var isWide = columnCount >= 7;
             var tableClass = isWide
@@ -290,6 +334,11 @@ namespace AssetManagement.Application.Helpers
             if (isWide && columnCount > 0)
             {
                 sb.Append("<colgroup>");
+                if (showPhotos)
+                {
+                    sb.Append("<col class=\"report-photo-col\" style=\"width:52px\" />");
+                }
+
                 for (var i = 0; i < columnCount; i++)
                 {
                     sb.AppendFormat("<col style=\"width:{0}%\" />", GetWideColumnWidthPercent(columnCount, i));
@@ -299,6 +348,11 @@ namespace AssetManagement.Application.Helpers
             }
 
             sb.Append("<thead><tr>");
+            if (showPhotos)
+            {
+                sb.Append("<th class=\"report-photo-col am-photo-col\" scope=\"col\">Photo</th>");
+            }
+
             if (headers != null)
             {
                 for (var headerIndex = 0; headerIndex < headers.Count; headerIndex++)
@@ -317,13 +371,22 @@ namespace AssetManagement.Application.Helpers
             {
                 sb.AppendFormat(
                     "<tr><td colspan=\"{0}\" class=\"text-center text-muted\">No records matched your filters.</td></tr>",
-                    headers == null || headers.Count == 0 ? 1 : headers.Count);
+                    (headers == null || headers.Count == 0 ? 1 : headers.Count) + (showPhotos ? 1 : 0));
             }
             else
             {
+                var rowNumber = 0;
                 foreach (var row in rows)
                 {
                     sb.Append("<tr>");
+                    if (showPhotos)
+                    {
+                        sb.Append(BuildPhotoCell(
+                            rowAssetIds[rowNumber],
+                            nameColumn >= 0 && nameColumn < row.Count ? row[nameColumn] : string.Empty));
+                    }
+
+                    rowNumber++;
                     for (var cellIndex = 0; cellIndex < row.Count; cellIndex++)
                     {
                         var cell = row[cellIndex];
@@ -427,6 +490,7 @@ html, body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; marg
 .report-table--wide td {{ font-size: 10px; padding: 6px 5px; vertical-align: top; }}
 .report-table--wide .report-col-num {{ text-align: right; white-space: normal; word-break: normal; overflow-wrap: normal; font-variant-numeric: tabular-nums; }}
 .report-table--wide th.report-col-num {{ text-align: right; }}
+.report-photo-col {{ width: 52px; text-align: center; vertical-align: middle; }}
 .report-footer {{ text-align: center; padding: 16px 24px 24px 24px; color: #95a5a6; font-size: 11px; }}
 .report-footer-note {{ margin-top: 6px; }}
 .text-center {{ text-align: center; }}

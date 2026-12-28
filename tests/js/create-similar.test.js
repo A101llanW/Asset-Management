@@ -57,6 +57,17 @@ test("resizing keeps typed rows and adds rows with the batch defaults", function
     assert.strictEqual(cs.resizeRows([], 500, {}).length, 100);
 });
 
+test("new rows start with a blank cost (Not set), never 0", function () {
+    assert.strictEqual(cs.blankRow({}).cost, "");
+    assert.strictEqual(cs.blankRow({ cost: null }).cost, "");
+    assert.strictEqual(cs.blankRow({ cost: "" }).cost, "");
+    assert.strictEqual(cs.blankRow({ cost: "0" }).cost, "0");
+    var blank = cs.resizeRows([], 2, {});
+    assert.strictEqual(cs.needsShrinkConfirm(blank, 1, {}), false);
+    blank[1].cost = "0";
+    assert.strictEqual(cs.needsShrinkConfirm(blank, 1, {}), true, "a typed 0 differs from blank");
+});
+
 test("shrinking asks only when dropped rows have typed values", function () {
     var d = { purchaseDate: "2026-02-02", cost: "0" };
     var plain = cs.resizeRows([], 3, d);

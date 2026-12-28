@@ -408,7 +408,7 @@ namespace AssetManagement.Infrastructure.Services
                 }
             }
 
-            if (critical && lastError != null)
+            if (lastError != null)
             {
                 throw new InvalidOperationException("Email delivery failed after " + maxAttempts + " attempt(s).", lastError);
             }

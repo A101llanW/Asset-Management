@@ -47,6 +47,9 @@
                     <a class="nav-link @Html.SidebarLinkClass(ctrlSecurityLogs)" href="@(Url.Action(actIndex, ctrlSecurityLogs, new { area = "Platform" }))">Security Logs</a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link @Html.SidebarLinkClass("Feedback")" href="@(Url.Action(actIndex, "Feedback", new { area = "Platform" }))">Feedback inbox</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link @Html.SidebarLinkClassForAction(ctrlPlatformSettings, actEmail)" href="@(Url.Action(actEmail, ctrlPlatformSettings, new { area = "Platform" }))">Email Settings</a>
                 </li>
                 if (AssetManagement.Web.Helpers.PlatformAdminHelper.IsPlatformAdmin(User))

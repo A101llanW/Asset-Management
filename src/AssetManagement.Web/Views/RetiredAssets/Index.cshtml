@@ -1,0 +1,61 @@
+@model AssetManagement.Web.ViewModels.RetiredAssetListVm
+@using AssetManagement.Application.Helpers
+@{
+    ViewBag.Title = "Retired assets";
+    var page = Model.Page ?? new AssetManagement.Application.Contracts.AssetTagRetiredListPage { Items = new System.Collections.Generic.List<AssetManagement.Application.Contracts.AssetTagHistoryRow>() };
+    var items = page.Items ?? new System.Collections.Generic.List<AssetManagement.Application.Contracts.AssetTagHistoryRow>();
+    var shown = page.Skip + items.Count;
+    var remaining = page.TotalCount - shown;
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Retired assets",
+    Subtitle = "Assets retired with the Retire action. Search by tag, name, serial, room, reason or note."
+})
+
+@using (Html.BeginForm("Index", "RetiredAssets", FormMethod.Get, new { @class = "mb-3" }))
+{
+    <div class="input-group" style="max-width: 32rem;">
+        <input class="form-control" type="search" name="search" value="@Model.Search" placeholder="Search retired assets" />
+        <button class="btn btn-outline-secondary" type="submit">Search</button>
+    </div>
+}
+
+@if (items.Count == 0)
+{
+    <p class="text-muted">No retired assets match this search.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Tag</th>
+                    <th>Name</th>
+                    <th>Room</th>
+                    <th>Reason</th>
+                    <th>Retired</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in items)
+                {
+                    <tr>
+                        <td>@row.OriginalTag</td>
+                        <td>@row.AssetName</td>
+                        <td>@(string.IsNullOrWhiteSpace(row.DepartmentName) ? "Company custody" : row.DepartmentName)</td>
+                        <td>@AssetTagRetireRules.ReasonLabel(row.ReasonCode)</td>
+                        <td>@row.OccurredAt.ToString("yyyy-MM-dd HH:mm") UTC</td>
+                        <td><a href="@Url.Action("Details", new { id = row.AssetId })">Open</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    if (remaining > 0)
+    {
+        <a class="btn btn-outline-secondary" href="@Url.Action("Index", new { search = Model.Search, skip = 0, take = shown + 10 })">View more (@remaining more)</a>
+    }
+}

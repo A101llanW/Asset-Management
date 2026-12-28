@@ -1,0 +1,37 @@
+@model AssetManagement.Web.ViewModels.AssetTagReplaceFormVm
+@{
+    ViewBag.Title = "Confirm replace tag";
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Confirm replace tag",
+    Subtitle = Model.AssetName,
+    BackUrl = Url.Action("ReplaceTag", "Assets", new { id = Model.AssetId }),
+    BackLabel = "Back"
+})
+
+<div class="card border-0 shadow-sm mb-3" style="max-width: 36rem;">
+    <div class="card-body">
+        <p><strong>Asset:</strong> @Model.AssetName</p>
+        <p><strong>Current tag:</strong> @Model.CurrentTag</p>
+        <p><strong>New tag:</strong> @Model.SpareTag <span class="text-muted">@Model.SpareName</span></p>
+        <p><strong>Reason:</strong> @Model.Reason</p>
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <p><strong>Note:</strong> @Model.Note</p>
+        }
+        <p class="text-muted mb-0">The old tag stays as an alias of this asset. The spare record is archived, not deleted. Nothing is printed.</p>
+    </div>
+</div>
+
+@using (Html.BeginForm("ReplaceTagConfirm", "Assets", FormMethod.Post))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(m => m.AssetId)
+    @Html.HiddenFor(m => m.SpareAssetId)
+    @Html.HiddenFor(m => m.TypedCurrentTag)
+    @Html.HiddenFor(m => m.Reason)
+    @Html.HiddenFor(m => m.Note)
+    <button class="btn btn-primary" type="submit">Confirm</button>
+    <a class="btn btn-outline-secondary" href="@Url.Action("ReplaceTag", "Assets", new { id = Model.AssetId })">Back</a>
+}

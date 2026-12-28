@@ -419,6 +419,8 @@
                 tr.className = "border-bottom border-light";
                 tr.innerHTML =
                     "<td class=\"ps-3\"><span class=\"am-tag-pill\">" + escapeHtml(item.assetTag) + "</span></td>" +
+                    // Photo column: Scripts/app/asset-photo.js fills the thumbnail and the hover slideshow.
+                    "<td class=\"am-photo-col\"><span class=\"am-asset-thumb is-empty\" data-am-asset-photo=\"" + escapeHtml(item.id) + "\" data-am-asset-name=\"" + escapeHtml(item.assetName) + "\"></span></td>" +
                     "<td><span class=\"fw-bold text-dark\">" + escapeHtml(item.assetName) + "</span></td>" +
                     "<td>" + escapeHtml(item.categoryName) + "</td>" +
                     "<td>" + escapeHtml(item.subTypeName || "") + "</td>" +

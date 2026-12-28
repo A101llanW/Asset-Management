@@ -62,7 +62,7 @@
         return {
             departmentId: defaults.departmentId ? String(defaults.departmentId) : "",
             purchaseDate: defaults.purchaseDate || "",
-            cost: defaults.cost === undefined || defaults.cost === null ? "0" : String(defaults.cost),
+            cost: defaults.cost === undefined || defaults.cost === null ? "" : String(defaults.cost),
             serial: "",
             warrantyLength: defaults.warrantyLength === undefined || defaults.warrantyLength === null ? "" : String(defaults.warrantyLength),
             warrantyUnit: defaults.warrantyUnit || "months"
@@ -83,7 +83,7 @@
         return (rows || []).slice(q).some(function (r) {
             return (r.serial && String(r.serial).trim() !== "")
                 || (r.purchaseDate || "") !== (defaults.purchaseDate || "")
-                || String(r.cost || "0") !== String(defaults.cost === undefined || defaults.cost === null ? "0" : defaults.cost);
+                || String(r.cost === undefined || r.cost === null ? "" : r.cost) !== String(defaults.cost === undefined || defaults.cost === null ? "" : defaults.cost);
         });
     }
 
@@ -171,7 +171,7 @@
             return {
                 departmentId: (byId("cs-setall-room") || {}).value || data.sourceDepartmentId || "",
                 purchaseDate: (byId("DefaultPurchaseDate") || {}).value || "",
-                cost: (byId("DefaultAcquisitionCost") || {}).value || "0",
+                cost: (byId("DefaultAcquisitionCost") || {}).value || "",
                 warrantyLength: (byId("WarrantyLength") || {}).value || "",
                 warrantyUnit: (byId("WarrantyUnit") || {}).value || "months"
             };

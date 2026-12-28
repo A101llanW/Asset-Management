@@ -64,7 +64,8 @@ namespace AssetManagement.Tests.Assets
             Assert.AreEqual(1, form.Quantity);
             Assert.AreEqual(1, form.Rows.Count);
             Assert.AreEqual(ArtRoom, form.Rows[0].DepartmentId, "first row defaults to the source's room");
-            Assert.AreEqual(0m, form.Rows[0].AcquisitionCost);
+            Assert.IsNull(form.Rows[0].AcquisitionCost, "2026-12-10: cost starts blank (Not set), not 0");
+            Assert.IsNull(form.DefaultAcquisitionCost, "2026-12-10: batch cost starts blank (Not set), not 0");
             Assert.IsFalse(form.SourceIsRetired);
             Assert.IsFalse(string.IsNullOrWhiteSpace(form.BatchId));
             Assert.AreEqual("FURN-001", form.SourceAssetTag);
@@ -325,6 +326,37 @@ namespace AssetManagement.Tests.Assets
             var asset = NewAssets(h.Uow).Single();
             Assert.AreEqual(new DateTime(2026, 2, 1), asset.PurchaseDate);
             Assert.AreEqual(99m, asset.AcquisitionCost);
+        }
+
+        [Test]
+        public void Create_BlankRowAndBatchCost_SavesNull_NotZero()
+        {
+            var h = Create(Seed());
+            var model = Model(h.Service, Row(ArtRoom, new DateTime(2026, 1, 1), null, null), Row(Admin, new DateTime(2026, 1, 1), null, null));
+            model.DefaultAcquisitionCost = null;
+
+            Assert.AreEqual(0, h.Service.ValidateCreateSimilar(model).Count, "a blank cost is allowed");
+            var result = h.Service.CreateSimilar(model);
+
+            var created = NewAssets(h.Uow);
+            Assert.AreEqual(2, created.Count);
+            Assert.IsTrue(created.All(x => !x.AcquisitionCost.HasValue), "blank cost is saved as NULL (Not set), like Edit");
+            Assert.IsTrue(result.Created.All(x => !x.AcquisitionCost.HasValue));
+            StringAssert.Contains("cost=-", h.Audit.Rows.First(x => x.Action == AssetService.CreatedSimilarAuditAction).NewValues);
+        }
+
+        [Test]
+        public void Create_ExplicitZeroCost_StaysZero_LikeEdit()
+        {
+            var h = Create(Seed());
+            var model = Model(h.Service, Row(ArtRoom, new DateTime(2026, 1, 1), 0m, null), Row(Admin, new DateTime(2026, 1, 1), null, null));
+            model.DefaultAcquisitionCost = 0m;
+
+            h.Service.CreateSimilar(model);
+
+            var created = NewAssets(h.Uow);
+            CollectionAssert.AreEqual(new decimal?[] { 0m, 0m }, created.Select(x => x.AcquisitionCost).ToArray(), "a typed 0.00 is a real price (row or batch)");
+            StringAssert.Contains("cost=0.00", h.Audit.Rows.First(x => x.Action == AssetService.CreatedSimilarAuditAction).NewValues);
         }
 
         [Test]

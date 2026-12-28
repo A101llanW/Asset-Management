@@ -1,0 +1,46 @@
+@model AssetManagement.Web.ViewModels.RetiredAssetRetireVm
+@using AssetManagement.Application.Helpers
+@{
+    ViewBag.Title = "Retire asset";
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = "Retire asset",
+    Subtitle = Model.AssetName + " · " + Model.CurrentTag,
+    BackUrl = Url.Action("Details", "Assets", new { id = Model.AssetId }),
+    BackLabel = "Back to asset"
+})
+
+<p>Retiring parks the stored tag and frees <strong>@Model.CurrentTag</strong> so it can be typed onto another asset. The retired record and its audit trail stay.</p>
+
+@using (Html.BeginForm("Retire", "RetiredAssets", FormMethod.Post))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(m => m.AssetId)
+    @Html.HiddenFor(m => m.AssetName)
+    @Html.HiddenFor(m => m.CurrentTag)
+
+    <div class="mb-3" style="max-width: 28rem;">
+        <label class="form-label" for="Reason">Reason</label>
+        <select class="form-select" id="Reason" name="Reason">
+            <option value="">Choose a reason</option>
+            @foreach (var code in AssetTagRetireRules.ReasonCodes)
+            {
+                <option value="@code" @(string.Equals(Model.Reason, code, System.StringComparison.OrdinalIgnoreCase) ? "selected" : null)>@AssetTagRetireRules.ReasonLabel(code)</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-3" style="max-width: 28rem;">
+        <label class="form-label" for="Note">Note (required when the reason is Other)</label>
+        @Html.TextAreaFor(m => m.Note, new { @class = "form-control", maxlength = "300", rows = "3" })
+    </div>
+
+    <div class="form-check mb-3">
+        @Html.CheckBoxFor(m => m.Confirmed, new { @class = "form-check-input" })
+        <label class="form-check-label" for="Confirmed">I confirm this asset should be retired and its tag freed.</label>
+    </div>
+
+    <button class="btn btn-primary" type="submit">Retire</button>
+    <a class="btn btn-outline-secondary" href="@Url.Action("Details", "Assets", new { id = Model.AssetId })">Cancel</a>
+}

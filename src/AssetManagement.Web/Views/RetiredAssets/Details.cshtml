@@ -1,0 +1,67 @@
+@model AssetManagement.Web.ViewModels.RetiredAssetDetailsVm
+@using AssetManagement.Application.Helpers
+@{
+    ViewBag.Title = "Retired asset";
+    var row = Model.History;
+}
+@Html.Partial("_PageHeader", new AssetManagement.Web.ViewModels.PageHeaderViewModel
+{
+    Title = row.AssetName,
+    Subtitle = "Retired tag " + row.OriginalTag,
+    BackUrl = Url.Action("Index"),
+    BackLabel = "Back to retired assets"
+})
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <p><strong>Original tag:</strong> @row.OriginalTag</p>
+        <p><strong>Parked tag:</strong> @row.ParkedTag</p>
+        <p><strong>Serial:</strong> @(string.IsNullOrWhiteSpace(row.SerialNumber) ? "—" : row.SerialNumber)</p>
+        <p><strong>Room:</strong> @(string.IsNullOrWhiteSpace(row.DepartmentName) ? "Company custody" : row.DepartmentName)</p>
+        <p><strong>Reason:</strong> @AssetTagRetireRules.ReasonLabel(row.ReasonCode)</p>
+        @if (!string.IsNullOrWhiteSpace(row.ReasonNote))
+        {
+            <p><strong>Note:</strong> @row.ReasonNote</p>
+        }
+        <p><strong>Retired by:</strong> @(string.IsNullOrWhiteSpace(row.ActorName) ? row.ActorUserId : row.ActorName)</p>
+        <p><strong>Retired at:</strong> @row.OccurredAt.ToString("yyyy-MM-dd HH:mm") UTC</p>
+        @if (row.ReusedByAssetId.HasValue)
+        {
+            <p class="mb-0"><strong>Tag now on:</strong> @(string.IsNullOrWhiteSpace(row.ReusedByAssetName) ? ("asset " + row.ReusedByAssetId) : row.ReusedByAssetName)</p>
+        }
+    </div>
+</div>
+
+<h4>Audit trail</h4>
+@if (Model.Audit == null || Model.Audit.Count == 0)
+{
+    <p class="text-muted">No audit rows for this retired asset.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th>When (UTC)</th>
+                    <th>Action</th>
+                    <th>User</th>
+                    <th>Old</th>
+                    <th>New</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model.Audit)
+                {
+                    <tr>
+                        <td>@log.Timestamp.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@log.Action</td>
+                        <td>@(string.IsNullOrWhiteSpace(log.ActorUserId) ? "" : log.ActorUserId)</td>
+                        <td>@log.OldValues</td>
+                        <td>@log.NewValues</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

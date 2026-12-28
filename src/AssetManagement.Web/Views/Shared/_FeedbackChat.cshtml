@@ -1,0 +1,41 @@
+@using AssetManagement.Web.Helpers
+@if (Request.IsAuthenticated)
+{
+    <div id="amFeedbackChat"
+         data-list-url="@TenantUrlHelper.TenantRouteUrl(Url, "List", "Feedback")"
+         data-thread-url="@TenantUrlHelper.TenantRouteUrl(Url, "Thread", "Feedback")"
+         data-create-url="@TenantUrlHelper.TenantRouteUrl(Url, "Create", "Feedback")"
+         data-reply-url="@TenantUrlHelper.TenantRouteUrl(Url, "Reply", "Feedback")"
+         data-screenshot-url="@TenantUrlHelper.TenantRouteUrl(Url, "Screenshot", "Feedback")">
+        @Html.AntiForgeryToken()
+        <button type="button" class="am-feedback-toggle" id="amFeedbackToggle">Help &amp; Feedback <span class="am-feedback-badge" id="amFeedbackBadge" hidden="hidden">0</span></button>
+        <div class="am-feedback-panel" id="amFeedbackPanel" hidden="hidden">
+            <div class="am-feedback-panel-header">
+                <strong>Help &amp; Feedback</strong>
+                <button type="button" class="btn-close" id="amFeedbackClose" aria-label="Close"></button>
+            </div>
+            <div id="amFeedbackThreads" class="am-feedback-threads"></div>
+            <div id="amFeedbackThread" class="am-feedback-thread" hidden="hidden"></div>
+            <form id="amFeedbackForm" class="am-feedback-form">
+                <div class="mb-2">
+                    <label class="form-label">Type</label>
+                    <select class="form-select form-select-sm" name="feedbackType" id="amFeedbackType">
+                        <option value="Error">Error</option>
+                        <option value="ChangeRequest">Change request</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Message</label>
+                    <textarea class="form-control form-control-sm" name="body" id="amFeedbackBody" rows="3" maxlength="4000"></textarea>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Screenshot (PNG, JPG or GIF, up to 5 MB)</label>
+                    <input class="form-control form-control-sm" type="file" name="screenshot" id="amFeedbackShot" accept=".png,.jpg,.jpeg,.gif,image/png,image/jpeg,image/gif" />
+                </div>
+                <div class="text-danger small mb-2" id="amFeedbackError" hidden="hidden"></div>
+                <button class="btn btn-primary btn-sm" type="submit" id="amFeedbackSend">Send</button>
+                <button class="btn btn-outline-secondary btn-sm" type="button" id="amFeedbackNew" hidden="hidden">New message</button>
+            </form>
+        </div>
+    </div>
+}

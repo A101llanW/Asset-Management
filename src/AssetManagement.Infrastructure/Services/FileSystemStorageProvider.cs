@@ -65,7 +65,8 @@ namespace AssetManagement.Infrastructure.Services
 
         public string GetFullPath(string relativePath)
         {
-            var combined = Path.Combine(_rootPath, (relativePath ?? string.Empty).Replace("/", "\\"));
+            var relative = (relativePath ?? string.Empty).Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+            var combined = Path.Combine(_rootPath, relative);
             var fullPath = Path.GetFullPath(combined);
             EnsureWithinRoot(fullPath);
             return fullPath;

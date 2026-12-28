@@ -1024,6 +1024,7 @@ FROM [Asset] a" + whereClause + " OPTION (MAXDOP 1)";
                             {
                                 Row = new AssetExportRowVm
                                 {
+                                    Id = Convert.ToInt32(reader["ExportRowId"]),
                                     AssetTag = SqlQueryHelper.GetString(reader, "AssetTag"),
                                     AssetName = SqlQueryHelper.GetString(reader, "AssetName"),
                                     CurrentStatus = (AssetStatus)SqlQueryHelper.GetInt32(reader, "CurrentStatus"),

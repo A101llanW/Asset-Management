@@ -56,7 +56,8 @@ namespace AssetManagement.Application.Services
                 Description = source.Description,
                 Quantity = 1,
                 DefaultPurchaseDate = today,
-                DefaultAcquisitionCost = 0m,
+                // 2026-12-10: cost starts blank ("Not set"), like Create/Edit; a blank cost is saved as NULL, never 0.
+                DefaultAcquisitionCost = null,
                 Condition = AssetCondition.New,
                 SupplierId = null,
                 DepreciationMethod = source.DepreciationMethod == 0 ? DepreciationMethod.StraightLine : source.DepreciationMethod,
@@ -80,7 +81,7 @@ namespace AssetManagement.Application.Services
             {
                 DepartmentId = model.SourceDepartmentId,
                 PurchaseDate = today,
-                AcquisitionCost = 0m
+                AcquisitionCost = null
             });
             return model;
         }
@@ -210,12 +211,12 @@ namespace AssetManagement.Application.Services
                     add(number, "PurchaseDate", "Row " + number + ": enter a purchase date.");
                 }
 
-                var cost = row.AcquisitionCost ?? model.DefaultAcquisitionCost ?? 0m;
-                if (cost < 0)
+                var cost = row.AcquisitionCost ?? model.DefaultAcquisitionCost;
+                if (cost.HasValue && cost.Value < 0)
                 {
                     add(number, "AcquisitionCost", "Row " + number + ": cost can't be negative.");
                 }
-                else if (cost > 999999999m)
+                else if (cost.HasValue && cost.Value > AssetPriceRules.MaxPrice)
                 {
                     add(number, "AcquisitionCost", "Row " + number + ": cost is too large.");
                 }
@@ -336,7 +337,8 @@ namespace AssetManagement.Application.Services
                 {
                     var row = rows[i];
                     var purchaseDate = (row.PurchaseDate ?? model.DefaultPurchaseDate).Value.Date;
-                    var cost = row.AcquisitionCost ?? model.DefaultAcquisitionCost ?? 0m;
+                    // Blank row cost falls back to the batch cost; both blank = NULL ("Not set"). An explicit 0 stays 0.
+                    var cost = AssetPriceRules.Normalize(row.AcquisitionCost ?? model.DefaultAcquisitionCost);
                     var warrantyLength = model.WarrantyPerRow ? row.WarrantyLength : model.WarrantyLength;
                     var warrantyUnit = WarrantyTermRules.NormalizeUnit(model.WarrantyPerRow ? row.WarrantyUnit : model.WarrantyUnit);
                     var warrantyEnd = WarrantyTermRules.EndDate(purchaseDate, warrantyLength, warrantyUnit);
@@ -385,7 +387,7 @@ namespace AssetManagement.Application.Services
                             + "; tag=" + tag
                             + "; department=" + row.DepartmentId.Value.ToString(CultureInfo.InvariantCulture)
                             + "; purchaseDate=" + purchaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                            + "; cost=" + cost.ToString("0.00", CultureInfo.InvariantCulture)
+                            + "; cost=" + (cost.HasValue ? cost.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-")
                             + "; serial=" + (serial ?? "-")
                             + "; warranty=" + (warrantyEnd.HasValue ? warrantyLength + " " + warrantyUnit : "none")
                             + "; typeChanged=" + (typeChanged ? "yes" : "no"));

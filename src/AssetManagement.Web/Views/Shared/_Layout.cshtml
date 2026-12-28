@@ -15,6 +15,10 @@
     <link rel="stylesheet" href="@Url.Content("~/Content/css/am-asset-photo.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/am-asset-photo.css")).Ticks" />
     @if (Request.IsAuthenticated)
     {
+        <link rel="stylesheet" href="@Url.Content("~/Content/css/feedback-chat.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/feedback-chat.css")).Ticks" />
+    }
+    @if (Request.IsAuthenticated)
+    {
         <link rel="stylesheet" href="@Url.Content("~/Content/css/am-animations.css")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Content/css/am-animations.css")).Ticks" />
     }
     @if (ViewBag.ShowLoginBackground == true)
@@ -315,6 +319,8 @@
              data-thumb-url="@TenantUrlHelper.TenantRouteUrl(Url, "Thumb", "AssetPhotos")"
              data-full-url="@TenantUrlHelper.TenantRouteUrl(Url, "Full", "AssetPhotos")"></div>
         <script src="@Url.Content("~/Scripts/app/asset-photo.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/asset-photo.js")).Ticks"></script>
+        @Html.Partial("_FeedbackChat")
+        <script src="@Url.Content("~/Scripts/app/feedback-chat.js")?v=@System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/app/feedback-chat.js")).Ticks"></script>
     }
     @if (Request.IsAuthenticated)
     {

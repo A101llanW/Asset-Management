@@ -258,6 +258,52 @@
         };
     }
 
+    /* Photo of the tagged asset on a requisition line (same thumbnail and hover slideshow as the asset lists;
+       Scripts/app/asset-photo.js loads it). Shown only while the line is tagged. */
+    function syncLineThumb(row) {
+        if (!row) {
+            return;
+        }
+        var hidden = row.querySelector(".am-line-target-id");
+        var display = row.querySelector(".am-line-target-display");
+        var group = display ? display.parentNode : null;
+        if (!hidden || !group) {
+            return;
+        }
+        var id = parseInt(hidden.value || "", 10);
+        var holder = row.querySelector(".am-line-target-photo");
+        if (!(id > 0)) {
+            if (holder) {
+                holder.parentNode.removeChild(holder);
+            }
+            return;
+        }
+        var name = display.value || "";
+        var current = holder ? holder.firstChild : null;
+        if (current && current.getAttribute("data-am-asset-photo") === String(id)) {
+            current.setAttribute("data-am-asset-name", name);
+            return;
+        }
+        if (holder) {
+            holder.parentNode.removeChild(holder);
+        }
+        holder = document.createElement("span");
+        holder.className = "input-group-text py-0 am-line-target-photo";
+        var thumb = document.createElement("span");
+        thumb.className = "am-asset-thumb am-asset-thumb--sm is-empty";
+        thumb.setAttribute("data-am-asset-photo", String(id));
+        thumb.setAttribute("data-am-asset-name", name);
+        holder.appendChild(thumb);
+        group.insertBefore(holder, display);
+    }
+
+    function syncAllLineThumbs() {
+        var rows = document.querySelectorAll(".purchase-line-item");
+        for (var i = 0; i < rows.length; i++) {
+            syncLineThumb(rows[i]);
+        }
+    }
+
     function isRowTagged(row) {
         var hidden = row ? row.querySelector(".am-line-target-id") : null;
         return !!(hidden && String(hidden.value || "").trim().length > 0);
@@ -660,6 +706,8 @@
                 tr.className = "border-bottom border-light";
 
                 appendCell(tr, '<span class="am-tag-pill">' + escapeHtml(item.assetTag) + "</span>", "ps-3");
+                // Photo column: Scripts/app/asset-photo.js fills the thumbnail and the hover slideshow.
+                appendCell(tr, '<span class="am-asset-thumb is-empty" data-am-asset-photo="' + escapeHtml(item.id) + '" data-am-asset-name="' + escapeHtml(item.assetName) + '"></span>', "am-photo-col");
                 appendCell(tr, '<span class="fw-bold text-dark">' + escapeHtml(item.assetName) + "</span>");
                 appendCell(tr, escapeHtml(item.categoryName));
                 appendCell(tr, escapeHtml(item.subTypeName || ""));
@@ -872,6 +920,7 @@
                 displayInput.value = label;
             }
 
+            syncLineThumb(row);
             setRowTagged(row, true, {
                 category: button.getAttribute("data-asset-category") || "",
                 type: button.getAttribute("data-asset-type") || "",
@@ -893,6 +942,7 @@
             if (displayInput) {
                 displayInput.value = "";
             }
+            syncLineThumb(row);
             setRowTagged(row, false);
             updateQtyInStockVisibility();
         }
@@ -1006,6 +1056,7 @@
         initLineItems();
         initApprovalPathPreview();
         initTargetAssetPicker();
+        syncAllLineThumbs();
         updateQtyInStockVisibility();
     }
 

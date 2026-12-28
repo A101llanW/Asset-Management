@@ -91,7 +91,8 @@ namespace AssetManagement.Application.Services
                 context.Headers,
                 context.Rows,
                 context.FooterNote,
-                branding);
+                branding,
+                context.RowAssetIds);
 
             return new ReportDocumentResultVm
             {
@@ -123,6 +124,7 @@ namespace AssetManagement.Application.Services
                 }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             var sections = ReportSectionColumn.LoadSections(_unitOfWork.Repository<Department>().GetAll(), OrganizationSectionService.LoadCatalog(_unitOfWork));
             decimal totalValue = 0m;
             var unpricedCount = 0;
@@ -169,6 +171,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(asset.Id > 0 ? asset.Id : (int?)null);
             });
 
             if (exportResult.Truncated && !string.IsNullOrWhiteSpace(exportResult.WarningMessage))
@@ -191,6 +194,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = exportResult.Truncated ? exportResult.WarningMessage : "Purchase date used for period filtering.",
                 Headers = new List<string> { "Tag", "Name", "Status", "Category", "Department", ReportSectionColumn.Header, "Custodian", "Cost", "Purchased", "Serial" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -221,6 +225,7 @@ namespace AssetManagement.Application.Services
                 new[] { "MovementType", "AssetTag", "AssetName", "EventDate (EAT)", "FromParty", "ToParty", "Status", "Notes" }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             var transferCount = 0;
             var assignmentCount = 0;
 
@@ -246,6 +251,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(transfer.AssetId);
                 transferCount++;
             }
 
@@ -268,6 +274,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(assignment.AssetId);
                 assignmentCount++;
             }
 
@@ -283,6 +290,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = "Includes department-scoped assets only.",
                 Headers = new List<string> { "Type", "Tag", "Asset", "Date", "From", "To", "Status", "Notes" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -402,10 +410,11 @@ namespace AssetManagement.Application.Services
                 }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             var criticalCount = 0;
             var warningCount = 0;
 
-            Action<string[], int> addRow = (row, ageDays) =>
+            Action<string[], int, int?> addRow = (row, ageDays, rowAssetId) =>
             {
                 if (ageDays >= 14)
                 {
@@ -418,6 +427,7 @@ namespace AssetManagement.Application.Services
 
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(rowAssetId);
             };
 
             foreach (var transfer in pendingTransfers)
@@ -442,7 +452,7 @@ namespace AssetManagement.Application.Services
                 var row = BuildPendingApprovalRow(now, assets, "Asset Transfer", transfer.Id, transfer.AssetId,
                     transfer.RequestedById, transfer.TransferDate, transfer.ApprovalStatus.ToString(),
                     transfer.CurrentApprovalStage.ToString());
-                addRow(row, Math.Max(0, (int)(now - transfer.TransferDate).TotalDays));
+                addRow(row, Math.Max(0, (int)(now - transfer.TransferDate).TotalDays), transfer.AssetId);
             }
 
             foreach (var disposal in pendingDisposals)
@@ -467,7 +477,7 @@ namespace AssetManagement.Application.Services
                 var row = BuildPendingApprovalRow(now, assets, "Asset Disposal", disposal.Id, disposal.AssetId,
                     disposal.RequestedById, disposal.DisposalRequestDate, disposal.ApprovalStatus.ToString(),
                     disposal.CurrentApprovalStage.ToString());
-                addRow(row, Math.Max(0, (int)(now - disposal.DisposalRequestDate).TotalDays));
+                addRow(row, Math.Max(0, (int)(now - disposal.DisposalRequestDate).TotalDays), disposal.AssetId);
             }
 
             // 2026-10-29 (#9): same scope as the requisition list (PurchaseRequestService): a Purchases.Approve holder sees
@@ -512,7 +522,7 @@ namespace AssetManagement.Application.Services
                     purchaseRequest.ApprovalStatus.ToString(),
                     purchaseRequest.CurrentApprovalStage.ToString()
                 };
-                addRow(row, ageDays);
+                addRow(row, ageDays, null);
             }
 
             foreach (var assetRequest in _unitOfWork.Repository<AssetRequest>()
@@ -560,7 +570,7 @@ namespace AssetManagement.Application.Services
                     assetRequest.Status.ToString(),
                     "1"
                 };
-                addRow(row, ageDays);
+                addRow(row, ageDays, requestedAsset != null ? requestedAsset.Id : (int?)null);
             }
 
             // Preview/PDF show "Requested By" names; the CSV keeps the raw value.
@@ -578,6 +588,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = "Submitted date used for period filtering.",
                 Headers = new List<string> { "Process", "Request", "Tag", "Subject", "Requested By", "Submitted", "Age", "Band", "Status", "Stage" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -671,6 +682,7 @@ namespace AssetManagement.Application.Services
                 new[] { "PostingDate", "AccountCode", "Department", "AssetTag", "Description", "Debit", "Credit" }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             decimal totalDebit = 0m;
             var unpricedCount = 0;
 
@@ -703,6 +715,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(asset.Id);
             }
 
             return new ReportBuildContext
@@ -717,6 +730,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = "Debit entries use account 1500-ASSET.",
                 Headers = new List<string> { "Posting Date", "Account", "Department", "Asset Tag", "Description", "Debit", "Credit" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -739,6 +753,7 @@ namespace AssetManagement.Application.Services
                 new[] { "AssetTag", "AssetName", "Department", "WarrantyStart", "WarrantyEnd", "DaysRemaining", "RiskBand", "AcquisitionCost" }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             var expiredCount = 0;
             var criticalCount = 0;
 
@@ -775,6 +790,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(asset.Id);
             }
 
             return new ReportBuildContext
@@ -789,6 +805,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = "Days remaining calculated from UTC today.",
                 Headers = new List<string> { "Tag", "Asset", "Department", "Start", "End", "Days Left", "Band", "Cost" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -814,6 +831,7 @@ namespace AssetManagement.Application.Services
                 new[] { "PolicyNumber", "Insurer", "AssetTag", "AssetName", "Department", "PolicyStart", "PolicyEnd", "DaysRemaining", "InsuredValue", "ClaimEligible" }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             decimal totalInsured = 0m;
             var expiringCount = 0;
 
@@ -849,6 +867,7 @@ namespace AssetManagement.Application.Services
                 };
                 csvRows.Add(row);
                 displayRows.Add(row);
+                rowAssetIds.Add(asset != null ? asset.Id : (int?)null);
             }
 
             return new ReportBuildContext
@@ -863,6 +882,7 @@ namespace AssetManagement.Application.Services
                 FooterNote = "Includes active assets in your department scope.",
                 Headers = new List<string> { "Policy", "Insurer", "Tag", "Asset", "Department", "Start", "End", "Days Left", "Insured", "Eligible" },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -902,6 +922,7 @@ namespace AssetManagement.Application.Services
                 }
             };
             var displayRows = new List<IList<string>>();
+            var rowAssetIds = new List<int?>();
             var rowModels = new List<DepreciationReportRow>();
             decimal totalPeriodDepreciation = 0m;
             decimal totalClosingBook = 0m;
@@ -977,6 +998,7 @@ namespace AssetManagement.Application.Services
                 var categoryName = category != null ? category.Name : string.Empty;
                 rowModels.Add(new DepreciationReportRow
                 {
+                    AssetId = asset.Id,
                     AssetTag = asset.AssetTag,
                     AssetName = asset.AssetName,
                     Department = dept,
@@ -1049,6 +1071,7 @@ namespace AssetManagement.Application.Services
                     CurrencyFormatter.Format(row.SalvageValue)
                 };
                 csvRows.Add(csvValues);
+                rowAssetIds.Add(row.AssetId > 0 ? row.AssetId : (int?)null);
                 displayRows.Add(new[]
                 {
                     row.AssetTag,
@@ -1079,6 +1102,7 @@ namespace AssetManagement.Application.Services
                     "Opening", "Period Dep.", "Closing", "Accumulated"
                 },
                 Rows = displayRows,
+                RowAssetIds = rowAssetIds,
                 CsvRows = csvRows,
                 Stats = new List<ReportStatCard>
                 {
@@ -1091,6 +1115,8 @@ namespace AssetManagement.Application.Services
 
         private sealed class DepreciationReportRow
         {
+            public int AssetId { get; set; }
+
             public string AssetTag { get; set; }
 
             public string AssetName { get; set; }
@@ -1296,6 +1322,9 @@ namespace AssetManagement.Application.Services
             public IList<string> Headers { get; set; }
 
             public IList<IList<string>> Rows { get; set; }
+
+            /// <summary>Optional, one entry per display row: the asset the row is about (null for a row with no asset). Drives the Photo column.</summary>
+            public IList<int?> RowAssetIds { get; set; }
 
             public IList<string[]> CsvRows { get; set; }
 

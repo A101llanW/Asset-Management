@@ -56,8 +56,9 @@ else
 
 @if (isRelated)
 {
-    <div class="alert alert-light border mb-3" role="status">
-        Showing audit activity for this asset, including assignments, transfers, maintenance, incidents, and returns.
+    <div class="alert alert-light border mb-3 d-flex align-items-center gap-3" role="status">
+        @Html.AssetPhotoThumb(filter.RelatedAssetId, relatedAssetName, AssetPhotoThumbSize.Large)
+        <span>Showing audit activity for this asset, including assignments, transfers, maintenance, incidents, and returns.</span>
     </div>
 }
 

@@ -121,8 +121,11 @@ namespace AssetManagement.Infrastructure.Services
             Delete("LabelPrintBatch"),
             // migration 115: approval reminder sent-log (no FK to Users; org-scoped)
             Delete("ApprovalReminderSentLog"),
+            Delete("FeedbackMessage"), // migration 119: before Feedback
+            Delete("Feedback"),
             NullColumn("SupplierCatalogItem", "TaggedAssetId"),
             Delete("SupplierCatalogItem"),
+            Delete("AssetTagHistory"), // migration 118: before Asset
             Delete("Asset"),
             // Migration 114: linked items point at AssetSubType / AssetType; members before their group.
             Delete("AssetSubTypeLinkMember"),

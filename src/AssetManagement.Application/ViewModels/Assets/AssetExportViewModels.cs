@@ -5,6 +5,9 @@ namespace AssetManagement.Application.ViewModels
 {
     public class AssetExportRowVm
     {
+        /// <summary>The asset's id (reports use it for the photo column).</summary>
+        public int Id { get; set; }
+
         public string AssetTag { get; set; }
 
         public string AssetName { get; set; }

@@ -1,0 +1,58 @@
+@model AssetManagement.Application.Contracts.FeedbackThreadInfo
+@using AssetManagement.Application.Helpers
+@{
+    ViewBag.Title = "Feedback";
+    Layout = "~/Areas/Platform/Views/Shared/_PlatformLayout.cshtml";
+    var messages = ViewBag.Messages as System.Collections.Generic.IList<AssetManagement.Application.Contracts.FeedbackMessageInfo>
+        ?? new System.Collections.Generic.List<AssetManagement.Application.Contracts.FeedbackMessageInfo>();
+}
+<p><a href="@Url.Action("Index")">Back to inbox</a></p>
+<h3>@Model.Subject</h3>
+<p class="text-muted">@Model.CreatedByName · @Model.CreatedByEmail · @Model.OrganizationName · @Model.FeedbackType · @Model.Status</p>
+<p class="small text-muted">@Model.PageUrl</p>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+@foreach (var message in messages)
+{
+    <div class="border rounded p-2 mb-2">
+        <div class="small text-muted">@(message.IsFromAdmin ? "Admin" : message.AuthorName) · @message.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+        <div>@message.Body</div>
+        @if (!string.IsNullOrWhiteSpace(message.ScreenshotStoredName))
+        {
+            <div class="mt-2"><a href="@Url.Action("Screenshot", new { id = message.Id })">Screenshot</a></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(message.EmailAlertStatus))
+        {
+            <div class="small text-muted">Email: @message.EmailAlertStatus @(string.IsNullOrWhiteSpace(message.EmailAlertError) ? "" : "— " + message.EmailAlertError)</div>
+        }
+    </div>
+}
+
+@using (Html.BeginForm("Reply", "Feedback", new { area = "Platform" }, FormMethod.Post, new { @class = "mb-3" }))
+{
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.Id" />
+    <label class="form-label" for="body">Reply</label>
+    <textarea class="form-control mb-2" id="body" name="body" rows="3"></textarea>
+    <button class="btn btn-primary" type="submit">Send reply</button>
+}
+
+@using (Html.BeginForm("SetStatus", "Feedback", new { area = "Platform", id = Model.Id }, FormMethod.Post))
+{
+    @Html.AntiForgeryToken()
+    <label class="form-label" for="status">Status</label>
+    <select class="form-select mb-2" id="status" name="status" style="max-width: 12rem;">
+        <option value="@FeedbackRules.StatusNew" @(Model.Status == FeedbackRules.StatusNew ? "selected" : null)>New</option>
+        <option value="@FeedbackRules.StatusSeen" @(Model.Status == FeedbackRules.StatusSeen ? "selected" : null)>Seen</option>
+        <option value="@FeedbackRules.StatusFixed" @(Model.Status == FeedbackRules.StatusFixed ? "selected" : null)>Fixed</option>
+    </select>
+    <button class="btn btn-outline-secondary" type="submit">Set status</button>
+}
