@@ -19,7 +19,7 @@ of the unique index IX_RolePermission_Role_Permission and one org per role.
 ## Run order (sqlcmd -S .\SQLEXPRESS -E -d AssetManagementModuleDb -W -b -i <file>)
 1. `01_backup.sql`: creates dbo.Bak_RolePermOrg_20261008 (31 rows) and asserts 31. Done 2026-10-08 20:56 EAT.
    CSV export: `Bak_RolePermOrg_20261008.csv`.
-2. `02_retag.sql -v COMMIT=0`: dry run, rolls back (output: `02_retag.dryrun.live.out.txt`).
+2. `02_retag.sql -v COMMIT=0`: dry run, rolls back.
    `02_retag.sql -v COMMIT=1`: apply. Asserts 31 candidates, updated + skipped = 31, 0 duplicates, 0 mismatches left.
 3. `03_check_roleperm.sql`: read-only check, expect `tenant_role_mismatches = 0`, `duplicate_triples = 0`.
 4. Rollback: `99_rollback.sql -v COMMIT=0` and then `-v COMMIT=1` restores OrganizationId from the backup by Id.

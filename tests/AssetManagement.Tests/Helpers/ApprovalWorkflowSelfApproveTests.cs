@@ -2,6 +2,8 @@ using System;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Services;
 using AssetManagement.Application.ViewModels;
+using AssetManagement.Domain.Entities;
+using AssetManagement.Tests.Helpers;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Helpers
@@ -13,33 +15,6 @@ namespace AssetManagement.Tests.Helpers
         private const string Other = "user-other";
         private const int StageRoleId = 7;
         private const int OtherRoleId = 9;
-
-        // Stale (catalog-requisition-flows, 2026-10-12): references members removed from the production code;
-        // excluded so the test project builds. Define LEGACY_ELIGIBLE_SELF_APPROVAL_API to resurrect if the API returns.
-#if LEGACY_ELIGIBLE_SELF_APPROVAL_API
-        [Test]
-        public void AllowsEligibleSelfApproval_IncludesPurchaseTransferDisposal()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Purchase));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Transfer));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.Disposal));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApproval(ApprovalProcessCodes.AssetRequest));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApproval("Unknown"));
-        }
-
-        [Test]
-        public void AllowsEligibleSelfApprovalForProcessName_MatchesInboxLabels()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Requisition"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Purchase Request"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Transfer"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Disposal"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Transfer"));
-            Assert.IsTrue(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Disposal"));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName("Asset Request"));
-            Assert.IsFalse(ApprovalWorkflowHelper.AllowsEligibleSelfApprovalForProcessName(null));
-        }
-#endif
 
         [Test]
         public void EnsureUserCanApprove_Purchase_SelfRequesterWhoIsStageUser_IsBlocked()
@@ -142,11 +117,8 @@ namespace AssetManagement.Tests.Helpers
                 ApprovalProcessCodes.Transfer));
         }
 
-        // Stale (catalog-requisition-flows, 2026-10-12): references members removed from the production code;
-        // excluded so the test project builds. Define LEGACY_ELIGIBLE_SELF_APPROVAL_API to resurrect if the API returns.
-#if LEGACY_ELIGIBLE_SELF_APPROVAL_API
         [Test]
-        public void CanUserActOnStage_TransferSelf_WithoutEligibleFlag_Blocked()
+        public void CanUserActOnStage_SelfRequester_MatchingStageRole_IsBlocked()
         {
             Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
                 Requester,
@@ -154,48 +126,77 @@ namespace AssetManagement.Tests.Helpers
                 false,
                 StageRoleId,
                 StageRoleId,
-                Requester,
-                allowEligibleSelfApproval: false));
+                null));
         }
 
         [Test]
-        public void CanUserActOnStage_TransferSelf_WithEligibleFlagAndStageUser_Allowed()
+        public void CanUserActOnStage_SelfRequester_MatchingStageUser_IsBlocked()
+        {
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Requester,
+                false,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_WrongStageUser_IsBlocked()
+        {
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                Requester,
+                Requester,
+                false,
+                StageRoleId,
+                StageRoleId,
+                Other));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_AdminBypassWithoutSetting_IsBlocked()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
+                unitOfWork,
+                Requester,
+                Requester,
+                true,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_SelfRequester_AdminBypassWithSetting_Allowed()
+        {
+            var unitOfWork = new FakeUnitOfWork();
+            unitOfWork.Seed(new SystemSetting
+            {
+                SettingKey = ApprovalWorkflowHelper.AllowAdminSelfApprovalSettingKey,
+                SettingValue = "true",
+                IsActive = true
+            });
+            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
+                unitOfWork,
+                Requester,
+                Requester,
+                true,
+                StageRoleId,
+                StageRoleId,
+                Requester));
+        }
+
+        [Test]
+        public void CanUserActOnStage_NonSelf_MatchingStageRole_Allowed()
         {
             Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
                 Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
-                Requester,
-                allowEligibleSelfApproval: true));
-        }
-
-        [Test]
-        public void CanUserActOnStage_TransferSelf_WithEligibleFlagButWrongStageUser_Blocked()
-        {
-            Assert.IsFalse(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
-                false,
-                StageRoleId,
-                StageRoleId,
                 Other,
-                allowEligibleSelfApproval: true));
-        }
-
-        [Test]
-        public void CanUserActOnStage_PurchaseSelf_WithEligibleFlagAndMatchingRole_Allowed()
-        {
-            Assert.IsTrue(ApprovalWorkflowHelper.CanUserActOnStage(
-                Requester,
-                Requester,
                 false,
                 StageRoleId,
                 StageRoleId,
-                null,
-                allowEligibleSelfApproval: true));
+                null));
         }
-#endif
     }
 }
