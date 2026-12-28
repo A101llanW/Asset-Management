@@ -5,7 +5,6 @@ using System.Web;
 using System.Web.Security;
 using AssetManagement.Application.Security;
 using AssetManagement.Infrastructure.Identity;
-using AssetManagement.Web.Helpers;
 
 namespace AssetManagement.Web.Security
 {

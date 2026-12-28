@@ -9,6 +9,16 @@
     <AssemblyName>AssetManagement.Web.Core</AssemblyName>
   </PropertyGroup>
 
-  <!-- Legacy MVC 3 site remains under src/AssetManagement.Web until PR 5+ ports controllers and DI. -->
+  <ItemGroup>
+    <ProjectReference Include="..\AssetManagement.Application\AssetManagement.Application.csproj" />
+    <ProjectReference Include="..\AssetManagement.Infrastructure\AssetManagement.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\AssetManagement.Web\Services\DatabaseConsoleService.cs" Link="Services\DatabaseConsoleService.cs" />
+    <Compile Include="..\AssetManagement.Web\ViewModels\DatabaseConsoleViewModel.cs" Link="ViewModels\DatabaseConsoleViewModel.cs" />
+  </ItemGroup>
+
+  <!-- Legacy MVC 3 site remains under src/AssetManagement.Web until PR 6+ ports controllers and views. -->
 
 </Project>

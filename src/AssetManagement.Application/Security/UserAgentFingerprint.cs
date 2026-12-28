@@ -2,7 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace AssetManagement.Web.Helpers
+namespace AssetManagement.Application.Security
 {
     public static class UserAgentFingerprint
     {

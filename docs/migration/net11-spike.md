@@ -59,8 +59,15 @@ Microsoft.Data.SqlClient 6.x defaults omitted `Encrypt` to `true`. Legacy deploy
 ## ASP.NET Core web entry (PR 4)
 
 - SDK-style host: `src/AssetManagement.Web.Core` (`Microsoft.NET.Sdk.Web`, `net11.0`) with `Program.cs`, `appsettings.json`, and a routing shell.
-- Legacy MVC 3 site remains at `src/AssetManagement.Web` until DI/auth and controller ports (PR 5+).
+- Legacy MVC 3 site remains at `src/AssetManagement.Web` until controller ports (PR 6+).
 - IIS publish and ANCM wiring stay in later deploy PRs; `PathBase` in appsettings mirrors the `/nanosoft` virtual directory used in dev today.
+
+## DI and authentication (PR 5)
+
+- **DI:** `AutofacConfig` registrations ported to `AddAssetManagementApplicationServices` (built-in MS.DI, scoped per request). `ConfigurationSqlConnectionFactory` reads `ConnectionStrings:AssetManagement` from configuration.
+- **Auth:** Cookie authentication + Data Protection (cookie name `.ASPXAUTH`, 120-minute sliding expiration) mirroring `CurrentUserExtensions`, `AuthTicketHelper`, and `Global.asax` access-token / user-agent checks. Shared ticket helpers live in `AssetManagement.Application.Security`.
+- **machineKey:** Production key ring via `DataProtection:KeyPath` — see `dataProtection.config.example` (legacy `machineKey.config.example` remains on the MVC 3 site).
+- **Vertical slice:** `/slice/current-user` and `/slice/platform-settings-resolver` prove scoped DI; full MVC controllers/filters remain PR 6+.
 
 ## Testing gates (on `net11`)
 

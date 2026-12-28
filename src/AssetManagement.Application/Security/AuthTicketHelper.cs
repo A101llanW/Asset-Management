@@ -1,6 +1,6 @@
 using System;
 
-namespace AssetManagement.Web.Security
+namespace AssetManagement.Application.Security
 {
     public static class AuthTicketHelper
     {
@@ -96,8 +96,7 @@ namespace AssetManagement.Web.Security
         }
 
         /// <summary>
-        /// True when the ticket carries an access token that Global.asax can check against Users.AccessToken. Tickets
-        /// without one (legacy "userId" only, or unparsable) cannot be revoked by Log off, so they are rejected.
+        /// True when the ticket carries an access token that the host can check against Users.AccessToken.
         /// </summary>
         public static bool HasServerAccessToken(string userData)
         {

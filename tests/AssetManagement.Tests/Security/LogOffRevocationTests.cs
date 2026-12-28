@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using AssetManagement.Application.Contracts.Security;
+using AssetManagement.Application.Security;
 using AssetManagement.Web.Security;
 using Moq;
 using NUnit.Framework;

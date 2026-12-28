@@ -1,0 +1,21 @@
+<!--
+  ASP.NET Core Data Protection (net11) — production equivalent of legacy machineKey.config.
+
+  Legacy Forms auth used system.web/machineKey (see ../AssetManagement.Web/machineKey.config.example).
+  On Web.Core, configure appsettings.{Environment}.json or environment variables:
+
+    "DataProtection": {
+      "ApplicationName": "AssetManagement",
+      "KeyPath": "C:\\ProgramData\\AssetManagement\\DataProtection-Keys"
+    }
+
+  Deploy the same key ring directory to every IIS / web-farm node. Do not commit live keys.
+
+  Generate unique legacy-style hex keys (optional documentation; Data Protection generates its own XML keys):
+
+    powershell -NoProfile -Command ^
+      "$b = New-Object byte[] 64; (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($b); [BitConverter]::ToString($b).Replace('-','').ToLower()"
+
+    powershell -NoProfile -Command ^
+      "$b = New-Object byte[] 32; (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($b); [BitConverter]::ToString($b).Replace('-','').ToLower()"
+-->

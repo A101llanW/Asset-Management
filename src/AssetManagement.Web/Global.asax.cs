@@ -292,7 +292,7 @@ namespace AssetManagement.Web
                 return true;
             }
 
-            var currentUaHash = UserAgentFingerprint.Compute(Request.UserAgent);
+            var currentUaHash = Application.Security.UserAgentFingerprint.Compute(Request.UserAgent);
             return string.Equals(currentUaHash, storedUaHash, StringComparison.Ordinal);
         }
 

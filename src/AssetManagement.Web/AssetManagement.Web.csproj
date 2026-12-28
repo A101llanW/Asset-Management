@@ -152,7 +152,6 @@
     <Compile Include="Security\MachineKeyDeploymentValidator.cs" />
     <Compile Include="Security\CurrentUserExtensions.cs" />
     <Compile Include="Security\RoleAccessGuard.cs" />
-    <Compile Include="Security\AuthTicketHelper.cs" />
     <Compile Include="Security\AuthFlowRateLimiter.cs" />
     <Compile Include="Security\AuthSessionHelper.cs" />
     <Compile Include="Security\CaptchaRateLimiter.cs" />
@@ -240,7 +239,6 @@
     <Compile Include="Helpers\PurchaseFilterOptions.cs" />
     <Compile Include="Helpers\ExternalUrlHelper.cs" />
     <Compile Include="Helpers\GrantableRoleResolver.cs" />
-    <Compile Include="Helpers\UserAgentFingerprint.cs" />
     <Compile Include="Helpers\OrganizationLogoHelper.cs" />
     <Compile Include="Helpers\CaptchaSessionHelper.cs" />
     <Compile Include="Helpers\AuthenticationErrorMessages.cs" />

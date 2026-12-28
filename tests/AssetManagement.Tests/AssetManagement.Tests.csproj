@@ -72,7 +72,6 @@
     <Compile Include="..\..\src\AssetManagement.Web\Helpers\ExternalUrlHelper.cs" Link="LinkedWeb\ExternalUrlHelper.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\ViewModels\UiChromeViewModels.cs" Link="LinkedWeb\UiChromeViewModels.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Helpers\PurchaseFilterOptions.cs" Link="LinkedWeb\PurchaseFilterOptions.cs" />
-    <Compile Include="..\..\src\AssetManagement.Web\Security\AuthTicketHelper.cs" Link="LinkedWeb\AuthTicketHelper.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Security\AuthSessionHelper.cs" Link="LinkedWeb\AuthSessionHelper.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Helpers\LiveFilterRequest.cs" Link="LinkedWeb\LiveFilterRequest.cs" />
     <Compile Include="..\..\src\AssetManagement.Web\Helpers\LiveFilterQuery.cs" Link="LinkedWeb\LiveFilterQuery.cs" />
