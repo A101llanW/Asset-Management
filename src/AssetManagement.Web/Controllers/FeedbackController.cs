@@ -101,6 +101,8 @@ namespace AssetManagement.Web.Controllers
                 return HttpNotFound();
             }
 
+            // 2026-12-28 (NANOSEC L2): the browser must not guess a different content type for the screenshot.
+            Response.AddHeader("X-Content-Type-Options", "nosniff");
             return File(path, message.ScreenshotContentType ?? "application/octet-stream");
         }
 

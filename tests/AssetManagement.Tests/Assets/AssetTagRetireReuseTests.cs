@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -69,6 +70,16 @@ namespace AssetManagement.Tests.Assets
             Assert.IsFalse(File.Exists(MigrationPath("118_Rollback_AssetTagHistory_PREPARE_DO_NOT_RUN.sql")));
         }
 
+        [Test]
+        public void Rollback118_RefusesToRun_UnlessConfirmRollbackIsYes()
+        {
+            var sql = File.ReadAllText(Path.Combine(RepoRoot(), "database", "scripts", "ops", "118_Rollback_AssetTagHistory_PREPARE_DO_NOT_RUN.sql"));
+            StringAssert.Contains("ConfirmRollback=\"YES\"", sql);
+            StringAssert.Contains("IF N'$(ConfirmRollback)' <> N'YES'", sql);
+            StringAssert.Contains("SET NOEXEC ON;", sql);
+            Assert.Less(sql.IndexOf("$(ConfirmRollback)", StringComparison.Ordinal), sql.IndexOf("DROP TABLE", StringComparison.Ordinal), "the guard comes before the drop");
+            StringAssert.Contains("IF N'$(ConfirmRollback)' <> N'YES' OR DB_NAME() <> N'$(DbName)'", sql);
+        }
         [Test]
         public void DetailsPage_HasReuseIconClass_AndRetireLink()
         {

@@ -7,6 +7,7 @@ using System.Web.Mvc;
 using AssetManagement.Application.Contracts;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Helpers;
+using AssetManagement.Application.ViewModels;
 using AssetManagement.Web.Filters;
 using AssetManagement.Web.Helpers;
 
@@ -16,8 +17,11 @@ namespace AssetManagement.Web.Controllers
     /// 2026-12-08 asset photo column (Allan): the small photo in every asset list and the full photo in the
     /// hover / tap pop-up. Signed-in users of the company only ([TenantAuthorize] on BaseController), and
     /// IAssetPhotoService limits every read to that company. Only "Asset photo..." images are served.
+    /// 2026-12-28 (NANOSEC M1): only users with Assets.View, and only for assets that AssetService.GetById lets them
+    /// see (same company, and department scope, current custodian, or a pending transfer / disposal / requisition approver).
     /// </summary>
     [TenantAuthorize]
+    [PermissionAuthorize("Assets.View")]
     public class AssetPhotosController : BaseController
     {
         private const string ThumbnailCachePrefix = "am-asset-photo-thumb:";
@@ -25,11 +29,13 @@ namespace AssetManagement.Web.Controllers
 
         private readonly IAssetPhotoService _photoService;
         private readonly IFileStorageProvider _storage;
+        private readonly IAssetService _assetService;
 
         public AssetPhotosController()
         {
             _photoService = DependencyResolver.Current.GetService<IAssetPhotoService>();
             _storage = DependencyResolver.Current.GetService<IFileStorageProvider>();
+            _assetService = DependencyResolver.Current.GetService<IAssetService>();
         }
 
         /// <summary>
@@ -43,7 +49,7 @@ namespace AssetManagement.Web.Controllers
             var counts = new Dictionary<string, int>();
             if (_photoService != null)
             {
-                foreach (var pair in _photoService.GetPhotoSummaries(AssetPhotoRules.ParseAssetIds(ids)))
+                foreach (var pair in _photoService.GetPhotoSummaries(VisibleAssetIds(AssetPhotoRules.ParseAssetIds(ids))))
                 {
                     var key = pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     photos[key] = pair.Value.PrimaryDocumentId;
@@ -60,7 +66,7 @@ namespace AssetManagement.Web.Controllers
         public ActionResult List(int? id)
         {
             var documentIds = new List<int>();
-            if (id.HasValue && id.Value > 0 && _photoService != null)
+            if (id.HasValue && id.Value > 0 && _photoService != null && CanSeeAsset(id.Value))
             {
                 foreach (var photo in _photoService.GetPhotos(id.Value))
                 {
@@ -143,9 +149,57 @@ namespace AssetManagement.Web.Controllers
             return File(original, photo.ContentType.Trim().ToLowerInvariant());
         }
 
+        /// <summary>
+        /// True when the signed-in user may open this asset: AssetService.GetById returns null when the asset is
+        /// missing, in another company, or outside the user's department scope (unless the user is its current
+        /// custodian or an approver of a pending transfer, disposal or requisition for it). Fails closed.
+        /// </summary>
+        private bool CanSeeAsset(int assetId)
+        {
+            if (assetId <= 0 || _assetService == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                AssetDetailsVm details = _assetService.GetById(assetId);
+                return details != null;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>The requested asset ids that the signed-in user may see (see CanSeeAsset).</summary>
+        private IList<int> VisibleAssetIds(IList<int> assetIds)
+        {
+            var visible = new List<int>();
+            if (assetIds == null)
+            {
+                return visible;
+            }
+
+            foreach (var assetId in assetIds)
+            {
+                if (CanSeeAsset(assetId))
+                {
+                    visible.Add(assetId);
+                }
+            }
+
+            return visible;
+        }
+
         private AssetPhotoRef FindPhoto(int? assetId, int? documentId)
         {
             if (!assetId.HasValue || assetId.Value <= 0 || _photoService == null)
+            {
+                return null;
+            }
+
+            if (!CanSeeAsset(assetId.Value))
             {
                 return null;
             }

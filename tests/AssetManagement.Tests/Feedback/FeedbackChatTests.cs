@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using AssetManagement.Application.Helpers;
@@ -93,6 +94,35 @@ namespace AssetManagement.Tests.Feedback
             StringAssert.Contains("Response.StatusCode = 403;", source);
         }
 
+        [Test]
+        public void ScreenshotActions_SendNosniff_OnTenantAndPlatformControllers()
+        {
+            foreach (var parts in new[]
+            {
+                new[] { "src", "AssetManagement.Web", "Controllers", "FeedbackController.cs" },
+                new[] { "src", "AssetManagement.Web", "Areas", "Platform", "Controllers", "FeedbackController.cs" }
+            })
+            {
+                var source = File.ReadAllText(Path.Combine(RepoRoot(), Path.Combine(parts)));
+                var start = source.IndexOf("public ActionResult Screenshot(int id)", StringComparison.Ordinal);
+                Assert.Greater(start, -1, parts[parts.Length - 1] + " has a Screenshot action");
+                var end = source.IndexOf("return File(path, message.ScreenshotContentType", start, StringComparison.Ordinal);
+                Assert.Greater(end, start, parts[parts.Length - 1] + " Screenshot returns the file");
+                var body = source.Substring(start, end - start);
+                StringAssert.Contains("Response.AddHeader(\"X-Content-Type-Options\", \"nosniff\");", body, parts[parts.Length - 1] + " Screenshot sets nosniff");
+            }
+        }
+
+        [Test]
+        public void Rollback119_RefusesToRun_UnlessConfirmRollbackIsYes()
+        {
+            var sql = File.ReadAllText(Path.Combine(RepoRoot(), "database", "scripts", "ops", "119_Rollback_Feedback_PREPARE_DO_NOT_RUN.sql"));
+            StringAssert.Contains("ConfirmRollback=\"YES\"", sql);
+            StringAssert.Contains("IF N'$(ConfirmRollback)' <> N'YES'", sql);
+            StringAssert.Contains("SET NOEXEC ON;", sql);
+            Assert.Less(sql.IndexOf("$(ConfirmRollback)", StringComparison.Ordinal), sql.IndexOf("DROP TABLE", StringComparison.Ordinal), "the guard comes before the drops");
+            StringAssert.Contains("IF N'$(ConfirmRollback)' <> N'YES' OR DB_NAME() <> N'$(DbName)'", sql);
+        }
         private static string MigrationPath(string name)
         {
             return Path.Combine(RepoRoot(), "database", "scripts", "004_Migrations", name);
