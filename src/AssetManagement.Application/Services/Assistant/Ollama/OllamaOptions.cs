@@ -10,9 +10,12 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
             ConnectTimeoutMs = 3000;
             IdleTimeoutMs = 15000;
             TurnTimeoutMs = 60000;
+            MaxResponseBytes = 8 * 1024 * 1024;
         }
 
         public string BaseUrl { get; set; }
+
+        public int MaxResponseBytes { get; set; }
 
         public string FastTag { get; set; }
 

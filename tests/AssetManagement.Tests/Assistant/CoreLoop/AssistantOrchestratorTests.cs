@@ -83,7 +83,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
                 {
                     ToolCalls = new List<OllamaToolCall>
                     {
-                        new OllamaToolCall { Function = new OllamaFunction { Name = "write.sample", Arguments = "{}" } }
+                        new OllamaToolCall { Function = new OllamaFunction { Name = "asset_assign", Arguments = "{}" } }
                     },
                     Done = true
                 }
@@ -103,7 +103,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             var toolCalls = new List<OllamaToolCall>();
             for (var i = 0; i < 6; i++)
             {
-                toolCalls.Add(new OllamaToolCall { Function = new OllamaFunction { Name = "read.echo", Arguments = "{}" } });
+                toolCalls.Add(new OllamaToolCall { Function = new OllamaFunction { Name = "asset_search", Arguments = "{}" } });
             }
 
             var chunks = new[] { new OllamaChatChunk { ToolCalls = toolCalls, Done = true } };
@@ -128,7 +128,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
                 {
                     ToolCalls = new List<OllamaToolCall>
                     {
-                        new OllamaToolCall { Function = new OllamaFunction { Name = "read.echo", Arguments = "{}" } }
+                        new OllamaToolCall { Function = new OllamaFunction { Name = "asset_search", Arguments = "{}" } }
                     },
                     Done = true
                 }

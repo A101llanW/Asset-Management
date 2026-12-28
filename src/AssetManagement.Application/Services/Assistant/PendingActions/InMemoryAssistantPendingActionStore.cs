@@ -104,6 +104,24 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             return Task.CompletedTask;
         }
 
+        /// <summary>Test-only helper to simulate tampering with stored payload bytes.</summary>
+        public void TestOnly_MutatePayloadJson(string tokenHash, string payloadJson)
+        {
+            if (string.IsNullOrWhiteSpace(tokenHash))
+            {
+                throw new ArgumentException("Token hash is required.", nameof(tokenHash));
+            }
+
+            lock (_sync)
+            {
+                AssistantPendingAction action;
+                if (_byTokenHash.TryGetValue(tokenHash, out action))
+                {
+                    action.PayloadJson = payloadJson;
+                }
+            }
+        }
+
         private void UpdateStatus(Guid id, int organizationId, string status)
         {
             lock (_sync)

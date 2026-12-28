@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AssetManagement.Application.Contracts.Assistant;
@@ -22,14 +23,14 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IAssistantTenantSettingsProvider tenantSettings,
             AssistantToolGatekeeper gatekeeper,
             IAssistantConfirmActionService pendingActions,
-            SecurityToolDispatcher securityDispatcher = null)
+            SecurityToolDispatcher securityDispatcher)
         {
             _catalog = catalog;
             _registry = registry;
             _tenantSettings = tenantSettings;
             _gatekeeper = gatekeeper;
             _pendingActions = pendingActions;
-            _securityDispatcher = securityDispatcher;
+            _securityDispatcher = securityDispatcher ?? throw new ArgumentNullException(nameof(securityDispatcher));
         }
 
         public async Task<AssistantDispatchResult> DispatchAsync(
@@ -39,18 +40,15 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             CancellationToken cancellationToken)
         {
             var settings = await _tenantSettings.GetAsync(context.OrganizationId, cancellationToken).ConfigureAwait(false);
-            if (_securityDispatcher != null)
+            var security = _securityDispatcher.Execute(context, call.Name, call.ArgumentsJson);
+            if (security == null || !security.Ok)
             {
-                var security = _securityDispatcher.Execute(context, call.Name, call.ArgumentsJson);
-                if (security == null || !security.Ok)
+                return new AssistantDispatchResult
                 {
-                    return new AssistantDispatchResult
-                    {
-                        Status = AssistantDispatchStatus.Denied,
-                        DenyCode = security == null ? "forbidden" : security.Code,
-                        DenyMessage = security == null ? "Tool blocked." : security.Summary
-                    };
-                }
+                    Status = AssistantDispatchStatus.Denied,
+                    DenyCode = security == null ? "forbidden" : security.Code,
+                    DenyMessage = security == null ? "Tool blocked." : security.Summary
+                };
             }
 
             var prepared = _gatekeeper.TryPrepare(context, call, settings.Mode, settings.AllowedRoleIds);

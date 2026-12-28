@@ -82,7 +82,7 @@ namespace AssetManagement.Tests.Assistant.Security
             var write = new StubWriteTool();
             catalog.Register(write);
             var registry = new TestToolRegistry();
-            registry.Register(write, "Assets.Edit");
+            registry.Register(write, "Assets.Assign");
             var auth = new PermissionToggleAuthorization("Assets.Edit", allow: true);
             var gatekeeper = new AssistantToolGatekeeper(
                 catalog,
@@ -115,6 +115,142 @@ namespace AssetManagement.Tests.Assistant.Security
                 CancellationToken.None);
 
             Assert.IsFalse(confirm.Succeeded);
+        }
+
+        [Test]
+        public async Task T11_Confirm_ReChecksDepartmentScope_OnExecute()
+        {
+            var store = new AssetManagement.Application.Services.Assistant.PendingActions.InMemoryAssistantPendingActionStore();
+            var catalog = new TestToolCatalog();
+            var write = new StubWriteTool();
+            catalog.Register(write);
+            var registry = new TestToolRegistry();
+            registry.Register(write, "Assets.Assign");
+            var auth = new PermissionToggleAuthorization("Assets.Assign", allow: true);
+            var gatekeeper = new AssistantToolGatekeeper(
+                catalog,
+                registry,
+                new CatalogAllowListPolicy(new[] { write.Name }),
+                new AssistantJsonSchemaValidator(),
+                auth);
+            var clock = new FixedAssistantClock(DateTime.UtcNow);
+            var service = new AssistantPendingActionService(
+                store,
+                catalog,
+                registry,
+                gatekeeper,
+                new FixedTenantSettingsProvider(),
+                new CollectingAuditSink(),
+                clock);
+
+            var previewContext = AssistantCoreLoopTestComposition.DefaultContext() with { DenyDepartmentScope = false, BypassDepartmentScope = true };
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(previewContext, "{}"));
+            var preview = await service.CreatePreviewAsync(
+                previewContext,
+                "conv-1",
+                new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
+                toolPreview,
+                CancellationToken.None);
+
+            var confirmContext = previewContext with { DenyDepartmentScope = true };
+            var confirm = await service.ConfirmAndExecuteAsync(
+                confirmContext,
+                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                CancellationToken.None);
+
+            Assert.IsFalse(confirm.Succeeded);
+            Assert.AreEqual("department_scope", confirm.ErrorCode);
+            Assert.AreEqual(0, write.ExecuteCount);
+        }
+
+        [Test]
+        public async Task T13_Confirm_ExpiredPendingAction_IsRejected()
+        {
+            var store = new AssetManagement.Application.Services.Assistant.PendingActions.InMemoryAssistantPendingActionStore();
+            var catalog = new TestToolCatalog();
+            var write = new StubWriteTool();
+            catalog.Register(write);
+            var registry = new TestToolRegistry();
+            registry.Register(write, "Assets.Assign");
+            var gatekeeper = new AssistantToolGatekeeper(
+                catalog,
+                registry,
+                new CatalogAllowListPolicy(new[] { write.Name }),
+                new AssistantJsonSchemaValidator(),
+                new PermissionToggleAuthorization("Assets.Assign", allow: true));
+            var clock = new FixedAssistantClock(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            var service = new AssistantPendingActionService(
+                store,
+                catalog,
+                registry,
+                gatekeeper,
+                new FixedTenantSettingsProvider(),
+                new CollectingAuditSink(),
+                clock);
+
+            var context = AssistantCoreLoopTestComposition.DefaultContext() with { UtcNow = clock.UtcNow };
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
+            var preview = await service.CreatePreviewAsync(
+                context,
+                "conv-1",
+                new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
+                toolPreview,
+                CancellationToken.None);
+
+            clock.UtcNow = clock.UtcNow.Add(AssistantPendingActionService.PendingTtl).AddSeconds(1);
+            var confirm = await service.ConfirmAndExecuteAsync(
+                context with { UtcNow = clock.UtcNow },
+                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                CancellationToken.None);
+
+            Assert.IsFalse(confirm.Succeeded);
+            Assert.AreEqual("already_used_or_expired", confirm.ErrorCode);
+        }
+
+        [Test]
+        public async Task T36_Confirm_PayloadSha256Tamper_IsRejected()
+        {
+            var store = new AssetManagement.Application.Services.Assistant.PendingActions.InMemoryAssistantPendingActionStore();
+            var catalog = new TestToolCatalog();
+            var write = new StubWriteTool();
+            catalog.Register(write);
+            var registry = new TestToolRegistry();
+            registry.Register(write, "Assets.Assign");
+            var gatekeeper = new AssistantToolGatekeeper(
+                catalog,
+                registry,
+                new CatalogAllowListPolicy(new[] { write.Name }),
+                new AssistantJsonSchemaValidator(),
+                new PermissionToggleAuthorization("Assets.Assign", allow: true));
+            var service = new AssistantPendingActionService(
+                store,
+                catalog,
+                registry,
+                gatekeeper,
+                new FixedTenantSettingsProvider(),
+                new CollectingAuditSink(),
+                new FixedAssistantClock(DateTime.UtcNow));
+
+            var context = AssistantCoreLoopTestComposition.DefaultContext();
+            var toolPreview = AssistantToolInvoker.ToToolPreview(write.Preview(context, "{}"));
+            var preview = await service.CreatePreviewAsync(
+                context,
+                "conv-1",
+                new AssistantToolCall { Name = write.Name, ArgumentsJson = "{}" },
+                toolPreview,
+                CancellationToken.None);
+
+            var tokenBytes = AssistantConfirmToken.FromBase64Url(preview.Token);
+            var tokenHash = AssistantPayloadHasher.HashToken(tokenBytes);
+            store.TestOnly_MutatePayloadJson(tokenHash, "{\"assetId\":99}");
+
+            var confirm = await service.ConfirmAndExecuteAsync(
+                context,
+                new AssistantConfirmRequest { ConversationId = "conv-1", Token = preview.Token },
+                CancellationToken.None);
+
+            Assert.IsFalse(confirm.Succeeded);
+            Assert.AreEqual("payload_mismatch", confirm.ErrorCode);
         }
 
         [Test]

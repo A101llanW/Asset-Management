@@ -80,6 +80,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             var messages = BuildMessages(request);
             var ollamaRequest = new OllamaChatRequest
             {
+                UserId = context.UserId,
                 Model = route.OllamaTag,
                 Stream = true,
                 Messages = messages,

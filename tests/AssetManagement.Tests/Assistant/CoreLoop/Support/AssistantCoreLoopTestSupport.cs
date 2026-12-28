@@ -11,7 +11,10 @@ using AssetManagement.Application.Services.Assistant.Ollama;
 using AssetManagement.Application.Services.Assistant.Orchestration;
 using AssetManagement.Application.Services.Assistant.Registry;
 using AssetManagement.Application.Services.Assistant.Security;
+using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Services.Assistant.PendingActions;
+using AssetManagement.Domain.Entities;
+using AssetManagement.Tests.Helpers;
 using Moq;
 
 namespace AssetManagement.Tests.Assistant.CoreLoop.Support
@@ -107,7 +110,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
 
     internal sealed class StubReadTool : IAssistantTool
     {
-        public string Name { get; set; } = "read.echo";
+        public string Name { get; set; } = "asset_search";
 
         public string Description { get; set; } = "Echo read tool";
 
@@ -126,7 +129,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
 
     internal sealed class StubWriteTool : IAssistantWriteTool
     {
-        public string Name { get; set; } = "write.sample";
+        public string Name { get; set; } = "asset_assign";
 
         public string Description { get; set; } = "Sample write tool";
 
@@ -315,6 +318,29 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
             return registry;
         }
 
+        public static AssetManagement.Application.Services.Assistant.Security.AssistantToolDispatcher CreateSecurityDispatcher(IAuthorizationService authorization)
+        {
+            var uow = new FakeUnitOfWork();
+            uow.Seed(new TenantAssistantSettings
+            {
+                OrganizationId = 1,
+                Mode = AssistantTenantModes.Write,
+                AllowedRoleIdsJson = "[2]",
+                MaxTurnsPerHour = 30,
+                MaxWritesPerDay = 10,
+                MaxTurnsPerDay = 200
+            });
+            var limiter = new Mock<IDistributedRateLimiter>();
+            limiter.Setup(x => x.TryAcquire(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<TimeSpan>())).Returns(true);
+            return new AssetManagement.Application.Services.Assistant.Security.AssistantToolDispatcher(
+                new FakeOrganizationScopeService(organizationId: 1),
+                authorization,
+                new TenantAssistantSettingsReader(uow),
+                new AssistantAuditLogWriter(uow),
+                new AssistantRateLimiter(limiter.Object),
+                uow);
+        }
+
         public static IAssistantOrchestrator CreateOrchestrator(
             IAssistantContextFactory contextFactory,
             FixedTenantSettingsProvider settings,
@@ -329,6 +355,19 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
         {
             var schema = new AssistantJsonSchemaValidator();
             var registry = BuildRegistry(catalog);
+            var auth = authorization ?? CreateAuthorization();
+            var uow = new FakeUnitOfWork();
+            uow.Seed(new TenantAssistantSettings
+            {
+                OrganizationId = 1,
+                Mode = AssistantTenantModes.Write,
+                AllowedRoleIdsJson = "[2]",
+                MaxTurnsPerHour = 30,
+                MaxWritesPerDay = 10,
+                MaxTurnsPerDay = 200
+            });
+            var limiter = new Mock<IDistributedRateLimiter>();
+            limiter.Setup(x => x.TryAcquire(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<TimeSpan>())).Returns(true);
             return AssistantCoreLoopFactory.Create(
                 contextFactory,
                 settings,
@@ -338,12 +377,15 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
                 registry,
                 policy,
                 schema,
-                authorization ?? CreateAuthorization(),
+                auth,
                 store,
                 audit,
                 new StaticHelpBotFallback(),
                 clock,
-                options);
+                options,
+                new FakeOrganizationScopeService(organizationId: 1),
+                uow,
+                limiter.Object);
         }
     }
 }

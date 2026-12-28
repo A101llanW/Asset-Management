@@ -26,9 +26,18 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
         public OllamaChatClient(OllamaOptions options, HttpMessageHandler handler, bool ownsClient = true)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
-            _baseUrl = (options.BaseUrl ?? string.Empty).TrimEnd('/');
+            _baseUrl = OllamaEndpoint.NormalizeAndValidate(options.BaseUrl);
             _ownsClient = ownsClient;
-            _httpClient = handler == null ? new HttpClient() : new HttpClient(handler);
+            if (handler == null)
+            {
+                handler = new HttpClientHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseCookies = false
+                };
+            }
+
+            _httpClient = new HttpClient(handler);
             _httpClient.Timeout = Timeout.InfiniteTimeSpan;
         }
 
@@ -62,81 +71,102 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
 
             timeouts = timeouts ?? new OllamaTimeouts(_options.ConnectTimeoutMs, _options.IdleTimeoutMs, _options.TurnTimeoutMs);
 
-            using (var turnTimeout = CreateTimeout(timeouts.TurnTimeoutMs, cancellationToken))
+            if (!OllamaInFlightLease.TryAcquire(request.UserId))
             {
-                HttpResponseMessage response;
-                try
+                throw OllamaFailureSanitizer.Unreachable("Another Ollama request is already in progress for this user.");
+            }
+
+            try
+            {
+                using (var turnTimeout = CreateTimeout(timeouts.TurnTimeoutMs, cancellationToken))
                 {
-                    using (var connectTimeout = CreateTimeout(timeouts.ConnectTimeoutMs, turnTimeout.Token))
+                    HttpResponseMessage response;
+                    try
                     {
-                        var payload = JsonConvert.SerializeObject(new
+                        using (var connectTimeout = CreateTimeout(timeouts.ConnectTimeoutMs, turnTimeout.Token))
                         {
-                            model = request.Model,
-                            stream = true,
-                            messages = request.Messages,
-                            tools = request.Tools
-                        });
-                        using (var content = new StringContent(payload, Encoding.UTF8, "application/json"))
-                        using (var httpRequest = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/chat") { Content = content })
-                        {
-                            response = await _httpClient.SendAsync(
-                                httpRequest,
-                                HttpCompletionOption.ResponseHeadersRead,
-                                connectTimeout.Token).ConfigureAwait(false);
-                        }
-                    }
-                }
-                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-                {
-                    throw new OllamaUnreachableException("Ollama connect timed out.", ex);
-                }
-                catch (Exception ex)
-                {
-                    throw new OllamaUnreachableException("Ollama is unreachable.", ex);
-                }
-
-                using (response)
-                {
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        throw new OllamaUnreachableException("Ollama returned HTTP " + (int)response.StatusCode + ".");
-                    }
-
-                    using (var stream = await response.Content.ReadAsStreamAsync(turnTimeout.Token).ConfigureAwait(false))
-                    using (var reader = new StreamReader(stream, Encoding.UTF8))
-                    {
-                        while (true)
-                        {
-                            string line;
-                            using (var idleTimeout = CreateTimeout(timeouts.IdleTimeoutMs, turnTimeout.Token))
+                            var payload = JsonConvert.SerializeObject(new
                             {
-                                try
-                                {
-                                    line = await reader.ReadLineAsync(idleTimeout.Token).ConfigureAwait(false);
-                                }
-                                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-                                {
-                                    throw new OllamaUnreachableException("Ollama idle timeout.", ex);
-                                }
-                            }
-
-                            if (line == null)
+                                model = request.Model,
+                                stream = true,
+                                messages = request.Messages,
+                                tools = request.Tools
+                            });
+                            using (var content = new StringContent(payload, Encoding.UTF8, "application/json"))
+                            using (var httpRequest = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/chat") { Content = content })
                             {
-                                yield break;
-                            }
-
-                            if (string.IsNullOrWhiteSpace(line))
-                            {
-                                continue;
-                            }
-
-                            foreach (var chunk in ParseLine(line))
-                            {
-                                yield return chunk;
+                                response = await _httpClient.SendAsync(
+                                    httpRequest,
+                                    HttpCompletionOption.ResponseHeadersRead,
+                                    connectTimeout.Token).ConfigureAwait(false);
                             }
                         }
                     }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        throw OllamaFailureSanitizer.Unreachable("Ollama connect timed out.");
+                    }
+                    catch (OllamaUnreachableException)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        throw OllamaFailureSanitizer.Unreachable("Ollama is unreachable.");
+                    }
+
+                    using (response)
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            throw OllamaFailureSanitizer.Unreachable("Ollama returned HTTP " + (int)response.StatusCode + ".");
+                        }
+
+                        var rawStream = await response.Content.ReadAsStreamAsync(turnTimeout.Token).ConfigureAwait(false);
+                        using (var stream = new OllamaResponseSizeLimitStream(rawStream, _options.MaxResponseBytes))
+                        using (var reader = new StreamReader(stream, Encoding.UTF8))
+                        {
+                            while (true)
+                            {
+                                string line;
+                                using (var idleTimeout = CreateTimeout(timeouts.IdleTimeoutMs, turnTimeout.Token))
+                                {
+                                    try
+                                    {
+                                        line = await reader.ReadLineAsync(idleTimeout.Token).ConfigureAwait(false);
+                                    }
+                                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                                    {
+                                        throw OllamaFailureSanitizer.Unreachable("Ollama idle timeout.");
+                                    }
+                                    catch (OllamaUnreachableException)
+                                    {
+                                        throw;
+                                    }
+                                }
+
+                                if (line == null)
+                                {
+                                    yield break;
+                                }
+
+                                if (string.IsNullOrWhiteSpace(line))
+                                {
+                                    continue;
+                                }
+
+                                foreach (var chunk in ParseLine(line))
+                                {
+                                    yield return chunk;
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+            finally
+            {
+                OllamaInFlightLease.Release(request.UserId);
             }
         }
 

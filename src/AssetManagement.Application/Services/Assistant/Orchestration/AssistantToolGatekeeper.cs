@@ -76,6 +76,11 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return Deny("forbidden", "Your role cannot use the assistant.");
             }
 
+            if (context.DenyDepartmentScope)
+            {
+                return Deny("department_scope", "Department scope is required for this action.");
+            }
+
             string forbiddenKey;
             if (AssistantForbiddenToolArguments.ContainsForbiddenKey(call.ArgumentsJson, out forbiddenKey))
             {

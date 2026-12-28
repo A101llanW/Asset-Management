@@ -4,6 +4,8 @@ namespace AssetManagement.Application.Services.Assistant.Ollama
 {
     public sealed class OllamaChatRequest
     {
+        public string UserId { get; set; }
+
         public string Model { get; set; }
 
         public bool Stream { get; set; }
