@@ -154,7 +154,7 @@ namespace AssetManagement.Tests.Approvals
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(uow, new NoOpAuditWriter()),
                 new FakeOperationsQueryRepository(),
-                null,
+                new NoOpAuthorizationService(),
                 currentUser == null ? null : new FakeCurrentUserContext(currentUser));
         }
 

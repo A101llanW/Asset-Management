@@ -91,7 +91,8 @@ namespace AssetManagement.Tests.Requisitions
                 new NoOpOutboxWriter(),
                 new NoOpWebhookService(),
                 new FakeApprovalWorkflowEngine(uow, new NoOpAuditWriter()),
-                new FakeOperationsQueryRepository());
+                new FakeOperationsQueryRepository(),
+                new NoOpAuthorizationService());
         }
 
         private static PurchaseRequestLineCreateVm Line(string description, int? typeId = null, int? subTypeId = null)

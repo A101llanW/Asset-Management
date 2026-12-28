@@ -102,6 +102,8 @@ namespace AssetManagement.Application.Contracts
 
         void RequestDisposal(AssetDisposalRequestVm model, string requestedByUserId);
 
+        void RequestDisposal(AssetDisposalRequestVm model, string requestedByUserId, bool allowImmediateWriteOff);
+
         void ApproveDisposal(AssetDisposalApprovalVm model, string approvedByUserId, int? approverRoleId, bool isSuperAdmin);
 
         void RejectDisposal(AssetDisposalApprovalVm model, string rejectedByUserId, int? approverRoleId, bool isSuperAdmin);

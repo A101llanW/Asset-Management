@@ -999,7 +999,11 @@ namespace AssetManagement.Tests
                 unitOfWork,
                 new PermissiveDepartmentScopeService(),
                 new FakeReferenceDataCache(),
-                new FakeOrganizationScopeService());
+                new FakeOrganizationScopeService(),
+                new NoOpAuditWriter(),
+                null,
+                new FakeCurrentUserContext("test-user"),
+                new NoOpAuthorizationService());
 
             var id = service.Create(new DepartmentVm
             {

@@ -1,5 +1,6 @@
 using System;
 using AssetManagement.Application.Contracts;
+using AssetManagement.Application.Contracts.Security;
 using AssetManagement.Application.Helpers;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.ViewModels;
@@ -15,19 +16,25 @@ namespace AssetManagement.Application.Services
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserService _userService;
         private readonly IAssetWorkflowGuard _workflowGuard;
+        private readonly IAuthorizationService _authorizationService;
+        private readonly IDepartmentScopeService _departmentScope;
 
         public ReturnService(
             IUnitOfWork unitOfWork,
             IAuditWriter auditWriter,
             IUserService userService,
             IAssetWorkflowGuard workflowGuard,
-            ICurrentUserContext currentUser = null)
+            ICurrentUserContext currentUser = null,
+            IAuthorizationService authorizationService = null,
+            IDepartmentScopeService departmentScope = null)
         {
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
             _auditWriter = auditWriter;
             _userService = userService;
             _workflowGuard = workflowGuard;
+            _authorizationService = authorizationService;
+            _departmentScope = departmentScope;
         }
 
         public void ReturnAsset(AssetReturnVm model)
@@ -42,6 +49,8 @@ namespace AssetManagement.Application.Services
             {
                 throw new BusinessException("Asset not found.");
             }
+
+            EnsureReturnAuthorized(asset);
 
             if (asset.CurrentStatus == AssetStatus.Disposed || asset.CurrentStatus == AssetStatus.Retired)
             {
@@ -162,6 +171,24 @@ namespace AssetManagement.Application.Services
         private static string NormalizeText(string value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private void EnsureReturnAuthorized(Asset asset)
+        {
+            var userId = _currentUser == null ? null : _currentUser.UserId;
+            if (_authorizationService == null
+                || string.IsNullOrWhiteSpace(userId)
+                || !_authorizationService.HasPermission(userId, "Assets.Return"))
+            {
+                throw new BusinessException("You do not have permission to return assets.");
+            }
+
+            if (_departmentScope == null)
+            {
+                throw new BusinessException("Asset is outside your department scope.");
+            }
+
+            _departmentScope.EnsureCanAccessAsset(asset);
         }
     }
 }
