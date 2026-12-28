@@ -58,7 +58,7 @@ namespace AssetManagement.Tests.Assistant
         {
             var css = TestRepoFiles.Read("src", "AssetManagement.Web", "Content", "css", "site.css");
             StringAssert.DoesNotContain(".am-helpbot-panel", css);
-            StringAssert.DoesNotContain(".am-helpbot-toggle", css);
+            StringAssert.Contains(".am-helpbot-toggle", css);
         }
 
         [Test]

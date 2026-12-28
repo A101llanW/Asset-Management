@@ -250,6 +250,35 @@ test("T25: looksLikeLiveLookup detects inventory questions", function () {
     assert.strictEqual(runtime.looksLikeLiveLookup("how do I assign an asset"), false);
 });
 
+test("create intent routes to live assistant", function () {
+    assert.strictEqual(runtime.looksLikeLiveLookup("create 2 rooms"), true);
+    assert.strictEqual(runtime.looksLikeLiveLookup("add asset in IT"), true);
+    assert.strictEqual(runtime.looksLikeLiveLookup("register laptop"), true);
+    assert.strictEqual(runtime.looksLikeLiveLookup("assign AST-12 to Mike"), true);
+    assert.strictEqual(runtime.looksLikeLiveLookup("transfer asset to finance"), true);
+    assert.strictEqual(runtime.looksLikeLiveLookup("how do I create an asset"), false);
+});
+
+test("SSE parser handles CRLF delimiters", function () {
+    var chunk = "event: delta\r\ndata: {\"text\":\"x\"}\r\n\r\nevent: delta\r\ndata: {\"text\":\"y\"}\r\n\r\n";
+    var parsed = runtime.parseSseChunk("", chunk);
+    assert.strictEqual(parsed.events.length, 2);
+    assert.strictEqual(parsed.events[0].data.text, "x");
+});
+
+test("SSE flush parses trailing event without blank line", function () {
+    var tail = runtime.parseSseChunk("event: done\ndata: {\"ok\":true}", "\n\n");
+    assert.strictEqual(tail.events.length, 1);
+    assert.strictEqual(tail.events[0].event, "done");
+    assert.strictEqual(tail.events[0].data.ok, true);
+});
+
+test("Stop abort does not classify as offline failure", function () {
+    assert.strictEqual(runtime.isStreamStopped({ name: "AbortError" }, false), true);
+    assert.strictEqual(runtime.isStreamStopped(null, true), true);
+    assert.strictEqual(runtime.isStreamStopped(new Error("network"), false), false);
+});
+
 test("T26: turn controller swaps active turn", function () {
     var prevSt = global.setTimeout;
     var prevCt = global.clearTimeout;
@@ -258,7 +287,7 @@ test("T26: turn controller swaps active turn", function () {
     };
     global.clearTimeout = function () { };
     try {
-        var ctrl = runtime.createTurnController({ onTimeout: function () { } });
+        var ctrl = guideMod.createTurnController({ onTimeout: function () { } });
         var t1 = ctrl.begin();
         var t2 = ctrl.begin();
         assert.notStrictEqual(t1, t2);

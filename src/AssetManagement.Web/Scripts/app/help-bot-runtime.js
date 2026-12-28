@@ -30,46 +30,67 @@
 
     function looksLikeLiveLookup(text) {
         var t = (text || "").toLowerCase();
-        var terms = ["where is", "find asset", "search for", "lookup", "how many", "status of", "show me asset", "locate"];
-        for (var i = 0; i < terms.length; i++) {
-            if (t.indexOf(terms[i]) >= 0) {
+        if (t.indexOf("how do") >= 0 || t.indexOf("how to") >= 0 || t.indexOf("what can i") >= 0) {
+            return false;
+        }
+        if (/\bcreate\s+\d/.test(t)) {
+            return true;
+        }
+        var parts = "where is|find asset|search for|lookup|how many|status of|show me asset|locate|add asset|register|assign|transfer".split("|");
+        for (var i = 0; i < parts.length; i++) {
+            if (t.indexOf(parts[i]) >= 0) {
                 return true;
             }
         }
         return false;
     }
 
-    function parseSseChunk(buffer, chunk) {
-        var combined = (buffer || "") + (chunk || "");
-        var parts = combined.split("\n\n");
+    function isStreamStopped(err, userStopped) {
+        return !!userStopped || (!!err && err.name === "AbortError");
+    }
+
+    function parseSseBlock(block) {
+        if (!block || block.charAt(0) === ":") {
+            return null;
+        }
+        var lines = block.split("\n");
+        var name = "message";
+        var dataLines = [];
+        var j;
+        for (j = 0; j < lines.length; j++) {
+            if (lines[j].indexOf("event:") === 0) {
+                name = lines[j].slice(6).replace(/^\s+/, "");
+            } else if (lines[j].indexOf("data:") === 0) {
+                dataLines.push(lines[j].slice(5).replace(/^\s+/, ""));
+            }
+        }
+        if (!dataLines.length) {
+            return null;
+        }
+        try {
+            return { event: name, data: JSON.parse(dataLines.join("\n")) };
+        } catch (e) {
+            return { event: name, data: null };
+        }
+    }
+
+    function splitSseText(combined) {
+        var normalized = (combined || "").replace(/\r\n/g, "\n");
+        var parts = normalized.split("\n\n");
         var rest = parts.pop() || "";
         var events = [];
         var i;
-        var j;
         for (i = 0; i < parts.length; i++) {
-            var block = parts[i];
-            if (!block || block.charAt(0) === ":") {
-                continue;
-            }
-            var lines = block.split("\n");
-            var name = "message";
-            var dataLines = [];
-            for (j = 0; j < lines.length; j++) {
-                if (lines[j].indexOf("event:") === 0) {
-                    name = lines[j].slice(6).replace(/^\s+/, "");
-                } else if (lines[j].indexOf("data:") === 0) {
-                    dataLines.push(lines[j].slice(5).replace(/^\s+/, ""));
-                }
-            }
-            if (dataLines.length) {
-                try {
-                    events.push({ event: name, data: JSON.parse(dataLines.join("\n")) });
-                } catch (e) {
-                    events.push({ event: name, data: null });
-                }
+            var ev = parseSseBlock(parts[i]);
+            if (ev) {
+                events.push(ev);
             }
         }
         return { events: events, rest: rest };
+    }
+
+    function parseSseChunk(buffer, chunk) {
+        return splitSseText((buffer || "") + (chunk || ""));
     }
 
     function createDeltaBatcher(options) {
@@ -172,74 +193,6 @@
             },
             isLocked: function () {
                 return locked;
-            }
-        };
-    }
-
-    function createTurnController(options) {
-        var active = null;
-        var idleMs = options.idleMs || 12000;
-        var firstEventMs = options.firstEventMs || 8000;
-        var turnMs = options.turnMs || 45000;
-        var onTimeout = options.onTimeout || function () { };
-        var timers = [];
-        var st = global.setTimeout ? global.setTimeout.bind(global) : function (fn) { fn(); return 0; };
-        var ct = global.clearTimeout ? global.clearTimeout.bind(global) : function () { };
-
-        function clearTimers() {
-            for (var i = 0; i < timers.length; i++) {
-                ct(timers[i]);
-            }
-            timers = [];
-        }
-
-        function begin() {
-            if (active) {
-                active.abort();
-            }
-            clearTimers();
-            var ctrl = typeof global.AbortController !== "undefined" ? new global.AbortController() : null;
-            var sawEvent = false;
-            var state = {
-                abort: function () {
-                    if (ctrl) {
-                        ctrl.abort();
-                    }
-                    clearTimers();
-                    active = null;
-                },
-                signal: ctrl ? ctrl.signal : null,
-                noteEvent: function () {
-                    sawEvent = true;
-                    clearTimers();
-                    timers.push(st(function () {
-                        onTimeout("idle");
-                    }, idleMs));
-                }
-            };
-            active = state;
-            timers.push(st(function () {
-                if (!sawEvent) {
-                    onTimeout("first");
-                }
-            }, firstEventMs));
-            timers.push(st(function () {
-                onTimeout("turn");
-            }, turnMs));
-            return state;
-        }
-
-        return {
-            begin: begin,
-            end: function () {
-                if (active) {
-                    active.abort();
-                } else {
-                    clearTimers();
-                }
-            },
-            getActive: function () {
-                return active;
             }
         };
     }
@@ -348,10 +301,10 @@
         isSafeStaticHref: isSafeStaticHref,
         looksLikeLiveLookup: looksLikeLiveLookup,
         parseSseChunk: parseSseChunk,
+        isStreamStopped: isStreamStopped,
         createDeltaBatcher: createDeltaBatcher,
         createMessageWindow: createMessageWindow,
         createConfirmLock: createConfirmLock,
-        createTurnController: createTurnController,
         renderTextBlock: renderTextBlock,
         renderConfirmCard: renderConfirmCard,
         renderClarifyChips: renderClarifyChips,

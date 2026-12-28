@@ -429,6 +429,74 @@
         };
     }
 
+    function createTurnController(options) {
+        var active = null;
+        var idleMs = options.idleMs || 12000;
+        var firstEventMs = options.firstEventMs || 8000;
+        var turnMs = options.turnMs || 45000;
+        var onTimeout = options.onTimeout || function () { };
+        var timers = [];
+        var st = global.setTimeout ? global.setTimeout.bind(global) : function (fn) { fn(); return 0; };
+        var ct = global.clearTimeout ? global.clearTimeout.bind(global) : function () { };
+
+        function clearTimers() {
+            for (var i = 0; i < timers.length; i++) {
+                ct(timers[i]);
+            }
+            timers = [];
+        }
+
+        function begin() {
+            if (active) {
+                active.abort();
+            }
+            clearTimers();
+            var ctrl = typeof global.AbortController !== "undefined" ? new global.AbortController() : null;
+            var sawEvent = false;
+            var state = {
+                abort: function () {
+                    if (ctrl) {
+                        ctrl.abort();
+                    }
+                    clearTimers();
+                    active = null;
+                },
+                signal: ctrl ? ctrl.signal : null,
+                noteEvent: function () {
+                    sawEvent = true;
+                    clearTimers();
+                    timers.push(st(function () {
+                        onTimeout("idle");
+                    }, idleMs));
+                }
+            };
+            active = state;
+            timers.push(st(function () {
+                if (!sawEvent) {
+                    onTimeout("first");
+                }
+            }, firstEventMs));
+            timers.push(st(function () {
+                onTimeout("turn");
+            }, turnMs));
+            return state;
+        }
+
+        return {
+            begin: begin,
+            end: function () {
+                if (active) {
+                    active.abort();
+                } else {
+                    clearTimers();
+                }
+            },
+            getActive: function () {
+                return active;
+            }
+        };
+    }
+
     function mount(root) {
         var rt = global.AmHelpBotRuntime;
         if (!rt) {
@@ -445,11 +513,12 @@
         var conversationId = "";
         var pendingConfirm = null;
         var streamQ = null;
+        var userStopped = false;
         if (root.getAttribute("data-am-helpbot-mounted") === "1") {
             return;
         }
         root.setAttribute("data-am-helpbot-mounted", "1");
-        var turnCtrl = rt.createTurnController({
+        var turnCtrl = createTurnController({
             onTimeout: function () {
                 abortStream("timeout");
             }
@@ -526,6 +595,13 @@
         }
 
         function abortStream(reason) {
+            if (reason === "user") {
+                userStopped = true;
+                turnCtrl.end();
+                setStatus("Stopped");
+                streamQ = null;
+                return;
+            }
             turnCtrl.end();
             setStatus("");
             if (reason === "timeout" && streamQ) {
@@ -593,8 +669,17 @@
             return reader.read().then(function (result) {
                 if (result.done) {
                     batcher.flushNow();
+                    var tail = rt.parseSseChunk(buffer, "\n\n");
+                    var ti;
+                    for (ti = 0; ti < tail.events.length; ti++) {
+                        if (turnCtrl.getActive()) {
+                            turnCtrl.getActive().noteEvent();
+                        }
+                        handleEvent(tail.events[ti], article, batcher, question);
+                    }
                     turnCtrl.end();
                     setStatus("");
+                    streamQ = null;
                     return;
                 }
                 var parsed = rt.parseSseChunk(buffer, decoder.decode(result.value, { stream: true }));
@@ -675,12 +760,20 @@
                     throw new Error("unavailable");
                 }
                 return readStream(res.body.getReader(), new global.TextDecoder(), "", article, batcher, text);
-            }).catch(function () {
+            }).catch(function (err) {
                 batcher.flushNow();
+                if (rt.isStreamStopped(err, userStopped)) {
+                    userStopped = false;
+                    setStatus("Stopped");
+                    streamQ = null;
+                    turnCtrl.end();
+                    return;
+                }
                 offlineBanner();
                 fallback(text);
                 turnCtrl.end();
                 setStatus("");
+                streamQ = null;
             });
         }
 
@@ -723,7 +816,12 @@
         }
     }
 
-    var exported = { createGuide: createGuide, isSafeStaticHref: isSafeStaticHref, mount: mount };
+    var exported = {
+        createGuide: createGuide,
+        isSafeStaticHref: isSafeStaticHref,
+        mount: mount,
+        createTurnController: createTurnController
+    };
 
     if (typeof module !== "undefined" && module.exports) {
         module.exports = exported;
