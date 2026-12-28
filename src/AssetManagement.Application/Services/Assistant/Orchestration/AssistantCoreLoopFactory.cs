@@ -1,3 +1,4 @@
+using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.Ollama;
@@ -15,13 +16,14 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             IAssistantToolCatalog toolCatalog,
             IAssistantToolPolicy toolPolicy,
             IAssistantToolSchemaValidator schemaValidator,
+            IAuthorizationService authorization,
             IAssistantPendingActionStore pendingStore,
             IAssistantAuditSink audit,
             IHelpBotFallback helpBot,
             IAssistantClock clock,
             OllamaOptions ollamaOptions)
         {
-            var gatekeeper = new AssistantToolGatekeeper(toolCatalog, toolPolicy, schemaValidator);
+            var gatekeeper = new AssistantToolGatekeeper(toolCatalog, toolPolicy, schemaValidator, authorization);
             var pendingActions = new AssistantPendingActionService(
                 pendingStore,
                 toolCatalog,

@@ -4,11 +4,13 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
 using AssetManagement.Application.Services.Assistant.Ollama;
 using AssetManagement.Application.Services.Assistant.Orchestration;
 using AssetManagement.Application.Services.Assistant.PendingActions;
+using Moq;
 
 namespace AssetManagement.Tests.Assistant.CoreLoop.Support
 {
@@ -40,19 +42,18 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
             OrganizationId = 1,
             Mode = AssistantMode.Write,
             ModelTier = ModelTier.FastAndAgent,
-            AllowedRoleIds = new List<int>()
+            AllowedRoleIds = new List<int> { 2 }
         };
 
         public Task<AssistantTenantSettings> GetAsync(int organizationId, CancellationToken cancellationToken)
         {
-            var copy = new AssistantTenantSettings
+            return Task.FromResult(new AssistantTenantSettings
             {
                 OrganizationId = organizationId,
                 Mode = Settings.Mode,
                 ModelTier = Settings.ModelTier,
                 AllowedRoleIds = Settings.AllowedRoleIds ?? new List<int>()
-            };
-            return Task.FromResult(copy);
+            });
         }
     }
 
@@ -93,9 +94,13 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
 
         public int? OrganizationId { get; set; } = 1;
 
+        public string TenantSlug { get; set; } = "nanosoft";
+
         public string ImpersonatedByUserId { get; set; }
 
-        public string ImpersonationStamp { get; set; } = string.Empty;
+        public int? ImpersonationRequestId { get; set; }
+
+        public string ImpersonationStamp { get; set; } = AssistantImpersonationStamp.None;
     }
 
     internal sealed class StubReadTool : IAssistantTool
@@ -206,6 +211,32 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
 
     internal static class AssistantCoreLoopTestComposition
     {
+        public static IAuthorizationService CreateAuthorization(bool allowAll = true)
+        {
+            var auth = new Mock<IAuthorizationService>();
+            auth.Setup(x => x.HasPermission(It.IsAny<string>(), It.IsAny<string>())).Returns(allowAll);
+            return auth.Object;
+        }
+
+        public static AssistantExecutionContext DefaultContext(int roleId = 2)
+        {
+            var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            return new AssistantExecutionContext
+            {
+                UserId = "user-1",
+                OrganizationId = 1,
+                TenantSlug = "nanosoft",
+                RoleId = roleId,
+                TenantMode = AssistantMode.Write,
+                ImpersonationStamp = AssistantImpersonationStamp.None,
+                BypassDepartmentScope = true,
+                DenyDepartmentScope = false,
+                CorrelationId = "corr-1",
+                IsConfirmed = false,
+                UtcNow = now
+            };
+        }
+
         public static IAssistantOrchestrator CreateOrchestrator(
             IAssistantContextFactory contextFactory,
             FixedTenantSettingsProvider settings,
@@ -215,7 +246,8 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
             IAssistantPendingActionStore store,
             CollectingAuditSink audit,
             FixedAssistantClock clock,
-            OllamaOptions options)
+            OllamaOptions options,
+            IAuthorizationService authorization = null)
         {
             var schema = new AssistantJsonSchemaValidator();
             return AssistantCoreLoopFactory.Create(
@@ -226,6 +258,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop.Support
                 catalog,
                 policy,
                 schema,
+                authorization ?? CreateAuthorization(),
                 store,
                 audit,
                 new StaticHelpBotFallback(),

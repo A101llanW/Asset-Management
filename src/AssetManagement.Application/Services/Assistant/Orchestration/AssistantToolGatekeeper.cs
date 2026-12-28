@@ -1,10 +1,9 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Contracts.Assistant.Security;
-using Newtonsoft.Json.Linq;
 
 namespace AssetManagement.Application.Services.Assistant.Orchestration
 {
@@ -13,30 +12,18 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
         private readonly IAssistantToolCatalog _catalog;
         private readonly IAssistantToolPolicy _policy;
         private readonly IAssistantToolSchemaValidator _schemaValidator;
+        private readonly IAuthorizationService _authorization;
 
         public AssistantToolGatekeeper(
             IAssistantToolCatalog catalog,
             IAssistantToolPolicy policy,
-            IAssistantToolSchemaValidator schemaValidator)
+            IAssistantToolSchemaValidator schemaValidator,
+            IAuthorizationService authorization)
         {
             _catalog = catalog;
             _policy = policy;
             _schemaValidator = schemaValidator;
-        }
-
-        public bool RoleAllowed(AssistantExecutionContext context, IReadOnlyList<int> allowedRoleIds)
-        {
-            if (allowedRoleIds == null || allowedRoleIds.Count == 0)
-            {
-                return true;
-            }
-
-            return context.RoleId.HasValue && allowedRoleIds.Contains(context.RoleId.Value);
-        }
-
-        public static string SanitizeArguments(string argumentsJson)
-        {
-            return StripClientOrganizationId(argumentsJson);
+            _authorization = authorization;
         }
 
         public AssistantDispatchResult TryPrepare(
@@ -52,7 +39,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
 
             if (_policy.IsHardDenied(call.Name))
             {
-                return Deny("deny_list", "Tool is not permitted.");
+                return Deny("blocked", "Tool is not permitted.");
             }
 
             if (!_policy.IsAllowListed(call.Name))
@@ -76,21 +63,24 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return Deny("read_only", "Write tools are disabled in read-only mode.");
             }
 
-            if (!RoleAllowed(context, allowedRoleIds))
+            if (!AssistantRoleAccess.IsRoleAllowed(context, allowedRoleIds))
             {
                 return Deny("forbidden", "Your role cannot use the assistant.");
             }
 
-            var sanitizedArguments = StripClientOrganizationId(call.ArgumentsJson);
-            call = new AssistantToolCall { Name = call.Name, ArgumentsJson = sanitizedArguments };
-
-            string schemaError;
-            if (!_schemaValidator.TryValidate(tool.JsonSchema, sanitizedArguments, out schemaError))
+            string forbiddenKey;
+            if (AssistantForbiddenToolArguments.ContainsForbiddenKey(call.ArgumentsJson, out forbiddenKey))
             {
-                return Deny("schema_invalid", schemaError ?? "Arguments failed schema validation.");
+                return Deny("blocked", "Tool arguments must not include " + forbiddenKey + ".");
             }
 
-            if (!context.HasPermission(tool.PermissionCode))
+            string schemaError;
+            if (!_schemaValidator.TryValidate(tool.JsonSchema, call.ArgumentsJson, out schemaError))
+            {
+                return Deny("invalid_arguments", schemaError ?? "Arguments failed schema validation.");
+            }
+
+            if (!_authorization.HasPermission(context.UserId, tool.PermissionCode))
             {
                 return Deny("missing_permission", "You do not have permission for this action.");
             }
@@ -118,26 +108,6 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             CancellationToken cancellationToken)
         {
             return await tool.PreviewAsync(context, argumentsJson, cancellationToken).ConfigureAwait(false);
-        }
-
-        private static string StripClientOrganizationId(string argumentsJson)
-        {
-            if (string.IsNullOrWhiteSpace(argumentsJson))
-            {
-                return "{}";
-            }
-
-            try
-            {
-                var obj = JObject.Parse(argumentsJson);
-                obj.Remove("organizationId");
-                obj.Remove("OrganizationId");
-                return obj.ToString(Newtonsoft.Json.Formatting.None);
-            }
-            catch
-            {
-                return argumentsJson;
-            }
         }
 
         private static AssistantDispatchResult Deny(string code, string message)

@@ -44,7 +44,8 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             CancellationToken cancellationToken)
         {
             var canonicalPayload = AssistantPayloadCanonicalizer.Canonicalize(call.ArgumentsJson);
-            var payloadHash = AssistantPayloadHasher.HashSha256Hex(canonicalPayload);
+            var payloadSha256 = AssistantPayloadHasher.HashSha256Hex(canonicalPayload);
+            var stamp = AssistantImpersonationStamp.Normalize(context.ImpersonationStamp);
             var tokenBytes = AssistantConfirmToken.GenerateBytes();
             var token = AssistantConfirmToken.ToBase64Url(tokenBytes);
             var tokenHash = AssistantPayloadHasher.HashToken(tokenBytes);
@@ -61,10 +62,10 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 OrganizationId = context.OrganizationId,
                 UserId = context.UserId,
                 ConversationId = conversationId ?? string.Empty,
-                ImpersonationStamp = context.ImpersonationStamp ?? string.Empty,
+                ImpersonationStamp = stamp,
                 ToolName = call.Name,
                 PayloadJson = canonicalPayload,
-                PayloadHash = payloadHash,
+                PayloadSha256 = payloadSha256,
                 TokenHash = tokenHash,
                 PreviewJson = previewJson,
                 Status = AssistantPendingStatus.Pending,
@@ -81,7 +82,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 ConversationId = conversationId,
                 Action = "Preview",
                 ToolName = call.Name,
-                PayloadHash = payloadHash,
+                PayloadSha256 = payloadSha256,
                 Outcome = "Pending"
             }, cancellationToken).ConfigureAwait(false);
 
@@ -123,7 +124,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
             if (!string.Equals(pending.ConversationId, request.ConversationId, StringComparison.Ordinal)
                 || !string.Equals(pending.UserId, context.UserId, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(pending.ImpersonationStamp ?? string.Empty, context.ImpersonationStamp ?? string.Empty, StringComparison.Ordinal))
+                || !string.Equals(pending.ImpersonationStamp, AssistantImpersonationStamp.Normalize(context.ImpersonationStamp), StringComparison.Ordinal))
             {
                 return Fail("binding_mismatch", "Confirmation binding does not match the current session.");
             }
@@ -134,8 +135,8 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 OrganizationId = context.OrganizationId,
                 UserId = context.UserId,
                 ConversationId = request.ConversationId,
-                ImpersonationStamp = context.ImpersonationStamp ?? string.Empty,
-                ClaimedAtUtc = _clock.UtcNow
+                ImpersonationStamp = AssistantImpersonationStamp.Normalize(context.ImpersonationStamp),
+                ExecutingAtUtc = _clock.UtcNow
             };
 
             if (await _store.TryClaimAsync(claim, cancellationToken).ConfigureAwait(false) != 1)
@@ -151,7 +152,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
             }
 
             var canonical = AssistantPayloadCanonicalizer.Canonicalize(pending.PayloadJson);
-            if (!string.Equals(AssistantPayloadHasher.HashSha256Hex(canonical), pending.PayloadHash, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(AssistantPayloadHasher.HashSha256Hex(canonical), pending.PayloadSha256, StringComparison.OrdinalIgnoreCase))
             {
                 await _store.MarkRejectedAsync(pending.Id, context.OrganizationId, "payload_hash", cancellationToken).ConfigureAwait(false);
                 return Fail("payload_mismatch", "Payload integrity check failed.");
@@ -175,7 +176,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     ConversationId = request.ConversationId,
                     Action = "Confirm",
                     ToolName = pending.ToolName,
-                    PayloadHash = pending.PayloadHash,
+                    PayloadSha256 = pending.PayloadSha256,
                     Outcome = "Denied:" + prepared.DenyCode
                 }, cancellationToken).ConfigureAwait(false);
                 return Fail(prepared.DenyCode, prepared.DenyMessage);
@@ -201,7 +202,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     ConversationId = request.ConversationId,
                     Action = "Execute",
                     ToolName = pending.ToolName,
-                    PayloadHash = pending.PayloadHash,
+                    PayloadSha256 = pending.PayloadSha256,
                     Outcome = "Succeeded"
                 }, cancellationToken).ConfigureAwait(false);
                 return new AssistantConfirmResult { Succeeded = true, ToolResult = executed };
@@ -216,7 +217,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 ConversationId = request.ConversationId,
                 Action = "Execute",
                 ToolName = pending.ToolName,
-                PayloadHash = pending.PayloadHash,
+                PayloadSha256 = pending.PayloadSha256,
                 Outcome = "Failed"
             }, cancellationToken).ConfigureAwait(false);
             return new AssistantConfirmResult

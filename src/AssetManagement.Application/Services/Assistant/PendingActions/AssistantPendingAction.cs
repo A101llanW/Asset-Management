@@ -5,7 +5,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
     public static class AssistantPendingStatus
     {
         public const string Pending = "Pending";
-        public const string Claimed = "Claimed";
+        public const string Executing = "Executing";
         public const string Executed = "Executed";
         public const string Failed = "Failed";
         public const string Rejected = "Rejected";
@@ -27,7 +27,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public string PayloadJson { get; set; }
 
-        public string PayloadHash { get; set; }
+        public string PayloadSha256 { get; set; }
 
         public string TokenHash { get; set; }
 
@@ -39,6 +39,6 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public DateTime CreatedAtUtc { get; set; }
 
-        public DateTime? ClaimedAtUtc { get; set; }
+        public DateTime? ExecutingAtUtc { get; set; }
     }
 }

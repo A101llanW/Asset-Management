@@ -67,7 +67,7 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                     return Task.FromResult(0);
                 }
 
-                if (action.ExpiresAtUtc <= claim.ClaimedAtUtc)
+                if (action.ExpiresAtUtc <= claim.ExecutingAtUtc)
                 {
                     return Task.FromResult(0);
                 }
@@ -75,13 +75,13 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 if (action.OrganizationId != claim.OrganizationId
                     || !string.Equals(action.UserId, claim.UserId, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(action.ConversationId, claim.ConversationId, StringComparison.Ordinal)
-                    || !string.Equals(action.ImpersonationStamp ?? string.Empty, claim.ImpersonationStamp ?? string.Empty, StringComparison.Ordinal))
+                    || !string.Equals(action.ImpersonationStamp, claim.ImpersonationStamp, StringComparison.Ordinal))
                 {
                     return Task.FromResult(0);
                 }
 
-                action.Status = AssistantPendingStatus.Claimed;
-                action.ClaimedAtUtc = claim.ClaimedAtUtc;
+                action.Status = AssistantPendingStatus.Executing;
+                action.ExecutingAtUtc = claim.ExecutingAtUtc;
                 return Task.FromResult(1);
             }
         }
@@ -127,13 +127,13 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
                 ImpersonationStamp = source.ImpersonationStamp,
                 ToolName = source.ToolName,
                 PayloadJson = source.PayloadJson,
-                PayloadHash = source.PayloadHash,
+                PayloadSha256 = source.PayloadSha256,
                 TokenHash = source.TokenHash,
                 PreviewJson = source.PreviewJson,
                 Status = source.Status,
                 ExpiresAtUtc = source.ExpiresAtUtc,
                 CreatedAtUtc = source.CreatedAtUtc,
-                ClaimedAtUtc = source.ClaimedAtUtc
+                ExecutingAtUtc = source.ExecutingAtUtc
             };
         }
     }

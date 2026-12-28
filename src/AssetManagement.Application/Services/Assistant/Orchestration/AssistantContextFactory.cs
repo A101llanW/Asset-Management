@@ -14,20 +14,26 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
         private readonly IOrganizationScopeService _organizationScope;
         private readonly IUserAccountQueryRepository _users;
         private readonly IAssistantServerIdentity _identity;
-        private readonly IAuthorizationService _authorization;
+        private readonly IDepartmentScopeService _departmentScope;
+        private readonly IAssistantTenantSettingsProvider _tenantSettings;
+        private readonly IAssistantClock _clock;
 
         public AssistantContextFactory(
             ICurrentUserContext currentUser,
             IOrganizationScopeService organizationScope,
             IUserAccountQueryRepository users,
             IAssistantServerIdentity identity,
-            IAuthorizationService authorization)
+            IDepartmentScopeService departmentScope,
+            IAssistantTenantSettingsProvider tenantSettings,
+            IAssistantClock clock)
         {
             _currentUser = currentUser;
             _organizationScope = organizationScope;
             _users = users;
             _identity = identity;
-            _authorization = authorization;
+            _departmentScope = departmentScope;
+            _tenantSettings = tenantSettings;
+            _clock = clock;
         }
 
         public AssistantExecutionContext Create()
@@ -44,14 +50,28 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 throw new BusinessException("User context is required for the assistant.");
             }
 
+            var settings = _tenantSettings.GetAsync(organizationId.Value, default).GetAwaiter().GetResult();
+            var bypassScope = _departmentScope.BypassesDepartmentScope;
+            var scopedDepartmentId = _departmentScope.ScopedDepartmentId;
+
             return new AssistantExecutionContext
             {
                 UserId = userId,
                 OrganizationId = organizationId.Value,
+                TenantSlug = _identity.TenantSlug,
                 RoleId = _users.GetRoleIdByUserId(userId),
+                TenantMode = settings.Mode,
                 ImpersonatedByUserId = _identity.ImpersonatedByUserId,
-                ImpersonationStamp = _identity.ImpersonationStamp ?? string.Empty,
-                HasPermission = code => _authorization.HasPermission(userId, code)
+                ImpersonationRequestId = _identity.ImpersonationRequestId,
+                ImpersonationStamp = AssistantImpersonationStamp.Normalize(_identity.ImpersonationStamp),
+                ScopedDepartmentId = scopedDepartmentId,
+                BypassDepartmentScope = bypassScope,
+                DenyDepartmentScope = !bypassScope && !scopedDepartmentId.HasValue,
+                IncludesClassDepartmentAssets = _departmentScope.IncludesClassDepartmentAssets,
+                CorrelationId = Guid.NewGuid().ToString("N"),
+                IsConfirmed = false,
+                IdempotencyKey = null,
+                UtcNow = _clock.UtcNow
             };
         }
     }

@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AssetManagement.Application.Contracts;
 using AssetManagement.Application.Contracts.Assistant;
 using AssetManagement.Application.Services.Assistant.Orchestration;
 using AssetManagement.Application.Services.Assistant.PendingActions;
 using AssetManagement.Tests.Assistant.CoreLoop.Support;
+using Moq;
 using NUnit.Framework;
 
 namespace AssetManagement.Tests.Assistant.CoreLoop
@@ -16,18 +18,12 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         private TestToolCatalog _catalog;
         private FixedTenantSettingsProvider _settings;
         private AssistantToolDispatcher _dispatcher;
+        private Mock<IAuthorizationService> _authorization;
 
         [SetUp]
         public void SetUp()
         {
-            _context = new AssistantExecutionContext
-            {
-                UserId = "user-1",
-                OrganizationId = 1,
-                RoleId = 2,
-                ImpersonationStamp = string.Empty,
-                HasPermission = code => code == "Assets.View" || code == "Assets.Edit"
-            };
+            _context = AssistantCoreLoopTestComposition.DefaultContext();
 
             _catalog = new TestToolCatalog();
             var read = new StubReadTool { IsWrite = false };
@@ -35,10 +31,14 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             _catalog.Register(read);
             _catalog.Register(write);
 
-            _settings = new FixedTenantSettingsProvider { Settings = { Mode = AssistantMode.Write, AllowedRoleIds = new List<int>() } };
+            _settings = new FixedTenantSettingsProvider { Settings = { Mode = AssistantMode.Write, AllowedRoleIds = new List<int> { 2 } } };
+
+            _authorization = new Mock<IAuthorizationService>();
+            _authorization.Setup(x => x.HasPermission("user-1", "Assets.View")).Returns(true);
+            _authorization.Setup(x => x.HasPermission("user-1", "Assets.Edit")).Returns(true);
 
             var policy = new CatalogAllowListPolicy(new[] { read.Name, write.Name });
-            var gatekeeper = new AssistantToolGatekeeper(_catalog, policy, new AssistantJsonSchemaValidator());
+            var gatekeeper = new AssistantToolGatekeeper(_catalog, policy, new AssistantJsonSchemaValidator(), _authorization.Object);
             var pending = new AssistantPendingActionService(
                 new InMemoryAssistantPendingActionStore(),
                 _catalog,
@@ -59,11 +59,11 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         }
 
         [Test]
-        public async Task HardDenyList_Denied()
+        public async Task HardDenyList_DeniedBlocked()
         {
             var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "debug.eval", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
-            Assert.AreEqual("deny_list", result.DenyCode);
+            Assert.AreEqual("blocked", result.DenyCode);
         }
 
         [Test]
@@ -78,19 +78,36 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         [Test]
         public async Task MissingPermission_Denied()
         {
-            _context.HasPermission = _ => false;
+            _authorization.Setup(x => x.HasPermission("user-1", "Assets.View")).Returns(false);
             var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "read.echo", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
             Assert.AreEqual("missing_permission", result.DenyCode);
         }
 
         [Test]
-        public async Task WriteTool_CreatesPendingPreview_DoesNotExecute()
+        public async Task EmptyAllowedRoleIds_Forbidden()
+        {
+            _settings.Settings.AllowedRoleIds = new List<int>();
+            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "read.echo", ArgumentsJson = "{}" }, CancellationToken.None);
+            Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
+            Assert.AreEqual("forbidden", result.DenyCode);
+        }
+
+        [Test]
+        public async Task ForbiddenOrganizationId_Blocked()
+        {
+            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "write.sample", ArgumentsJson = "{\"organizationId\":99}" }, CancellationToken.None);
+            Assert.AreEqual(AssistantDispatchStatus.Denied, result.Status);
+            Assert.AreEqual("blocked", result.DenyCode);
+        }
+
+        [Test]
+        public async Task WriteTool_ValidArgs_CreatesPendingPreview_DoesNotExecute()
         {
             IAssistantTool writeTool;
             Assert.IsTrue(_catalog.TryGet("write.sample", out writeTool));
             var write = (StubWriteTool)writeTool;
-            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "write.sample", ArgumentsJson = "{\"organizationId\":99}" }, CancellationToken.None);
+            var result = await _dispatcher.DispatchAsync(_context, "conv-1", new AssistantToolCall { Name = "write.sample", ArgumentsJson = "{}" }, CancellationToken.None);
             Assert.AreEqual(AssistantDispatchStatus.AwaitingConfirmation, result.Status);
             Assert.IsNotNull(result.PendingPreview.Token);
             Assert.AreEqual(0, write.ExecuteCount);

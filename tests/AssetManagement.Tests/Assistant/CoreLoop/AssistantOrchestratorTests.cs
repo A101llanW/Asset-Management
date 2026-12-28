@@ -28,13 +28,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             _catalog.Register(new StubReadTool());
             _catalog.Register(new StubWriteTool());
             _options = new OllamaOptions { FastTag = "fast", AgentTag = "agent" };
-            _executionContext = new AssistantExecutionContext
-            {
-                UserId = "user-1",
-                OrganizationId = 1,
-                RoleId = 2,
-                HasPermission = _ => true
-            };
+            _executionContext = AssistantCoreLoopTestComposition.DefaultContext();
         }
 
         [Test]
@@ -42,7 +36,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         {
             _settings.Settings.Mode = AssistantMode.Off;
             var ollama = new ScriptOllamaClient(new[] { new OllamaChatChunk { ContentDelta = "never", Done = true } });
-            var orchestrator = Build(ollama, trackOllama: false);
+            var orchestrator = Build(ollama);
             var sse = new ListAssistantSseWriter();
 
             await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "help" }, sse, CancellationToken.None);
@@ -53,11 +47,23 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
         }
 
         [Test]
+        public async Task EmptyAllowedRoleIds_Forbidden()
+        {
+            _settings.Settings.AllowedRoleIds = new List<int>();
+            var orchestrator = Build(new ScriptOllamaClient(new OllamaChatChunk[0]));
+            var sse = new ListAssistantSseWriter();
+
+            await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "hi" }, sse, CancellationToken.None);
+
+            Assert.IsTrue(sse.Events.Any(x => x.Event == "error" && x.DataJson.Contains("forbidden")));
+        }
+
+        [Test]
         public async Task OllamaUnreachable_EmitsFallbackThenHelpBotDone()
         {
             var handler = new ThrowingOllamaHandler();
             var ollama = new OllamaChatClient(new OllamaOptions { BaseUrl = "http://bad" }, handler);
-            var orchestrator = Build(ollama, trackOllama: false);
+            var orchestrator = Build(ollama);
             var sse = new ListAssistantSseWriter();
 
             await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "help" }, sse, CancellationToken.None);
@@ -82,7 +88,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
                     Done = true
                 }
             };
-            var orchestrator = Build(new ScriptOllamaClient(chunks), trackOllama: true);
+            var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
             await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "do write" }, sse, CancellationToken.None);
@@ -101,7 +107,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             }
 
             var chunks = new[] { new OllamaChatChunk { ToolCalls = toolCalls, Done = true } };
-            var orchestrator = Build(new ScriptOllamaClient(chunks), trackOllama: true);
+            var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
             await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "tools" }, sse, CancellationToken.None);
@@ -127,7 +133,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
                     Done = true
                 }
             };
-            var orchestrator = Build(new ScriptOllamaClient(chunks), trackOllama: true);
+            var orchestrator = Build(new ScriptOllamaClient(chunks));
             var sse = new ListAssistantSseWriter();
 
             await orchestrator.RunTurnAsync(new AssistantTurnRequest { ConversationId = "c1", UserMessage = "tools" }, sse, CancellationToken.None);
@@ -136,7 +142,7 @@ namespace AssetManagement.Tests.Assistant.CoreLoop
             Assert.AreEqual(0, read.ExecuteCount);
         }
 
-        private IAssistantOrchestrator Build(IOllamaChatClient ollama, bool trackOllama)
+        private IAssistantOrchestrator Build(IOllamaChatClient ollama)
         {
             var contextFactory = new Mock<IAssistantContextFactory>();
             contextFactory.Setup(x => x.Create()).Returns(_executionContext);

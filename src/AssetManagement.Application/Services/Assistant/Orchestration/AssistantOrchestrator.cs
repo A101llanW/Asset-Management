@@ -65,7 +65,8 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 return;
             }
 
-            if (!IsRoleAllowed(context, settings.AllowedRoleIds))
+            context.TenantMode = settings.Mode;
+            if (!AssistantRoleAccess.IsRoleAllowed(context, settings.AllowedRoleIds))
             {
                 await WriteAsync(sse, "error", new { code = "forbidden", message = "Your role cannot use the assistant." }, cancellationToken).ConfigureAwait(false);
                 await WriteAsync(sse, "done", new { conversationId = request.ConversationId }, cancellationToken).ConfigureAwait(false);
@@ -186,6 +187,8 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             CancellationToken cancellationToken)
         {
             var context = _contextFactory.Create();
+            context.IsConfirmed = true;
+            context.IdempotencyKey = request.Token;
             var result = await _pendingActions.ConfirmAndExecuteAsync(context, request, cancellationToken).ConfigureAwait(false);
             if (!result.Succeeded)
             {
@@ -213,16 +216,6 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
             var text = _helpBot.Answer(request.UserMessage);
             await WriteAsync(sse, "delta", new { text }, cancellationToken).ConfigureAwait(false);
             await WriteAsync(sse, "done", new { conversationId = request.ConversationId }, cancellationToken).ConfigureAwait(false);
-        }
-
-        private static bool IsRoleAllowed(AssistantExecutionContext context, IReadOnlyList<int> allowedRoleIds)
-        {
-            if (allowedRoleIds == null || allowedRoleIds.Count == 0)
-            {
-                return true;
-            }
-
-            return context.RoleId.HasValue && allowedRoleIds.Contains(context.RoleId.Value);
         }
 
         private static List<OllamaChatMessage> BuildMessages(AssistantTurnRequest request)

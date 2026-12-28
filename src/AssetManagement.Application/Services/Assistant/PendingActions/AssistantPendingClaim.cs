@@ -14,6 +14,6 @@ namespace AssetManagement.Application.Services.Assistant.PendingActions
 
         public string ImpersonationStamp { get; set; }
 
-        public DateTime ClaimedAtUtc { get; set; }
+        public DateTime ExecutingAtUtc { get; set; }
     }
 }

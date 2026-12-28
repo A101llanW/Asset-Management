@@ -6,7 +6,11 @@ namespace AssetManagement.Application.Contracts.Assistant.Security
 
         int? OrganizationId { get; }
 
+        string TenantSlug { get; }
+
         string ImpersonatedByUserId { get; }
+
+        int? ImpersonationRequestId { get; }
 
         string ImpersonationStamp { get; }
     }

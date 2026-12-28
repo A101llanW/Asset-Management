@@ -48,7 +48,7 @@ namespace AssetManagement.Application.Services.Assistant.Orchestration
                 };
             }
 
-            var argumentsJson = AssistantToolGatekeeper.SanitizeArguments(call.ArgumentsJson);
+            var argumentsJson = call.ArgumentsJson;
             if (tool.IsWrite)
             {
                 var preview = await _gatekeeper.PreviewAsync(tool, context, argumentsJson, cancellationToken).ConfigureAwait(false);

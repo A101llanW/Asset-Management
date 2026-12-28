@@ -14,7 +14,7 @@ namespace AssetManagement.Application.Contracts.Assistant.Security
 
         public string ToolName { get; set; }
 
-        public string PayloadHash { get; set; }
+        public string PayloadSha256 { get; set; }
 
         public string Outcome { get; set; }
     }
