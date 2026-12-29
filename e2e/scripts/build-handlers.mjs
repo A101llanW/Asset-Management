@@ -387,10 +387,5 @@ for (const id of npMeta) {
 }
 writeFileSync(join(root, 'np', 'handlers.ts'), npOut);
 
-let mrOut = mrHeader;
-for (const id of mrMeta) {
-  mrOut += wrapMr(id, id, mrBody(id));
-}
-writeFileSync(join(root, 'mr', 'handlers.ts'), mrOut);
-
-console.log('Wrote handlers.ts for NP and MR');
+// MR handlers are maintained by hand under fixtures/mr/handlers/ — do not regenerate generic bodies.
+console.log('Wrote handlers.ts for NP only (MR handlers are hand-maintained)');

@@ -98,6 +98,7 @@ export {
   submitTransferToUser,
   staffAssetRequest,
   openCustodyTab,
+  createMaintenanceTicket,
 } from '../np/workflows';
 
 export {
