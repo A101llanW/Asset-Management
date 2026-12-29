@@ -57,20 +57,38 @@ export async function gotoNis(page: Page, path: string): Promise<void> {
   await page.goto(tenantUrl(TENANT_NIS, path));
 }
 
-export async function expectNotFoundOrForbidden(page: Page): Promise<void> {
-  const body = page.locator('body');
-  const text = (await body.innerText().catch(() => '')).toLowerCase();
-  const url = page.url();
-  if (url.includes('/Account/Login')) {
-    return;
-  }
+export async function expectHttpForbidden(page: Page): Promise<void> {
+  const text = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
+  expect(
+    text.includes('forbidden') ||
+      text.includes('do not have permission') ||
+      text.includes('not authorized') ||
+      text.includes('access denied'),
+  ).toBeTruthy();
+}
+
+export async function expectAssetNotFound(page: Page): Promise<void> {
+  const text = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
   expect(
     text.includes('not found') ||
-      text.includes('forbidden') ||
-      text.includes('outside your department') ||
       text.includes('was not found') ||
-      page.url().includes(TENANT_NANOSOFT),
+      text.includes('outside your department'),
   ).toBeTruthy();
+}
+
+export async function expectNotFoundOrForbidden(page: Page): Promise<void> {
+  const status = await page.evaluate(() => document.title);
+  void status;
+  const text = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
+  const denied =
+    text.includes('forbidden') ||
+    text.includes('do not have permission') ||
+    text.includes('not authorized') ||
+    text.includes('access denied') ||
+    text.includes('not found') ||
+    text.includes('was not found') ||
+    text.includes('outside your department');
+  expect(denied, `Expected access denied or not-found page, got URL ${page.url()}`).toBeTruthy();
 }
 
 export async function expectOwnTenantRedirect(page: Page, tenant: string): Promise<void> {
@@ -142,14 +160,24 @@ export async function createInStoreAsset(
 
 export async function archiveAssetOnDetails(page: Page): Promise<void> {
   const deleteBtn = page.getByRole('button', { name: /^Delete$/i });
-  if (await deleteBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await deleteBtn.click();
-    const confirm = page.getByRole('button', { name: /^Delete$/i }).last();
-    if (await confirm.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await confirm.click();
-    }
-    await expect(page.getByText(/Asset archived/i)).toBeVisible({ timeout: 15_000 });
-  }
+  await expect(deleteBtn, 'Delete (archive) must be visible to clean up TMP- assets').toBeVisible({
+    timeout: 10_000,
+  });
+  await deleteBtn.click();
+  const confirm = page.getByRole('button', { name: /^Delete$/i }).last();
+  await expect(confirm).toBeVisible({ timeout: 5000 });
+  await confirm.click();
+  await expect(page.getByText(/Asset archived/i)).toBeVisible({ timeout: 15_000 });
+}
+
+/** Open label preview without triggering print actions. */
+export async function openLabelPreviewOnly(page: Page): Promise<void> {
+  const previewLink = page.getByRole('link', { name: /Print label/i });
+  await expect(previewLink).toBeVisible({ timeout: 10_000 });
+  await previewLink.click();
+  await expect(page.getByText(/preview|label/i).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /Print to Zebra/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Print label$/i })).toBeVisible();
 }
 
 export async function searchAndOpenAssetByName(page: Page, assetName: string): Promise<void> {

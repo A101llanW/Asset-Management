@@ -182,6 +182,250 @@ export async function staffAssetRequest(
   await expect(page.getByText(/request submitted/i)).toBeVisible({ timeout: 20_000 });
 }
 
+export async function searchOpenRequisitionDetails(page: Page, itemText: string): Promise<void> {
+  await gotoAppPath(page, '/PurchaseRequests/Index');
+  await page.locator('input[name="search"]').fill(itemText);
+  await page.locator('.am-list-toolbar button[type="submit"]').click();
+  await page
+    .locator('tr', { hasText: itemText })
+    .getByRole('link', { name: 'Details' })
+    .first()
+    .click();
+}
+
+export async function openPendingRequisitionByItem(page: Page, itemText: string): Promise<void> {
+  await gotoAppPath(page, '/PendingApprovals/Index');
+  const open = page.locator('tr', { hasText: itemText }).getByRole('link', { name: /Open requisition/i });
+  if (await open.isVisible({ timeout: 10_000 }).catch(() => false)) {
+    await open.click();
+    return;
+  }
+  await searchOpenRequisitionDetails(page, itemText);
+}
+
+export async function approveRequisitionStage(page: Page, notes?: string): Promise<void> {
+  const notesField = page.locator('form[action*="Approve"] input[name="notes"]');
+  if (notes && (await notesField.isVisible({ timeout: 2000 }).catch(() => false))) {
+    await notesField.fill(notes);
+  }
+  await page.getByRole('button', { name: 'Approve stage' }).click();
+  await expect(page.getByText(/approval recorded|Approved/i)).toBeVisible({ timeout: 25_000 });
+}
+
+export async function rejectRequisition(page: Page, notes: string): Promise<void> {
+  await page.locator('form[action*="Reject"] input[name="notes"]').fill(notes);
+  await page.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText(/Requisition rejected/i)).toBeVisible({ timeout: 20_000 });
+}
+
+export async function recordPurchaseOrder(
+  page: Page,
+  poNumber: string,
+  qty?: string,
+): Promise<void> {
+  await page.getByRole('link', { name: /Record purchase order/i }).click();
+  if (qty) {
+    const q = page.locator('#Quantity, #OrderQuantity, input[name="Quantity"]');
+    if (await q.first().isVisible({ timeout: 2000 }).catch(() => false)) {
+      await q.first().fill(qty);
+    }
+  }
+  await page.locator('#PurchaseOrderNumber').fill(poNumber);
+  await page.getByRole('button', { name: /Create Purchase Record/i }).click();
+  await expect(page.getByText(/Purchase record created/i)).toBeVisible({ timeout: 30_000 });
+}
+
+export async function clickReceiveGoods(page: Page): Promise<void> {
+  const link = page.getByRole('link', { name: /Receive goods|Receive Asset/i });
+  await expect(link.first()).toBeVisible({ timeout: 15_000 });
+  await link.first().click();
+}
+
+export async function submitReceiveGoods(
+  page: Page,
+  qty: string,
+  serialLines?: string,
+): Promise<void> {
+  const qtyField = page.locator('#QuantityReceived, input[name="QuantityReceived"], .am-receive-qty');
+  if (await qtyField.first().isVisible({ timeout: 3000 }).catch(() => false)) {
+    await qtyField.first().fill(qty);
+  } else {
+    await page.locator('input[name*="Quantity"]').first().fill(qty);
+  }
+  if (serialLines) {
+    const serialArea = page.locator('#SerialNumbers, textarea[name="SerialNumbers"], textarea.am-serial-lines');
+    if (await serialArea.first().isVisible({ timeout: 3000 }).catch(() => false)) {
+      await serialArea.first().fill(serialLines);
+    } else {
+      const expand = page.getByRole('button', { name: /serial number/i });
+      if (await expand.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await expand.click();
+        await page.locator('#receive-serial-input, textarea[name*="Serial"]').first().fill(serialLines);
+      }
+    }
+  }
+  await page
+    .getByRole('button', { name: /Receive & create assets|Create assets & record receiving/i })
+    .click();
+}
+
+export async function assignTemporaryToUser(
+  page: Page,
+  expectedReturnDate: string,
+  userId: string = seededUserIds.staff,
+): Promise<void> {
+  await page.getByRole('link', { name: 'Assign', exact: true }).click();
+  await page.locator('#AssignmentType').selectOption('Temporary');
+  await page.locator('#ToUserId').selectOption(userId);
+  const dateField = page.locator('#ExpectedReturnDate, input[name="ExpectedReturnDate"]');
+  await dateField.fill(expectedReturnDate);
+  await page.getByRole('button', { name: 'Assign Asset' }).click();
+  await expect(page.getByText(/assigned successfully/i)).toBeVisible({ timeout: 30_000 });
+}
+
+export async function assignDepartmentPool(
+  page: Page,
+  departmentLabel = 'Human Resources',
+): Promise<void> {
+  await page.getByRole('link', { name: 'Assign', exact: true }).click();
+  await page.locator('#AssignmentType').selectOption('DepartmentPool');
+  await page.locator('#ToDepartmentId').selectOption({ label: departmentLabel });
+  await page.getByRole('button', { name: 'Assign Asset' }).click();
+  await expect(page.getByText(/assigned successfully/i)).toBeVisible({ timeout: 30_000 });
+}
+
+export async function rejectPendingTransfer(page: Page, reason: string): Promise<void> {
+  await openCustodyTab(page);
+  const reasonField = page.locator(
+    '#RejectionReason, textarea[name="RejectionReason"], input[name="RejectionReason"]',
+  );
+  await reasonField.fill(reason);
+  await page.getByRole('button', { name: /Reject Transfer/i }).click();
+  await expect(page.getByText(/Transfer request rejected|rejected/i)).toBeVisible({ timeout: 20_000 });
+}
+
+export async function completeOpenMaintenance(
+  page: Page,
+  options: {
+    disposition: 'ReturnToPreviousOwner' | 'KeepInStore' | 'AssignToUser';
+    outcome?: string;
+    assignUserId?: string;
+  },
+): Promise<void> {
+  await page.getByRole('tab', { name: 'Maintenance' }).click();
+  await page.getByRole('link', { name: 'Complete', exact: true }).first().click();
+  await page.locator('#CompletionDate').fill('2026-12-29');
+  await page.locator('#ConditionAfter').selectOption({ index: 1 });
+  if (options.outcome) {
+    await page.locator('#Outcome').fill(options.outcome);
+  }
+  await page.locator('#Disposition').selectOption(options.disposition);
+  if (options.disposition === 'AssignToUser' && options.assignUserId) {
+    await page.locator('#AssignToUserId, select[name="AssignToUserId"]').selectOption(options.assignUserId);
+  }
+  await page.getByRole('button', { name: 'Complete & close ticket' }).click();
+  await expect(page.getByText(/Maintenance ticket completed/i)).toBeVisible({ timeout: 25_000 });
+}
+
+export async function addInsurancePolicy(
+  page: Page,
+  policyNumber: string,
+  startDate = '2026-01-01',
+  endDate = '2026-12-31',
+): Promise<void> {
+  await page.getByRole('tab', { name: /Insurance/i }).click();
+  await page.getByRole('link', { name: 'Add policy' }).click();
+  await page.locator('#PolicyNumber').fill(policyNumber);
+  await page.locator('#StartDate').fill(startDate);
+  await page.locator('#EndDate').fill(endDate);
+  await page.getByRole('button', { name: 'Save policy' }).click();
+  await expect(page.getByText(/Insurance policy created/i)).toBeVisible({ timeout: 20_000 });
+}
+
+export async function initiateClaimForAsset(page: Page, incidentId?: string): Promise<void> {
+  await page.getByRole('tab', { name: /Insurance/i }).click();
+  await page.getByRole('link', { name: 'Initiate claim' }).click();
+  if (incidentId) {
+    await page.locator('#IncidentId').selectOption(incidentId);
+  } else {
+    const incidentSelect = page.locator('#IncidentId');
+    if ((await incidentSelect.locator('option').count()) > 1) {
+      await incidentSelect.selectOption({ index: 1 });
+    }
+  }
+  const typeSelect = page.locator('#ClaimTypeSelect');
+  if (await typeSelect.isVisible({ timeout: 2000 }).catch(() => false)) {
+    await typeSelect.selectOption({ index: 1 });
+  }
+  await page.getByRole('button', { name: /Create Claim|Submit/i }).click();
+  await expect(page.getByText(/Claim initiated|created/i)).toBeVisible({ timeout: 25_000 });
+}
+
+export async function updateClaimStatus(
+  page: Page,
+  statusLabel: string,
+  approvedAmount?: string,
+): Promise<void> {
+  await page.locator('#status').selectOption({ label: statusLabel });
+  if (approvedAmount !== undefined) {
+    await page.locator('#approvedAmount').fill(approvedAmount);
+  }
+  await page.getByRole('button', { name: /Update claim/i }).click();
+}
+
+export async function approveDisposalIfShown(page: Page): Promise<void> {
+  const btn = page.getByRole('button', { name: /Approve disposal/i });
+  if (await btn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await btn.click();
+    await expect(page.getByText(/disposal approved/i)).toBeVisible({ timeout: 20_000 });
+  }
+}
+
+export async function rejectDisposal(page: Page, notes: string): Promise<void> {
+  await openDisposalWorkflow(page);
+  await page.locator('textarea[name="rejectionNotes"], input[name="rejectionNotes"]').fill(notes);
+  await page.getByRole('button', { name: /Reject disposal/i }).click();
+  await expect(page.getByText(/Disposal request rejected/i)).toBeVisible({ timeout: 20_000 });
+}
+
+export async function fulfillAssetRequestAssign(
+  page: Page,
+  assetNamePart: string,
+  userId: string = seededUserIds.staff,
+): Promise<void> {
+  await selectDropdownOptionContaining(page, 'AssetId', assetNamePart);
+  await page.locator('select[name="ToUserId"]').selectOption(userId);
+  await page.getByRole('button', { name: /Assign & fulfill|fulfil/i }).click();
+  await expect(page.getByText(/fulfilled and asset assigned|request fulfilled/i)).toBeVisible({
+    timeout: 25_000,
+  });
+}
+
+export async function openLatestAssetRequestDetails(page: Page, justificationPart: string): Promise<void> {
+  await gotoAppPath(page, '/AssetRequests/Index');
+  await page.locator('tr', { hasText: justificationPart }).getByRole('link', { name: 'Details' }).first().click();
+}
+
+export async function createNisTmpInStore(
+  page: Page,
+  testId: string,
+  suffix: string,
+): Promise<{ assetId: number; tag: string }> {
+  await loginNis(page, users.nisAssetManager);
+  return createInStoreAsset(page, { testId, assetName: tmpLabel(testId, suffix) });
+}
+
+export async function expectForbiddenAssignUrl(page: Page, assetId: number): Promise<void> {
+  await gotoAppPath(page, `/Assignments/Create?assetId=${assetId}`);
+  const body = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
+  expect(
+    body.includes('forbidden') ||
+      body.includes('not authorized') ||
+      body.includes('pending approval') ||
+      body.includes('do not have permission'),
+  ).toBeTruthy();
+}
+
 export {
   logout,
   archiveAssetOnDetails,
