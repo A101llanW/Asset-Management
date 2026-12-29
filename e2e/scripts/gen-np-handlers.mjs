@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/** Regenerate e2e/fixtures/np/handlers.ts from embedded per-spec bodies. */
-import { writeFileSync } from 'node:fs';
+/** Regenerate e2e/fixtures/np/handlers/*.ts from embedded per-spec bodies. */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1334,15 +1334,39 @@ const bodies = {
   });`,
 };
 
-const parts = [hdr];
-for (let n = 1; n <= 75; n++) {
+const splitHdr = hdr.replaceAll("from '../", "from '../../").replace("from './workflows'", "from '../workflows'");
+
+function exportBlock(n) {
+  const id = `NP-${String(n).padStart(3, '0')}`;
+  const fn = `np${String(n).padStart(3, '0')}`;
   const body = bodies[n];
   if (!body) {
-    parts.push(`/** NP-${String(n).padStart(3, '0')} — implement in gen-np-handlers.mjs */\nexport async function np${String(n).padStart(3, '0')}(f: NpMrFixtures): Promise<void> {\n  const { page } = f;\n  guardPage(page);\n  throw new Error('NP-${String(n).padStart(3, '0')} body missing');\n}\n`);
-    continue;
+    return `/** ${id} — implement in gen-np-handlers.mjs */\nexport async function ${fn}(f: NpMrFixtures): Promise<void> {\n  const { page } = f;\n  guardPage(page);\n  throw new Error('${id} body missing');\n}\n`;
   }
-  parts.push(`/** NP-${String(n).padStart(3, '0')} */\nexport async function np${String(n).padStart(3, '0')}(f: NpMrFixtures): Promise<void> {\n${body}\n}\n`);
+  return `/** ${id} */\nexport async function ${fn}(f: NpMrFixtures): Promise<void> {\n${body}\n}\n`;
 }
 
-writeFileSync(join(root, 'handlers.ts'), parts.join('\n'));
-console.log('Wrote handlers.ts with', Object.keys(bodies).length, 'of 75 bodies');
+const groups = [
+  { file: 'requisition-001-012.ts', from: 1, to: 12 },
+  { file: 'requests-register-013-020.ts', from: 13, to: 20 },
+  { file: 'transfer-return-021-033.ts', from: 21, to: 33 },
+  { file: 'maintenance-incidents-034-046.ts', from: 34, to: 46 },
+  { file: 'disposal-lifecycle-047-061.ts', from: 47, to: 61 },
+  { file: 'roles-tenant-062-075.ts', from: 62, to: 75 },
+];
+
+const handlersDir = join(root, 'handlers');
+mkdirSync(handlersDir, { recursive: true });
+
+for (const g of groups) {
+  const chunks = [splitHdr];
+  for (let n = g.from; n <= g.to; n++) {
+    chunks.push(exportBlock(n));
+  }
+  writeFileSync(join(handlersDir, g.file), chunks.join('\n'));
+}
+
+const index = groups.map((g) => `export * from './${g.file.replace(/\.ts$/, '')}';`).join('\n') + '\n';
+writeFileSync(join(handlersDir, 'index.ts'), index);
+writeFileSync(join(root, 'handlers.ts'), "export * from './handlers/index';\n");
+console.log('Wrote np/handlers/*.ts with', Object.keys(bodies).length, 'of 75 bodies');

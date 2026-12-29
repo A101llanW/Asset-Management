@@ -381,11 +381,6 @@ const mrMeta = [...Array(75)].map((_, i) => {
   return `MR-${n}`;
 });
 
-let npOut = npHeader;
-for (const id of npMeta) {
-  npOut += wrapNp(id, id, npBody(id));
-}
-writeFileSync(join(root, 'np', 'handlers.ts'), npOut);
-
-// MR handlers are maintained by hand under fixtures/mr/handlers/ — do not regenerate generic bodies.
-console.log('Wrote handlers.ts for NP only (MR handlers are hand-maintained)');
+// NP and MR handlers are maintained under fixtures/np/handlers/ and fixtures/mr/handlers/.
+// Use node e2e/scripts/gen-np-handlers.mjs to regenerate NP modules from embedded bodies (not this script).
+console.log('Skipped NP/MR handler generation (hand-maintained modules).');
