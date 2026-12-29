@@ -172,14 +172,17 @@ export async function archiveAssetOnDetails(page: Page): Promise<void> {
   await expect(page.getByText(/Asset archived/i)).toBeVisible({ timeout: 15_000 });
 }
 
-/** Open label preview without triggering print actions. */
+/** Open label preview (Details header button → modal) without clicking any print action. */
 export async function openLabelPreviewOnly(page: Page): Promise<void> {
-  const previewLink = page.getByRole('link', { name: /Print label/i });
-  await expect(previewLink).toBeVisible({ timeout: 10_000 });
-  await previewLink.click();
-  await expect(page.getByText(/preview|label/i).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: /Print to Zebra/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Print label$/i })).toBeVisible();
+  const openPreview = page.getByRole('button', { name: /^Print label$/i }).first();
+  await expect(openPreview).toBeVisible({ timeout: 10_000 });
+  await openPreview.click();
+  const modal = page.locator('#assetQrLabelModal');
+  await expect(modal).toBeVisible({ timeout: 10_000 });
+  await expect(modal.locator('.am-asset-label-sheet')).toBeVisible({ timeout: 15_000 });
+  await expect(modal.getByRole('button', { name: /Print to Zebra/i })).toBeVisible();
+  await expect(modal.getByRole('button', { name: /^Print label$/i })).toBeVisible();
+  await modal.getByRole('button', { name: 'Close' }).click();
 }
 
 export async function searchAndOpenAssetByName(page: Page, assetName: string): Promise<void> {

@@ -83,18 +83,25 @@ export async function mr071(f: NpMrFixtures): Promise<void> {
 }
 
 export async function mr072(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Tag replace audit requires spare tag room on LAN1.');
+  await withTmpCleanup(page, async (cleanup) => {
+    await W.loginNanosoft(page, users.companyAdmin);
+    const { assetId, tag } = await createNanosoftTmp(page, cleanup, 'MR-072', 'replace-audit');
+    await W.replaceAssetTagWithFirstSpare(page, assetId, tag, W.tmpLabel('MR-072', 'audit reason'));
+    await W.loginNanosoft(page, users.auditor);
+    await gotoAppPath(page, '/AuditLogs/Index');
+    await page.locator('input[name="Search"]').fill(W.tmpLabel('MR-072', 'replace-audit'));
+    await page.locator('.am-list-toolbar button[type="submit"]').click();
+    await expect(page.getByText(/TagReplaced|SpareTagUsed|Assets\./i)).toBeVisible({ timeout: 25_000 });
+  });
 }
 
 export async function mr073(f: NpMrFixtures): Promise<void> {
   const { page, testInfo } = f;
   guardPage(page);
   const ok = await tryElevateIntoTenant(page, 'nanosoft', testInfo);
-  if (!ok) {
-    return;
-  }
+  expect(ok, 'MR-073 needs impersonation elevate').toBeTruthy();
   await gotoAppPath(page, '/AuditLogs/Index');
   await page.locator('input[name="Search"]').fill('IMPERSONATION');
   await page.locator('.am-list-toolbar button[type="submit"]').click();

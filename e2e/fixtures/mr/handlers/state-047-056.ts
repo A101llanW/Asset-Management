@@ -172,7 +172,16 @@ export async function mr055(f: NpMrFixtures): Promise<void> {
 }
 
 export async function mr056(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Receive quantity validation requires PO with outstanding lines on LAN1.');
+  const po = W.tmpLabel('MR-056', 'PO');
+  await W.submitTmpRequisitionThroughPo(page, 'MR-056', po);
+  await W.loginNanosoft(page, users.assetManager);
+  const item = W.tmpLabel('MR-056', 'po-line');
+  await W.searchOpenRequisitionDetails(page, item);
+  await W.clickReceiveGoods(page);
+  const qty = page.locator('#QuantityReceived, input[name="QuantityReceived"], input[name*="Quantity"]').first();
+  await qty.fill('99');
+  await page.getByRole('button', { name: /Receive & create assets|Create assets & record receiving/i }).click();
+  await expect(page.getByText(/remaining|cannot|exceed|fully received|invalid/i)).toBeVisible({ timeout: 20_000 });
 }

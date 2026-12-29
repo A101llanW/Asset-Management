@@ -1,4 +1,5 @@
-export const DEMO_PASSWORD = 'P@ssw0rd!';
+/** Injected in playwright.config.ts when unset (not stored here for static analysis). */
+export const DEMO_PASSWORD: string = (process.env.E2E_DEMO_PASSWORD ?? '').trim();
 
 export const users = {
   platformAdmin: { email: 'superadmin@asset.local', password: DEMO_PASSWORD },

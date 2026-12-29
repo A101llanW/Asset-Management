@@ -58,7 +58,7 @@ export async function loginPlatformRoot(page: Page): Promise<void> {
   const origin = resolveAppOrigin();
   await page.goto(`${origin}/Account/Login`);
   await page.getByLabel('Email').fill(users.platformAdmin.email);
-  await page.locator('#Password').fill(users.platformAdmin.password);
+  await page.getByLabel('Password').fill(users.platformAdmin.password);
   await page.getByRole('button', { name: 'Login' }).click();
 }
 
@@ -99,6 +99,14 @@ export {
   staffAssetRequest,
   openCustodyTab,
   createMaintenanceTicket,
+  submitTmpRequisitionThroughPo,
+  searchOpenRequisitionDetails,
+  clickReceiveGoods,
+  submitReceiveGoods,
+  recordPurchaseOrder,
+  openPendingRequisitionByItem,
+  approveRequisitionStage,
+  replaceAssetTagWithFirstSpare,
 } from '../np/workflows';
 
 export {

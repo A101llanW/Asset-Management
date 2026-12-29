@@ -17,6 +17,7 @@ import {
 } from '../../auth';
 import { seededUserIds, users } from '../../users';
 import * as W from '../workflows';
+import { rejectRequisitionByItemIfPending } from '../../tmp-requisition-cleanup';
 
 
 /** NP-001 */
@@ -43,6 +44,7 @@ export async function np001(f: NpMrFixtures): Promise<void> {
     await W.assignPermanentToUser(page);
     await openLabelPreviewOnly(page);
     cleanup.add(TENANT_NANOSOFT, parseAssetIdFromUrl(page.url()));
+    await rejectRequisitionByItemIfPending(page, 'nanosoft', item, W.tmpLabel('NP-001', 'cleanup'));
   });
 }
 
@@ -64,6 +66,7 @@ export async function np002(f: NpMrFixtures): Promise<void> {
   await W.loginNanosoft(page, users.procurement);
   await W.openPendingRequisitionByItem(page, v2);
   await W.approveRequisitionStage(page);
+  await rejectRequisitionByItemIfPending(page, 'nanosoft', v2, W.tmpLabel('NP-002', 'cleanup v2'));
 }
 
 

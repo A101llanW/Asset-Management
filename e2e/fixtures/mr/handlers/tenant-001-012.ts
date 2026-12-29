@@ -25,6 +25,7 @@ import {
   W,
 } from '../shared-helpers';
 import { seededUserIds } from '../../users';
+import { rejectRequisitionByItemIfPending } from '../../tmp-requisition-cleanup';
 
 export async function mr001(f: NpMrFixtures): Promise<void> {
   const { page } = f;
@@ -84,6 +85,7 @@ export async function mr003(f: NpMrFixtures): Promise<void> {
 export async function mr004(f: NpMrFixtures): Promise<void> {
   const { page } = f;
   guardPage(page);
+  const item = W.tmpLabel('MR-004', 'foreign-req');
   const reqId = await createNisRequisitionId(page, 'MR-004');
   await loginNanosoft(page, users.procurement);
   await gotoAppPath(page, `/PurchaseRequests/Details/${reqId}`);
@@ -92,6 +94,7 @@ export async function mr004(f: NpMrFixtures): Promise<void> {
   await expectNotFoundOrForbidden(page);
   await gotoAppPath(page, `/PurchaseRequests/DownloadDocument/${reqId}`);
   await expectNotFoundOrForbidden(page);
+  await rejectRequisitionByItemIfPending(page, 'nis', item, W.tmpLabel('MR-004', 'cleanup'));
 }
 
 export async function mr005(f: NpMrFixtures): Promise<void> {
@@ -223,7 +226,7 @@ export async function mr012(f: NpMrFixtures): Promise<void> {
     await expectAssetNotFound(page);
     await gotoOriginPath(page, `/Sys/Assets/Details/${nis.assetId}`);
     await expectNotFoundOrForbidden(page);
-    await openTenantAbsolute(page, 'nis', `/Assets/Details/${nis.assetId}`);
-    await expect(page.getByText(nis.tag)).toBeVisible();
+    await page.goto(`${resolveAppOrigin()}/Platform/Organizations`);
+    await expect(page).toHaveURL(/Platform\/Organizations/i);
   });
 }

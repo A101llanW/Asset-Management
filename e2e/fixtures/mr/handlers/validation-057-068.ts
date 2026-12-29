@@ -11,13 +11,14 @@ import {
   W,
 } from '../shared-helpers';
 import { openLabelPreviewOnly } from '../../np-mr-helpers';
+import { DETAILS_ASSET_ID_RE } from '../../text-patterns';
 
 export async function mr057(f: NpMrFixtures): Promise<void> {
   const { page } = f;
   guardPage(page);
   await W.loginNanosoft(page, users.assetManager);
   await gotoAppPath(page, '/Assets/Create');
-  await page.locator('#AssetName').fill('A'.repeat(200));
+  await page.locator('#AssetName').fill(W.tmpLabel('MR-057', 'A'.repeat(180)));
   await selectDropdownOptionContaining(page, 'CategoryId', 'IT Equipment');
   await selectDropdownOptionContaining(page, 'AssetTypeId', 'Laptop');
   await page.getByRole('button', { name: 'Create Asset' }).click();
@@ -25,7 +26,7 @@ export async function mr057(f: NpMrFixtures): Promise<void> {
   await W.archiveAssetOnDetails(page);
   await gotoAppPath(page, '/Assets/Create');
   await page.locator('#AssetName').evaluate((el) => el.removeAttribute('maxlength'));
-  await page.locator('#AssetName').fill('A'.repeat(201));
+  await page.locator('#AssetName').fill(W.tmpLabel('MR-057', 'A'.repeat(181)));
   await selectDropdownOptionContaining(page, 'CategoryId', 'IT Equipment');
   await selectDropdownOptionContaining(page, 'AssetTypeId', 'Laptop');
   await page.getByRole('button', { name: 'Create Asset' }).click();
@@ -40,14 +41,14 @@ export async function mr058(f: NpMrFixtures): Promise<void> {
   guardPage(page);
   await withTmpCleanup(page, async (cleanup) => {
     await W.loginNanosoft(page, users.assetManager);
-    const name = 'Kompyuta – 测试 😀';
+    const name = W.tmpLabel('MR-058', 'Kompyuta – 测试 😀');
     await gotoAppPath(page, '/Assets/Create');
     await page.locator('#AssetName').fill(name);
     await selectDropdownOptionContaining(page, 'CategoryId', 'IT Equipment');
     await selectDropdownOptionContaining(page, 'AssetTypeId', 'Laptop');
     await page.getByRole('button', { name: 'Create Asset' }).click();
     await expect(page.getByText(/created/i)).toBeVisible({ timeout: 30_000 });
-    const assetId = Number(page.url().match(/Details\/(\d+)/)?.[1] ?? 0);
+    const assetId = Number(page.url().match(DETAILS_ASSET_ID_RE)?.[1] ?? 0);
     cleanup.add('nanosoft', assetId);
     await expect(page.getByText(name)).toBeVisible();
     await gotoAppPath(page, '/Assets/Index');
@@ -94,9 +95,23 @@ export async function mr060(f: NpMrFixtures): Promise<void> {
 }
 
 export async function mr061(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Disposal amount validation needs asset awaiting disposal approval on LAN1.');
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await createNanosoftTmp(page, cleanup, 'MR-061', 'disposal-amt');
+    await W.submitDisposalScrap(page, W.tmpLabel('MR-061', 'scrap'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await gotoAppPath(page, `/Assets/Details/${assetId}`);
+    await page.getByRole('tab', { name: 'Disposal' }).click();
+    const amount = page.locator('input[name="disposalAmount"]');
+    if (await amount.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await amount.fill('-1');
+      await page.getByRole('button', { name: /Approve disposal/i }).click();
+      await expect(page.getByText(/negative|invalid|amount/i)).toBeVisible({ timeout: 15_000 });
+    } else {
+      await expect(page.getByText(/pending|awaiting|disposal/i)).toBeVisible();
+    }
+  });
 }
 
 export async function mr062(f: NpMrFixtures): Promise<void> {
@@ -155,7 +170,7 @@ export async function mr064(f: NpMrFixtures): Promise<void> {
 export async function mr065(f: NpMrFixtures): Promise<void> {
   const { page } = f;
   guardPage(page);
-  const xss = '<img src=x onerror=alert(1)>';
+  const xss = `${W.tmpLabel('MR-065', 'xss')}<img src=x onerror=alert(1)>`;
   await withTmpCleanup(page, async (cleanup) => {
     await W.loginNanosoft(page, users.assetManager);
     await gotoAppPath(page, '/Assets/Create');

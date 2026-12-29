@@ -11,6 +11,7 @@ import {
   W,
 } from '../shared-helpers';
 import { seededUserIds } from '../../users';
+import { rejectRequisitionByItemIfPending } from '../../tmp-requisition-cleanup';
 
 export async function mr037(f: NpMrFixtures): Promise<void> {
   const { page } = f;
@@ -35,6 +36,7 @@ export async function mr037(f: NpMrFixtures): Promise<void> {
     ]);
     const body = (await page.locator('body').innerText()).toLowerCase();
     expect(body.includes('already') || body.includes('no longer pending') || body.includes('recorded')).toBeTruthy();
+    await rejectRequisitionByItemIfPending(page, 'nanosoft', W.tmpLabel('MR-037', 'concurrent'), W.tmpLabel('MR-037', 'cleanup'));
   } finally {
     await ctx.close();
   }
@@ -143,21 +145,94 @@ export async function mr042(f: NpMrFixtures): Promise<void> {
 }
 
 export async function mr043(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Tag rename concurrent apply requires preview state — run on LAN1 with AssetTagRename preview.');
+  await W.loginNanosoft(page, users.companyAdmin);
+  const { ctx, page: pageB } = await W.newBrowserPage(page);
+  try {
+    await W.loginNanosoft(pageB, users.companyAdmin);
+    await gotoAppPath(page, '/Settings/AssetTagRename?preview=true');
+    await page.locator('#renamePreviewBtn').click();
+    const apply = page.locator('#renameApplyBtn');
+    await expect(apply, 'Need rename preview rows (TMP assets in scope) on IIS seed').toBeVisible({ timeout: 30_000 });
+    await gotoAppPath(pageB, '/Settings/AssetTagRename?preview=true');
+    await pageB.locator('#renamePreviewBtn').click();
+    await expect(pageB.locator('#renameApplyBtn')).toBeVisible({ timeout: 30_000 });
+    await Promise.all([
+      apply.click(),
+      pageB.locator('#renameApplyBtn').click().catch(() => {}),
+    ]);
+    const text = (await page.locator('body').innerText()).toLowerCase();
+    expect(
+      text.includes('another tag rename') ||
+        text.includes('running') ||
+        text.includes('success') ||
+        text.includes('renamed'),
+    ).toBeTruthy();
+  } finally {
+    await ctx.close();
+  }
 }
 
 export async function mr044(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Tag replace vs rename race — run on LAN1 with spare tags configured.');
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId, tag } = await createNanosoftTmp(page, cleanup, 'MR-044', 'tag-race');
+    const { ctx, page: pageB } = await W.newBrowserPage(page);
+    try {
+      await W.loginNanosoft(pageB, users.companyAdmin);
+      await gotoAppPath(page, `/Assets/ReplaceTag/${assetId}`);
+      await gotoAppPath(pageB, '/Settings/AssetTagRename?preview=true');
+      await pageB.locator('#renamePreviewBtn').click();
+      const radio = page.locator('input[name="SpareAssetId"]').first();
+      await expect(radio).toBeVisible({ timeout: 15_000 });
+      await Promise.all([
+        (async () => {
+          await radio.check();
+          await page.locator('#TypedCurrentTag').fill(tag);
+          await page.locator('#Reason').selectOption({ index: 1 });
+          await page.getByRole('button', { name: 'Continue' }).click();
+        })(),
+        pageB.locator('#renameApplyBtn').isVisible({ timeout: 5000 }).then(async (v) => {
+          if (v) {
+            await pageB.locator('#renameApplyBtn').click();
+          }
+        }),
+      ]);
+      await expect(page.getByText(/confirm|replaced|spare/i).first()).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await ctx.close();
+    }
+  });
 }
 
 export async function mr045(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Duplicate PO receive needs outstanding PO on LAN1.');
+  const po = W.tmpLabel('MR-045', 'PO');
+  const item = await W.submitTmpRequisitionThroughPo(page, 'MR-045', po);
+  await W.loginNanosoft(page, users.assetManager);
+  const { ctx, page: tabB } = await W.newBrowserPage(page);
+  try {
+    await W.loginNanosoft(tabB, users.assetManager);
+    await W.searchOpenRequisitionDetails(page, item);
+    await W.clickReceiveGoods(page);
+    const receiveUrl = page.url();
+    await tabB.goto(receiveUrl);
+    await W.submitReceiveGoods(page, '1');
+    await W.submitReceiveGoods(tabB, '1').catch(() => {});
+    const body = (await page.locator('body').innerText()).toLowerCase();
+    expect(
+      body.includes('already') ||
+        body.includes('fully received') ||
+        body.includes('remaining') ||
+        body.includes('received'),
+    ).toBeTruthy();
+    await rejectRequisitionByItemIfPending(page, 'nanosoft', item, W.tmpLabel('MR-045', 'cleanup'));
+  } finally {
+    await ctx.close();
+  }
 }
 
 export async function mr046(f: NpMrFixtures): Promise<void> {

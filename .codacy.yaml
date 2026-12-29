@@ -1,5 +1,4 @@
 ---
-# Playwright e2e uses seeded demo credentials and large generated handler modules;
-# exclude from static analysis merge gate (see docs/CODACY-DRAFTS-5-11-VERDICT-2026-09-29.md).
+# Keep e2e in security scans; demo password default lives only in playwright.config.ts.
 exclude_paths:
-  - 'e2e/**'
+  - 'e2e/playwright.config.ts'

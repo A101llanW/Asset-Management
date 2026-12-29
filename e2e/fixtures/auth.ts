@@ -53,7 +53,7 @@ async function submitLoginForm(page: Page, credentials: Credentials): Promise<vo
 
   await page.getByLabel('Email').fill(credentials.email);
 
-  await page.locator('#Password').fill(credentials.password);
+  await page.getByLabel('Password').fill(credentials.password);
 
 
 

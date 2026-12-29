@@ -415,6 +415,44 @@ export async function createNisTmpInStore(
   return createInStoreAsset(page, { testId, assetName: tmpLabel(testId, suffix) });
 }
 
+/** Requisition → approve (company admin) → PO recorded; opens purchase details URL. */
+export async function submitTmpRequisitionThroughPo(
+  page: Page,
+  testId: string,
+  poNumber: string,
+): Promise<string> {
+  const item = tmpLabel(testId, 'po-line');
+  await loginNanosoft(page, users.departmentHead);
+  await submitSimpleRequisition(page, item, '1', item);
+  await loginNanosoft(page, users.companyAdmin);
+  await openPendingRequisitionByItem(page, item);
+  await approveRequisitionStage(page);
+  await searchOpenRequisitionDetails(page, item);
+  await recordPurchaseOrder(page, poNumber, '1');
+  return item;
+}
+
+export async function replaceAssetTagWithFirstSpare(
+  page: Page,
+  assetId: number,
+  currentTag: string,
+  note: string,
+): Promise<void> {
+  await gotoAppPath(page, `/Assets/ReplaceTag/${assetId}`);
+  const radio = page.locator('input[name="SpareAssetId"]').first();
+  await expect(radio, 'Need at least one spare tag in Spare Tags room').toBeVisible({ timeout: 15_000 });
+  await radio.check();
+  await page.locator('#TypedCurrentTag').fill(currentTag);
+  const reasonSelect = page.locator('#Reason');
+  await reasonSelect.selectOption({ index: 1 });
+  if (/other/i.test(await reasonSelect.inputValue())) {
+    await page.locator('#Note').fill(note);
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText(/tag replaced|replaced successfully/i)).toBeVisible({ timeout: 30_000 });
+}
+
 export async function expectForbiddenAssignUrl(page: Page, assetId: number): Promise<void> {
   await gotoAppPath(page, `/Assignments/Create?assetId=${assetId}`);
   const body = (await page.locator('body').innerText().catch(() => '')).toLowerCase();

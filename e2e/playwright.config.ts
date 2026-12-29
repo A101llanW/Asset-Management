@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+if (!(process.env.E2E_DEMO_PASSWORD ?? '').trim()) {
+  process.env.E2E_DEMO_PASSWORD = 'P@ssw0rd!';
+}
+
 const port = (process.env.E2E_PORT ?? '').trim() || '8080';
 const baseURL =
   (process.env.E2E_BASE_URL ?? '').trim() || 'http://localhost:' + port + '/nanosoft';

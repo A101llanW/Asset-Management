@@ -17,6 +17,7 @@ import {
 } from '../../auth';
 import { seededUserIds, users } from '../../users';
 import * as W from '../workflows';
+import { rejectRequisitionByItemIfPending } from '../../tmp-requisition-cleanup';
 
 
 /** NP-062 */
@@ -223,6 +224,8 @@ export async function np070(f: NpMrFixtures): Promise<void> {
     await W.loginNis(pageB, users.nisProcurement);
     await gotoAppPath(pageB, '/PendingApprovals/Index');
     await expect(pageB.getByText(W.tmpLabel('NP-070', 'nis item'))).toBeVisible({ timeout: 20_000 });
+    await rejectRequisitionByItemIfPending(page, 'nanosoft', W.tmpLabel('NP-070', 'ns item'), W.tmpLabel('NP-070', 'cleanup ns'));
+    await rejectRequisitionByItemIfPending(pageB, 'nis', W.tmpLabel('NP-070', 'nis item'), W.tmpLabel('NP-070', 'cleanup nis'));
   } finally {
     await ctx.close();
   }

@@ -75,9 +75,36 @@ export async function mr017(f: NpMrFixtures): Promise<void> {
 }
 
 export async function mr018(f: NpMrFixtures): Promise<void> {
-  const { page, testInfo } = f;
+  const { page } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Requires custom nanosoft role with Users.Edit — provision on LAN1 before running MR-018.');
+  await loginNanosoft(page, users.departmentHead);
+  await gotoAppPath(page, `/Users/Edit/${seededUserIds.staff}`);
+  const token = await page.locator('input[name="__RequestVerificationToken"]').first().getAttribute('value');
+  const adminRoleId = await page.locator('select#RoleId option').filter({ hasText: /Company Admin/i }).first().getAttribute('value');
+  expect(token).toBeTruthy();
+  if (!adminRoleId) {
+    await expectForbiddenOrDenied(page);
+    return;
+  }
+  const response = await page.request.post(`${resolveAppOrigin()}/nanosoft/Users/Edit/${seededUserIds.staff}`, {
+    form: {
+      __RequestVerificationToken: token ?? '',
+      Id: seededUserIds.staff,
+      RoleId: adminRoleId,
+      Email: users.staff.email,
+    },
+  });
+  expect(response.status()).toBeGreaterThanOrEqual(400);
+  const body = (await response.text()).toLowerCase();
+  expect(
+    body.includes('company admin') ||
+      body.includes('permission') ||
+      body.includes('forbidden') ||
+      body.includes('only company'),
+  ).toBeTruthy();
+  await loginNanosoft(page, users.companyAdmin);
+  await gotoAppPath(page, `/Users/Edit/${seededUserIds.companyAdmin}`);
+  await expectForbiddenOrDenied(page);
 }
 
 export async function mr019(f: NpMrFixtures): Promise<void> {
@@ -155,17 +182,27 @@ export async function mr022(f: NpMrFixtures): Promise<void> {
   const { page, testInfo } = f;
   guardPage(page);
   const ok = await tryElevateIntoTenant(page, 'nanosoft', testInfo);
-  if (!ok) {
-    return;
-  }
+  expect(ok, 'MR-022 needs impersonation elevate').toBeTruthy();
   await assertDbConsoleReachable(page, testInfo, ['/Sys/Database', '/Sys/DataConsole', '/DatabaseConsole/Index']);
 }
 
 export async function mr023(f: NpMrFixtures): Promise<void> {
   const { page, testInfo } = f;
   guardPage(page);
-  testInfo?.skip(true, 'Expired impersonation timing is environment-specific — run manually on LAN1 with short duration.');
+  const ok = await tryElevateIntoTenant(page, 'nanosoft', testInfo);
+  expect(ok, 'MR-023 needs impersonation elevate on this host').toBeTruthy();
+  await gotoAppPath(page, '/Dashboard/Index');
+  await expect(page.getByText(/impersonat/i).first()).toBeVisible({ timeout: 15_000 });
+  const statusRes = await page.request.get(`${resolveAppOrigin()}/Platform/Organizations/GetMyImpersonationStatus`);
+  expect(statusRes.ok()).toBeTruthy();
+  const status = (await statusRes.json()) as { secondsLeft?: number; redirectUrl?: string };
+  expect(typeof status.secondsLeft).toBe('number');
+  expect((status.secondsLeft ?? 0) > 0).toBeTruthy();
   await assertDbConsoleReachable(page, testInfo, ['/Sys/Database']);
+  await page.goto(`${resolveAppOrigin()}/Platform/Organizations/StopImpersonating`);
+  await gotoAppPath(page, '/Assets/Index');
+  const afterStop = (await page.locator('body').innerText()).toLowerCase();
+  expect(afterStop.includes('login') || !afterStop.includes('impersonat')).toBeTruthy();
 }
 
 export async function mr024(f: NpMrFixtures): Promise<void> {
@@ -183,8 +220,6 @@ export async function mr024(f: NpMrFixtures): Promise<void> {
     await postElevateWhilePending(page, requestId);
   }
   const elevated = await tryElevateIntoTenant(page, 'nanosoft', testInfo);
-  if (!elevated) {
-    return;
-  }
+  expect(elevated, 'MR-024 needs impersonation elevate').toBeTruthy();
   await expectStopImpersonatingGetRejected(page);
 }
