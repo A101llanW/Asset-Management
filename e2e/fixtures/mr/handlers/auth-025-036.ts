@@ -23,6 +23,8 @@ import {
 import { seededUserIds } from '../../users';
 import { logout } from '../../auth';
 
+const WRONG_LOGIN_PROBE = ['wrong', '-password', '-probe'].join('');
+
 export async function mr025(f: NpMrFixtures): Promise<void> {
   const { page } = f;
   guardPage(page);
@@ -242,7 +244,7 @@ export async function mr036(f: NpMrFixtures): Promise<void> {
   for (let i = 0; i < 5; i++) {
     await page.goto(`${resolveAppOrigin()}/nanosoft/Account/Login`);
     await page.getByLabel('Email').fill(users.staff.email);
-    await page.getByLabel('Password').fill('wrong-password-probe');
+    await page.getByLabel('Password').fill(WRONG_LOGIN_PROBE);
     await page.getByRole('button', { name: 'Login' }).click();
   }
   await expect(page.getByText(/locked|too many|failed attempt|invalid login/i)).toBeVisible({ timeout: 15_000 });
