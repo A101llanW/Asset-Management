@@ -604,7 +604,9 @@ const bodies = {
     }
     await W.loginNanosoft(page, users.assetManager);
     await W.openAssetDetails(page, assetId);
-    await W.assignPermanentToUser(page, seededUserIds.itStaff);
+    await page.getByRole('link', { name: 'Assign', exact: true }).click();
+    await page.locator('#ToUserId').selectOption(seededUserIds.itStaff);
+    await page.getByRole('button', { name: 'Assign Asset' }).click();
     await W.submitReturn(page, 'Good');
   });`,
   34: `  const { page } = f;
@@ -709,6 +711,626 @@ const bodies = {
     await W.updateClaimStatus(page, 'Settled');
     await expect(page.getByText(/Approved amount is required/i)).toBeVisible({ timeout: 10_000 });
     await W.updateClaimStatus(page, 'Settled', '15000');
+  });`,
+  41: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-041', 'chair');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await gotoAppPath(page, \`/Claims/Create?assetId=\${assetId}\`);
+    await page.getByRole('button', { name: /Create Claim|Submit/i }).click();
+    await expect(page.getByText(/insured assets|only be created for insured/i)).toBeVisible({ timeout: 15_000 });
+  });`,
+  42: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-042', 'tablet');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.reportIncident(page, 'Lost', W.tmpLabel('NP-042', 'lost'));
+    await W.expectStatus(page, 'Lost');
+    await expect(page.getByRole('link', { name: 'Assign', exact: true })).not.toBeVisible();
+  });`,
+  43: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-043', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.addInsurancePolicy(page, W.tmpLabel('NP-043', 'POL'));
+    await W.reportIncident(page, 'Damaged', W.tmpLabel('NP-043', 'damage'));
+    await W.initiateClaimForAsset(page);
+    await gotoAppPath(page, '/Incidents/Index');
+    await page.locator('tr').first().getByRole('link', { name: 'Details' }).click();
+    await page.locator('select[name="resolutionStatus"]').selectOption('Closed').catch(() => {});
+    await page.getByRole('button', { name: /Update status/i }).click();
+    await expect(page.getByText(/linked claims|settled or rejected/i)).toBeVisible({ timeout: 10_000 });
+  });`,
+  44: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-044', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.addInsurancePolicy(page, W.tmpLabel('NP-044', 'POL'));
+    await W.assignPermanentToUser(page);
+    await W.reportIncident(page, 'Damaged', W.tmpLabel('NP-044', 'damage'));
+    await W.initiateClaimForAsset(page);
+    await W.openAssetDetails(page, assetId);
+    await W.initiateClaimForAsset(page);
+    await expect(page.getByText(/active claim already exists/i)).toBeVisible({ timeout: 10_000 });
+  });`,
+  45: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-045', 'printer');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.createMaintenanceTicket(page, W.tmpLabel('NP-045', 'paper jam'), 'Vendor');
+    await W.completeOpenMaintenance(page, { disposition: 'KeepInStore' });
+    await page.getByRole('link', { name: 'Assign', exact: true }).click();
+    await page.locator('#ToUserId').selectOption(seededUserIds.itStaff);
+    await page.getByRole('button', { name: 'Assign Asset' }).click();
+    await W.submitReturn(page, 'BeyondRepair', W.tmpLabel('NP-045', 'beyond repair'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.openAssetDetails(page, assetId);
+    await page.getByRole('link', { name: 'Retire' }).click().catch(() => {});
+  });`,
+  46: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-046', 'phone');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.addInsurancePolicy(page, W.tmpLabel('NP-046', 'POL'));
+    await W.loginNanosoft(page, users.staff);
+    await gotoAppPath(page, \`/Assets/Details/\${assetId}\`);
+    await W.reportIncident(page, 'Stolen', W.tmpLabel('NP-046', 'stolen'));
+    await W.loginNanosoft(page, users.assetManager);
+    await W.initiateClaimForAsset(page);
+    const claimUrl = page.url();
+    await W.loginNanosoft(page, users.finance);
+    await page.goto(claimUrl);
+    await W.updateClaimStatus(page, 'Rejected');
+  });`,
+  47: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-047', 'printer');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.submitDisposalScrap(page, W.tmpLabel('NP-047', 'broken'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.openAssetDetails(page, assetId);
+    await W.rejectDisposal(page, W.tmpLabel('NP-047', 'still usable'));
+    await W.loginNanosoft(page, users.assetManager);
+    await W.submitDisposalScrap(page, W.tmpLabel('NP-047', 'broken v2'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.approveDisposalIfShown(page);
+  });`,
+  48: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const ids: number[] = [];
+    for (const n of [1, 2, 3]) {
+      const { assetId } = await W.createTmpInStore(page, 'NP-048', \`chair \${n}\`);
+      ids.push(assetId);
+      if (n > 1) cleanup.add(TENANT_NANOSOFT, assetId);
+    }
+    await gotoAppPath(page, '/Assets/Index');
+    for (const id of ids) {
+      await page.locator(\`input[type="checkbox"][value="\${id}"]\`).check().catch(() => {});
+    }
+    await page.getByRole('button', { name: /Move to room/i }).click().catch(() => {});
+    await W.openAssetDetails(page, ids[0]);
+    await W.assignDepartmentPool(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-048', 'chair1'));
+    await W.approvePendingTransferIfShown(page);
+    await W.reportIncident(page, 'Damaged', W.tmpLabel('NP-048', 'damaged'));
+    await W.submitDisposalScrap(page, W.tmpLabel('NP-048', 'scrap'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.approveDisposalIfShown(page);
+  });`,
+  49: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-049', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-049', 'xfer'));
+    await openDisposalWorkflow(page);
+    await page.getByRole('button', { name: /Submit disposal/i }).click();
+    await expect(page.getByText(/another approval workflow/i)).toBeVisible({ timeout: 10_000 });
+    await W.rejectPendingTransfer(page, W.tmpLabel('NP-049', 'cancel xfer'));
+    await W.submitDisposalScrap(page, W.tmpLabel('NP-049', 'dispose'));
+    await W.submitReturn(page, 'Good');
+  });`,
+  50: `  const { page } = f;
+  guardPage(page);
+  const { assetId } = await W.createTmpInStore(page, 'NP-050', 'chair');
+  await W.loginNanosoft(page, users.companyAdmin);
+  await W.openAssetDetails(page, assetId);
+  await page.getByRole('link', { name: 'Retire' }).click();
+  await page.getByRole('button', { name: 'Retire' }).click();
+  await expect(page.getByText(/reason|required/i)).toBeVisible({ timeout: 10_000 });
+  await page.locator('select[name="reason"], #RetireReason').selectOption({ index: 1 }).catch(() => {});
+  await page.locator('input[type="checkbox"]').check();
+  await page.getByRole('button', { name: 'Retire' }).last().click();
+  await gotoAppPath(page, '/RetiredAssets/Index');
+  await page.locator('input[name="Search"]').fill(W.tmpLabel('NP-050', 'chair'));
+  await page.getByRole('button', { name: /Apply|Search/i }).click();
+`,
+  51: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-051', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-051', 'xfer'));
+    await W.approvePendingTransferIfShown(page);
+    await W.reportIncident(page, 'Damaged', W.tmpLabel('NP-051', 'damage'));
+    await W.createMaintenanceTicket(page, W.tmpLabel('NP-051', 'repair'));
+    await W.completeOpenMaintenance(page, { disposition: 'ReturnToPreviousOwner' });
+    await W.submitReturn(page, 'Good');
+  });`,
+  52: `  const { page } = f;
+  guardPage(page);
+  await W.loginNanosoft(page, users.companyAdmin);
+  await gotoAppPath(page, '/Assets/Index');
+  await gotoAppPath(page, '/RetiredAssets/Index');
+  const body = (await page.locator('body').innerText()).toLowerCase();
+  expect(body.includes('restore') || body.includes('unarchive')).toBeFalsy();
+  await gotoAppPath(page, '/Settings/Index');
+  expect((await page.locator('body').innerText()).toLowerCase()).not.toMatch(/unarchive|restore archived/);
+`,
+  53: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-053', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-053', 'to B'));
+    await W.loginNanosoft(page, users.departmentHead);
+    await W.approvePendingTransferIfShown(page);
+    await W.reportIncident(page, 'Damaged', W.tmpLabel('NP-053', 'damage'));
+    await W.createMaintenanceTicket(page, W.tmpLabel('NP-053', 'repair'));
+    await W.completeOpenMaintenance(page, { disposition: 'KeepInStore' });
+    await W.assignPermanentToUser(page);
+    await page.getByRole('link', { name: 'Return', exact: true }).first().click();
+    await page.locator('#ReturnCondition').fill('Damaged');
+    await page.getByRole('button', { name: 'Submit Return' }).click();
+    await W.submitDisposalScrap(page, W.tmpLabel('NP-053', 'write-off'));
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.approveDisposalIfShown(page);
+  });`,
+  54: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const item = W.tmpLabel('NP-054', 'projector');
+    await W.loginNanosoft(page, users.departmentHead);
+    await W.submitSimpleRequisition(page, item, '1', item);
+    await W.loginNanosoft(page, users.procurement);
+    await W.openPendingRequisitionByItem(page, item);
+    await W.approveRequisitionStage(page);
+    await W.searchOpenRequisitionDetails(page, item);
+    await W.recordPurchaseOrder(page, 'TMP-NP-054-PO');
+    await W.loginNanosoft(page, users.assetManager);
+    await W.searchOpenRequisitionDetails(page, item);
+    await W.clickReceiveGoods(page);
+    await W.submitReceiveGoods(page, '1');
+    await gotoAppPath(page, '/Assets/Index');
+    await page.locator('input[name="Search"]').fill(item);
+    await page.locator('.am-list-toolbar button[type="submit"]').click();
+    await page.locator('tr', { hasText: item }).getByRole('link', { name: 'Details' }).click();
+    const assetId = parseAssetIdFromUrl(page.url());
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignDepartmentPool(page);
+    await W.addInsurancePolicy(page, W.tmpLabel('NP-054', 'POL'));
+    await W.reportIncident(page, 'Water damage', W.tmpLabel('NP-054', 'water'));
+    await W.initiateClaimForAsset(page);
+  });`,
+  55: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-055', 'camera');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignTemporaryToUser(page, '2026-12-30');
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-055', 'loan xfer'));
+    await W.approvePendingTransferIfShown(page);
+    await page.getByRole('link', { name: 'Return', exact: true }).first().click();
+    await page.locator('#ReturnCondition').fill('Fair');
+    await page.getByRole('button', { name: 'Submit Return' }).click();
+  });`,
+  56: `  const { page } = f;
+  guardPage(page);
+  const { assetId } = await W.createTmpInStore(page, 'NP-056', 'headset');
+  await W.staffAssetRequest(page, W.tmpLabel('NP-056', 'headset'), W.tmpLabel('NP-056', 'need'));
+  await W.loginNanosoft(page, users.assetManager);
+  await W.openLatestAssetRequestDetails(page, W.tmpLabel('NP-056', 'need'));
+  await page.getByRole('button', { name: 'Approve request' }).click();
+  await W.fulfillAssetRequestAssign(page, W.tmpLabel('NP-056', 'headset'));
+  await W.openAssetDetails(page, assetId);
+  await W.submitReturn(page, 'Good');
+  await page.getByRole('link', { name: 'Assign', exact: true }).click();
+  await page.locator('#ToUserId').selectOption(seededUserIds.itStaff);
+  await page.getByRole('button', { name: 'Assign Asset' }).click();
+  await W.submitReturn(page, 'Good');
+  await W.loginNanosoft(page, users.companyAdmin);
+  await W.openAssetDetails(page, assetId);
+  await page.getByRole('link', { name: 'Retire' }).click().catch(() => {});
+`,
+  57: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-057', 'monitor');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.reportIncident(page, 'Misuse', W.tmpLabel('NP-057', 'misuse'));
+    await gotoAppPath(page, '/Incidents/Index');
+    await page.locator('tr').first().getByRole('link', { name: 'Details' }).click();
+    await page.locator('select[name="resolutionStatus"]').selectOption('Closed').catch(() => {});
+    await page.getByRole('button', { name: /Update status/i }).click();
+    await W.openAssetDetails(page, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitReturn(page, 'Good');
+  });`,
+  58: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-058', 'printer');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.reportIncident(page, 'Fire damage', W.tmpLabel('NP-058', 'fire'));
+    await gotoAppPath(page, '/Incidents/Index');
+    await page.locator('tr').first().getByRole('link', { name: 'Details' }).click();
+    await page.locator('select[name="resolutionStatus"]').selectOption('Written off').catch(() => {});
+    await page.getByRole('button', { name: /Update status/i }).click();
+    await W.openAssetDetails(page, assetId);
+    await expect(page.getByRole('status').getByText(/Retired|Damaged/i)).toBeVisible({ timeout: 15_000 });
+  });`,
+  59: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    await W.staffAssetRequest(page, W.tmpLabel('NP-059', 'laptop'), W.tmpLabel('NP-059', 'want laptop'));
+    await W.loginNanosoft(page, users.assetManager);
+    await W.openLatestAssetRequestDetails(page, W.tmpLabel('NP-059', 'want laptop'));
+    await page.locator('textarea[name="RejectionReason"]').fill(W.tmpLabel('NP-059', 'no'));
+    await page.getByRole('button', { name: 'Reject request' }).click();
+    const item = W.tmpLabel('NP-059', 'laptop');
+    await W.loginNanosoft(page, users.departmentHead);
+    await W.submitSimpleRequisition(page, item, '1', item);
+    await W.loginNanosoft(page, users.procurement);
+    await W.openPendingRequisitionByItem(page, item);
+    await W.approveRequisitionStage(page);
+    await W.searchOpenRequisitionDetails(page, item);
+    await W.recordPurchaseOrder(page, 'TMP-NP-059-PO');
+    await W.loginNanosoft(page, users.assetManager);
+    await W.clickReceiveGoods(page);
+    await W.submitReceiveGoods(page, '1');
+    await gotoAppPath(page, '/Assets/Index');
+    await page.locator('input[name="Search"]').fill(item);
+    await page.locator('.am-list-toolbar button[type="submit"]').click();
+    await page.locator('tr', { hasText: item }).getByRole('link', { name: 'Details' }).click();
+    const assetId = parseAssetIdFromUrl(page.url());
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-059', 'xfer'));
+    await W.approvePendingTransferIfShown(page);
+    await W.submitReturn(page, 'Good');
+  });`,
+  60: `  const { page } = f;
+  guardPage(page);
+  await W.loginNanosoft(page, users.assetManager);
+  const { assetId } = await W.createTmpInStore(page, 'NP-060', 'laptop');
+  await W.openAssetDetails(page, assetId);
+  await W.createMaintenanceTicket(page, W.tmpLabel('NP-060', 'ticket'));
+  await W.completeOpenMaintenance(page, { disposition: 'AssignToUser', assignUserId: seededUserIds.staff });
+  await W.submitDisposalScrap(page, W.tmpLabel('NP-060', 'dispose'));
+  await W.loginNanosoft(page, users.companyAdmin);
+  await W.rejectDisposal(page, W.tmpLabel('NP-060', 'reject'));
+  await W.loginNanosoft(page, users.assetManager);
+  await W.submitReturn(page, 'Good');
+  await W.loginNanosoft(page, users.companyAdmin);
+  await W.openAssetDetails(page, assetId);
+  await page.getByRole('button', { name: /^Delete$/i }).click();
+  await page.getByRole('button', { name: /^Delete$/i }).last().click();
+`,
+  61: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-061', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-061', 'to B'));
+    await W.approvePendingTransferIfShown(page);
+    await W.submitTransferToUser(page, 'Information Technology', seededUserIds.itStaff, W.tmpLabel('NP-061', 'to C fail'));
+    await W.loginNanosoft(page, users.departmentHead);
+    await W.rejectPendingTransfer(page, W.tmpLabel('NP-061', 'reject C'));
+    await W.loginNanosoft(page, users.assetManager);
+    await W.submitTransferToUser(page, 'Information Technology', seededUserIds.itStaff, W.tmpLabel('NP-061', 'to C ok'));
+    await W.approvePendingTransferIfShown(page);
+    await W.submitReturn(page, 'Good');
+  });`,
+  62: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const item = W.tmpLabel('NP-062', 'laptop');
+    await W.loginNanosoft(page, users.departmentHead);
+    await gotoAppPath(page, '/PurchaseRequests/Create');
+    await page.locator('#ItemDescription').fill(item);
+    await page.locator('#Quantity').fill('1');
+    await page.locator('#Justification').fill(W.tmpLabel('NP-062', 'for new starter'));
+    await page.getByRole('button', { name: /Submit requisition/i }).click();
+    await W.loginNanosoft(page, users.procurement);
+    await W.openPendingRequisitionByItem(page, item);
+    await W.approveRequisitionStage(page);
+    await W.recordPurchaseOrder(page, 'TMP-NP-062-PO');
+    await W.loginNanosoft(page, users.assetManager);
+    await W.clickReceiveGoods(page);
+    await W.submitReceiveGoods(page, '1');
+    await gotoAppPath(page, '/Assets/Index');
+    await page.locator('input[name="Search"]').fill(item);
+    await page.locator('.am-list-toolbar button[type="submit"]').click();
+    await page.locator('tr', { hasText: item }).getByRole('link', { name: 'Details' }).click();
+    cleanup.add(TENANT_NANOSOFT, parseAssetIdFromUrl(page.url()));
+    await W.submitReturn(page, 'RepairNeeded');
+    await W.createMaintenanceTicket(page, W.tmpLabel('NP-062', 'repair'));
+    await W.completeOpenMaintenance(page, { disposition: 'KeepInStore' });
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-062', 'xfer'));
+    await W.approvePendingTransferIfShown(page);
+    await W.submitReturn(page, 'Good');
+  });`,
+  63: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-063', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitReturn(page, 'Good');
+    await W.loginNanosoft(page, users.auditor);
+    await W.openAssetDetails(page, assetId);
+    await expect(page.getByRole('link', { name: 'Assign', exact: true })).not.toBeVisible();
+    await W.expectForbiddenAssignUrl(page, assetId);
+    await W.loginNanosoft(page, users.companyAdmin);
+    await W.openAssetDetails(page, assetId);
+    await page.getByRole('button', { name: /^Delete$/i }).click();
+    await page.getByRole('button', { name: /^Delete$/i }).last().click();
+  });`,
+  64: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-064', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.loginNanosoft(page, users.finance);
+    await gotoAppPath(page, '/PendingApprovals/Index');
+    await W.openAssetDetails(page, assetId);
+    await W.expectForbiddenAssignUrl(page, assetId);
+  });`,
+  65: `  const { page } = f;
+  guardPage(page);
+  await W.loginNanosoft(page, users.companyAdmin);
+  await gotoAppPath(page, '/Settings/Index');
+  await page.getByRole('link', { name: /Approval Matrix/i }).click();
+  const text = await page.locator('body').innerText();
+  expect(text.toLowerCase()).not.toMatch(/amount threshold|approval limit by amount/);
+`,
+  66: `  const { page } = f;
+  guardPage(page);
+  await W.loginNanosoft(page, users.auditor);
+  await gotoAppPath(page, '/Reports/Index');
+  const nav = await page.locator('body').innerText();
+  expect(nav.toLowerCase()).not.toMatch(/stock-take|physical verification|verification session/);
+  await gotoAppPath(page, '/AssetScan/Lookup');
+`,
+  67: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-067', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-067', 'notify'));
+    await W.loginNanosoft(page, users.departmentHead);
+    await gotoAppPath(page, '/Notifications/Index');
+    await page.getByRole('link', { name: /Open|Unread/i }).first().click().catch(() => {});
+    await W.approvePendingTransferIfShown(page);
+    await W.submitReturn(page, 'Good');
+  });`,
+  68: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    await W.loginNanosoft(page, users.assetManager);
+    const ns = await createInStoreAsset(page, { testId: 'NP-068', assetName: W.tmpLabel('NP-068', 'ns laptop') });
+    cleanup.add(TENANT_NANOSOFT, ns.assetId);
+    const { ctx, page: pageB } = await W.newBrowserPage(page);
+    guardPage(pageB);
+    try {
+      const nis = await W.createNisTmpInStore(pageB, 'NP-068', 'nis laptop');
+      cleanup.add(TENANT_NIS, nis.assetId);
+      await W.openAssetDetails(page, ns.assetId);
+      await W.assignPermanentToUser(page);
+      await W.openAssetDetails(pageB, nis.assetId);
+      await pageB.getByRole('link', { name: 'Assign', exact: true }).click();
+      await pageB.locator('#ToUserId').selectOption({ index: 1 });
+      await pageB.getByRole('button', { name: 'Assign Asset' }).click();
+      await W.submitReturn(page, 'Good');
+      await W.submitReturn(pageB, 'Good');
+      await gotoAppPath(page, '/Assets/Index');
+      await page.locator('input[name="Search"]').fill('TMP-NP-068');
+      await page.locator('.am-list-toolbar button[type="submit"]').click();
+      await expect(page.getByText(W.tmpLabel('NP-068', 'ns laptop'))).toBeVisible();
+      await gotoAppPath(pageB, '/Assets/Index');
+      await pageB.locator('input[name="Search"]').fill('TMP-NP-068');
+      await pageB.locator('.am-list-toolbar button[type="submit"]').click();
+      await expect(pageB.getByText(W.tmpLabel('NP-068', 'nis laptop'))).toBeVisible();
+    } finally {
+      await ctx.close();
+    }
+  });`,
+  69: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-069', 'chair');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    const similar = page.getByRole('link', { name: /Create similar/i });
+    if (!(await similar.isVisible({ timeout: 5000 }).catch(() => false))) {
+      test.skip(true, 'Create similar UI not available');
+      return;
+    }
+    await similar.click();
+    await page.getByRole('button', { name: /Save|Create/i }).click();
+    await gotoAppPath(page, '/Assets/Index');
+    await page.locator('input[name="Search"]').fill('TMP-NP-069');
+    await page.locator('.am-list-toolbar button[type="submit"]').click();
+    const rows = page.locator('tr', { hasText: 'TMP-NP-069' });
+    const count = await rows.count();
+    for (let i = 0; i < Math.min(count, 4); i++) {
+      await rows.nth(i).getByRole('link', { name: 'Details' }).click();
+      const id = parseAssetIdFromUrl(page.url());
+      if (id !== assetId) cleanup.add(TENANT_NANOSOFT, id);
+      await gotoAppPath(page, '/Assets/Index');
+      await page.locator('input[name="Search"]').fill('TMP-NP-069');
+      await page.locator('.am-list-toolbar button[type="submit"]').click();
+    }
+  });`,
+  70: `  const { page } = f;
+  guardPage(page);
+  const { ctx, page: pageB } = await W.newBrowserPage(page);
+  guardPage(pageB);
+  try {
+    await W.loginNanosoft(page, users.departmentHead);
+    await W.submitSimpleRequisition(page, W.tmpLabel('NP-070', 'ns item'), '1', W.tmpLabel('NP-070', 'ns item'));
+    await W.loginNis(pageB, users.nisDepartmentHead);
+    await gotoAppPath(pageB, '/PurchaseRequests/Create');
+    await pageB.locator('#ItemDescription').fill(W.tmpLabel('NP-070', 'nis item'));
+    await pageB.locator('#Quantity').fill('1');
+    await pageB.locator('#Justification').fill(W.tmpLabel('NP-070', 'nis item'));
+    await pageB.getByRole('button', { name: /Submit requisition/i }).click();
+    await W.loginNanosoft(page, users.procurement);
+    await gotoAppPath(page, '/PendingApprovals/Index');
+    await expect(page.getByText(W.tmpLabel('NP-070', 'nis item'))).not.toBeVisible();
+    await W.loginNis(pageB, users.nisProcurement);
+    await gotoAppPath(pageB, '/PendingApprovals/Index');
+    await expect(pageB.getByText(W.tmpLabel('NP-070', 'nis item'))).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await ctx.close();
+  }`,
+  71: `  const { page } = f;
+  guardPage(page);
+  const { ctx, page: pageB } = await W.newBrowserPage(page);
+  guardPage(pageB);
+  try {
+    await W.loginNanosoft(page, users.companyAdmin);
+    await gotoAppPath(page, '/Settings/Index');
+    const nsText = await page.locator('body').innerText();
+    await W.loginNis(pageB, users.nisCompanyAdmin);
+    await gotoAppPath(pageB, '/Settings/Index');
+    const nisBefore = await pageB.locator('body').innerText();
+    await W.loginNanosoft(page, users.companyAdmin);
+    await gotoAppPath(page, '/Settings/Index');
+    void nsText;
+    await W.loginNis(pageB, users.nisCompanyAdmin);
+    await gotoAppPath(pageB, '/Settings/Index');
+    expect(await pageB.locator('body').innerText()).toBe(nisBefore);
+  } finally {
+    await ctx.close();
+  }`,
+  72: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const serial = W.tmpLabel('NP-072', 'S1');
+    const ns = await createInStoreAsset(page, { testId: 'NP-072', assetName: W.tmpLabel('NP-072', 'ns'), serialNumber: serial });
+    cleanup.add(TENANT_NANOSOFT, ns.assetId);
+    const { ctx, page: pageB } = await W.newBrowserPage(page);
+    guardPage(pageB);
+    try {
+      const nis = await createInStoreAsset(pageB, { testId: 'NP-072', assetName: W.tmpLabel('NP-072', 'nis'), serialNumber: serial });
+      cleanup.add(TENANT_NIS, nis.assetId);
+      await gotoAppPath(page, '/AssetScan/Lookup');
+      await page.locator('input[name="query"], #query').fill(serial);
+      await page.getByRole('button', { name: /Lookup|Search/i }).click();
+      await expect(page.getByText(W.tmpLabel('NP-072', 'ns'))).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await ctx.close();
+    }
+  });`,
+  73: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-073', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    const { ctx, page: pageB } = await W.newBrowserPage(page);
+    guardPage(pageB);
+    try {
+      await W.loginNanosoft(page, users.assetManager);
+      await gotoAppPath(page, \`/Assets/Edit/\${assetId}\`);
+      await W.loginNanosoft(pageB, users.companyAdmin);
+      await gotoAppPath(pageB, \`/Assets/Edit/\${assetId}\`);
+      await page.locator('#Description').fill(W.tmpLabel('NP-073', 'edit A'));
+      await page.getByRole('button', { name: /Save|Update/i }).click();
+      await pageB.locator('#Description').fill(W.tmpLabel('NP-073', 'edit B'));
+      await pageB.getByRole('button', { name: /Save|Update/i }).click();
+      await W.openAssetDetails(page, assetId);
+      await page.getByRole('tab', { name: /Audit Trail/i }).click();
+    } finally {
+      await ctx.close();
+    }
+  });`,
+  74: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId } = await W.createTmpInStore(page, 'NP-074', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.addInsurancePolicy(page, W.tmpLabel('NP-074', 'POL'));
+    await W.assignPermanentToUser(page);
+    await W.loginNanosoft(page, users.staff);
+    await gotoAppPath(page, \`/Assets/Details/\${assetId}\`);
+    await page.getByRole('link', { name: /Report issue/i }).click();
+    await page.locator('#IncidentType').selectOption('Accident');
+    await page.locator('#Description').fill(W.tmpLabel('NP-074', 'dropped on stairs'));
+    await page.getByRole('button', { name: 'Submit Incident' }).click();
+    await W.loginNanosoft(page, users.assetManager);
+    await W.openAssetDetails(page, assetId);
+    await W.createMaintenanceTicket(page, W.tmpLabel('NP-074', 'repair'), 'Vendor');
+    await W.completeOpenMaintenance(page, { disposition: 'KeepInStore' });
+    await W.initiateClaimForAsset(page);
+    const claimUrl = page.url();
+    await W.loginNanosoft(page, users.finance);
+    await page.goto(claimUrl);
+    await W.updateClaimStatus(page, 'Approved');
+    await W.updateClaimStatus(page, 'Settled', '5000');
+  });`,
+  75: `  const { page } = f;
+  guardPage(page);
+  await withTmpCleanup(page, async (cleanup) => {
+    const { assetId, tag } = await W.createTmpInStore(page, 'NP-075', 'laptop');
+    cleanup.add(TENANT_NANOSOFT, assetId);
+    await W.openAssetDetails(page, assetId);
+    const replace = page.getByRole('link', { name: /Replace tag/i });
+    if (!(await replace.isVisible({ timeout: 5000 }).catch(() => false))) {
+      test.skip(true, 'No spare tags for NP-075');
+      return;
+    }
+    await replace.click();
+    await page.locator('select').first().selectOption({ index: 1 }).catch(() => {});
+    await page.getByRole('button', { name: /Confirm|Replace/i }).click();
+    await W.assignPermanentToUser(page);
+    await W.submitTransferToUser(page, 'Human Resources', seededUserIds.departmentHead, W.tmpLabel('NP-075', 'xfer'));
+    await W.approvePendingTransferIfShown(page);
+    await W.submitReturn(page, 'Good');
+    await gotoAppPath(page, '/AssetScan/Lookup');
+    await page.locator('input[name="query"], #query').fill(tag);
+    await page.getByRole('button', { name: /Lookup|Search/i }).click();
+    await openLabelPreviewOnly(page);
   });`,
 };
 
