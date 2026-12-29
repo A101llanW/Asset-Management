@@ -1,4 +1,5 @@
-export const DEMO_PASSWORD = 'P@ssw0rd!';
+/** Injected in playwright.config.ts when unset (not stored here for static analysis). */
+export const DEMO_PASSWORD: string = (process.env.E2E_DEMO_PASSWORD ?? '').trim();
 
 export const users = {
   platformAdmin: { email: 'superadmin@asset.local', password: DEMO_PASSWORD },
@@ -7,10 +8,23 @@ export const users = {
   assetManager: { email: 'assetmanager@asset.local', password: DEMO_PASSWORD },
   departmentHead: { email: 'departmenthead@asset.local', password: DEMO_PASSWORD },
   procurement: { email: 'procurement@asset.local', password: DEMO_PASSWORD },
+  finance: { email: 'finance@asset.local', password: DEMO_PASSWORD },
   staff: { email: 'staff@asset.local', password: DEMO_PASSWORD },
   auditor: { email: 'auditor@asset.local', password: DEMO_PASSWORD },
+  itStaff: { email: 'itstaff@asset.local', password: DEMO_PASSWORD },
   demoBAdmin: { email: 'demo@asset.local', password: DEMO_PASSWORD },
   demoBStaff: { email: 'staff@demo-b.asset.local', password: DEMO_PASSWORD },
+  nisCompanyAdmin: { email: 'nis@asset.local', password: DEMO_PASSWORD },
+  nisAssetManager: { email: 'nis.assetmanager@asset.local', password: DEMO_PASSWORD },
+  nisDepartmentHead: { email: 'nis.departmenthead@asset.local', password: DEMO_PASSWORD },
+  nisProcurement: { email: 'nis.procurement@asset.local', password: DEMO_PASSWORD },
+  nisFinance: { email: 'nis.finance@asset.local', password: DEMO_PASSWORD },
+  nisStaff: { email: 'nis.staff@asset.local', password: DEMO_PASSWORD },
+  nisAuditor: { email: 'nis.auditor@asset.local', password: DEMO_PASSWORD },
+  nisTeacher2: { email: 'nis.teacher2@asset.local', password: DEMO_PASSWORD },
+  nisLibrarian: { email: 'nis.librarian@asset.local', password: DEMO_PASSWORD },
+  nisLabtech: { email: 'nis.labtech@asset.local', password: DEMO_PASSWORD },
+  nisBoarding: { email: 'nis.boarding@asset.local', password: DEMO_PASSWORD },
 } as const;
 
 export type DemoUser = (typeof users)[keyof typeof users];

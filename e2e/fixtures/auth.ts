@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import { users } from './users';
 
 
 
@@ -52,7 +53,7 @@ async function submitLoginForm(page: Page, credentials: Credentials): Promise<vo
 
   await page.getByLabel('Email').fill(credentials.email);
 
-  await page.locator('#Password').fill(credentials.password);
+  await page.getByLabel('Password').fill(credentials.password);
 
 
 
@@ -271,7 +272,7 @@ export async function configureApprovalStageByRole(
 
 export async function openAssetByTagAsSuperAdmin(page: Page, assetTag: string): Promise<number> {
 
-  await login(page, { email: 'nanosoft@asset.local', password: 'P@ssw0rd!' });
+  await login(page, users.companyAdmin);
 
   await openAssetByTag(page, assetTag);
 
