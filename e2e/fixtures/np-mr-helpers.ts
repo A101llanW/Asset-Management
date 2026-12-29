@@ -11,6 +11,8 @@ import type { DemoUser } from './users';
 export const TENANT_NANOSOFT = 'nanosoft';
 export const TENANT_NIS = 'nis';
 
+const ASSET_TAG_ON_DETAILS_RE = /[A-Z0-9]+-[A-Z0-9]+-\d+/i;
+
 export type NpMrFixtures = {
   page: Page;
   context?: import('@playwright/test').BrowserContext;
@@ -153,7 +155,7 @@ export async function createInStoreAsset(
   await expect(page.getByText(/Asset created|created successfully/i)).toBeVisible({ timeout: 30_000 });
   const assetId = parseAssetIdFromUrl(page.url());
   const tagBlock = await page.locator('text=Asset tag:').locator('..').textContent();
-  const tagMatch = tagBlock?.match(/[A-Z0-9]+-[A-Z0-9]+-\d+/i);
+  const tagMatch = tagBlock?.match(ASSET_TAG_ON_DETAILS_RE);
   const tag = tagMatch?.[0] ?? '';
   return { assetId, tag };
 }

@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import { users } from './users';
 
 
 
@@ -271,7 +272,7 @@ export async function configureApprovalStageByRole(
 
 export async function openAssetByTagAsSuperAdmin(page: Page, assetTag: string): Promise<number> {
 
-  await login(page, { email: 'nanosoft@asset.local', password: 'P@ssw0rd!' });
+  await login(page, users.companyAdmin);
 
   await openAssetByTag(page, assetTag);
 
