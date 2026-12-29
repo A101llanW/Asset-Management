@@ -1,12 +1,22 @@
 import { expect } from '@playwright/test';
 import type { NpMrFixtures } from '../../np-mr-helpers';
 import {
+  ASSET_REGISTER_HEADING_RE,
   AUTH_COOKIE_NAME_RE,
+  CAPTCHA_ERROR_RE,
   CHANGE_PASSWORD_URL_RE,
+  DASHBOARD_OR_MFA_URL_RE,
+  IMPERSONATION_TEXT_RE,
+  LOCKOUT_MESSAGE_RE,
   LOGIN_OR_SESSION_EXPIRED_RE,
   LOGIN_OR_SESSION_HIJACK_RE,
   LOGIN_OR_SESSION_INVALID_RE,
+  LOGIN_URL_RE,
+  MFA_INVALID_CODE_RE,
+  MFA_LOCKOUT_RE,
   MFA_URL_RE,
+  NANOSOFT_EMAIL_IN_BODY_RE,
+  NIS_TENANT_URL_RE,
 } from '../../text-patterns';
 import {
   createNanosoftTmp,
@@ -106,10 +116,13 @@ export async function mr028(f: NpMrFixtures): Promise<void> {
   const cookies = await page.context().cookies();
   const auth = cookies.find((c) => AUTH_COOKIE_NAME_RE.test(c.name));
   expect(auth, 'forms-auth cookie must exist for MR-028').toBeTruthy();
-  const tampered = auth!.value.slice(0, -1) + (auth!.value.slice(-1) === 'a' ? 'b' : 'a');
-  await page.context().addCookies([{ ...auth!, value: tampered }]);
+  if (!auth) {
+    throw new Error('auth cookie missing after assertion');
+  }
+  const tampered = auth.value.slice(0, -1) + (auth.value.slice(-1) === 'a' ? 'b' : 'a');
+  await page.context().addCookies([{ ...auth, value: tampered }]);
   await gotoAppPath(page, '/Assets/Index');
-  await expect(page).toHaveURL(/Login/i);
+  await expect(page).toHaveURL(LOGIN_URL_RE);
 }
 
 export async function mr029(f: NpMrFixtures): Promise<void> {
@@ -131,9 +144,9 @@ export async function mr030(f: NpMrFixtures): Promise<void> {
   await logout(page);
   await page.context().addCookies(cookies);
   await gotoAppPath(page, '/Account/ChangePassword');
-  await expect(page).toHaveURL(/Login/i);
+  await expect(page).toHaveURL(LOGIN_URL_RE);
   await gotoAppPath(page, '/Account/Profile');
-  await expect(page).toHaveURL(/Login/i);
+  await expect(page).toHaveURL(LOGIN_URL_RE);
 }
 
 export async function mr031(f: NpMrFixtures): Promise<void> {
@@ -143,7 +156,7 @@ export async function mr031(f: NpMrFixtures): Promise<void> {
   const cookies = await page.context().cookies();
   const browser = page.context().browser();
   if (!browser) {
-    return;
+    throw new Error('MR-031 needs a browser instance');
   }
   const alien = await browser.newContext({
     userAgent: 'MR-031-AlienBot/1.0 (Playwright probe)',
@@ -163,14 +176,17 @@ export async function mr032(f: NpMrFixtures): Promise<void> {
   const { ctx, page: nisPage } = await W.newBrowserPage(page);
   try {
     const platformSession = (await page.context().cookies()).find((c) => c.name === 'ASP.NET_SessionId');
-    expect(platformSession).toBeTruthy();
+    expect(platformSession, 'platform ASP.NET_SessionId required for MR-032').toBeTruthy();
     await loginNis(nisPage, users.nisCompanyAdmin);
-    await nisPage.context().addCookies([platformSession!]);
+    if (!platformSession) {
+      throw new Error('platformSession missing after assertion');
+    }
+    await nisPage.context().addCookies([platformSession]);
     await gotoAppPath(nisPage, '/Assets/Index');
-    await expect(nisPage.getByText(/impersonat/i)).not.toBeVisible();
+    await expect(nisPage.getByText(IMPERSONATION_TEXT_RE)).not.toBeVisible();
     await gotoAppPath(nisPage, '/Dashboard/Index');
-    await expect(nisPage).toHaveURL(/\/nis\//);
-    await expect(nisPage.getByText(/nanosoft@asset\.local/i)).not.toBeVisible();
+    await expect(nisPage).toHaveURL(NIS_TENANT_URL_RE);
+    await expect(nisPage.getByText(NANOSOFT_EMAIL_IN_BODY_RE)).not.toBeVisible();
   } finally {
     await ctx.close();
   }
@@ -183,14 +199,15 @@ export async function mr033(f: NpMrFixtures): Promise<void> {
   await page.getByLabel('Email').fill(users.staff.email);
   await page.getByLabel('Password').fill(users.staff.password);
   await page.getByRole('button', { name: 'Login' }).click();
-  await page.waitForURL(/Dashboard|ChangePassword|VerifyMfa|SetupMfa|Assets/i, { timeout: 30_000 });
+  await page.waitForURL(DASHBOARD_OR_MFA_URL_RE, { timeout: 30_000 });
   if (!CHANGE_PASSWORD_URL_RE.test(page.url())) {
     await gotoAppPath(page, '/Assets/Index');
-    await expect(page.getByRole('heading', { name: /Asset Register/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: ASSET_REGISTER_HEADING_RE })).toBeVisible();
     return;
   }
-  for (const path of ['/Assets/Index', '/Dashboard/Index', '/Users/Index', '/Reports/Index']) {
-    await gotoAppPath(page, path);
+  const blockedPaths = ['/Assets/Index', '/Dashboard/Index', '/Users/Index', '/Reports/Index'];
+  for (let i = 0; i < blockedPaths.length; i++) {
+    await gotoAppPath(page, blockedPaths[i]);
     await expect(page).toHaveURL(CHANGE_PASSWORD_URL_RE);
   }
 }
@@ -204,9 +221,9 @@ export async function mr034(f: NpMrFixtures): Promise<void> {
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).toHaveURL(MFA_URL_RE, { timeout: 30_000 });
   await gotoAppPath(page, '/Dashboard/Index');
-  await expect(page).toHaveURL(/Login/i);
+  await expect(page).toHaveURL(LOGIN_URL_RE);
   await gotoAppPath(page, '/Assets/Index');
-  await expect(page).toHaveURL(/Login/i);
+  await expect(page).toHaveURL(LOGIN_URL_RE);
   const cookies = await page.context().cookies();
   expect(cookies.some((c) => AUTH_COOKIE_NAME_RE.test(c.name))).toBeFalsy();
 }
@@ -224,10 +241,10 @@ export async function mr035(f: NpMrFixtures): Promise<void> {
   }
   await page.locator('#code').fill('111111');
   await page.getByRole('button', { name: /Verify and sign in/i }).click();
-  await expect(page.getByText(/invalid|incorrect|not valid/i)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(MFA_INVALID_CODE_RE)).toBeVisible({ timeout: 15_000 });
   await page.locator('#code').fill('111111');
   await page.getByRole('button', { name: /Verify and sign in/i }).click();
-  await expect(page.getByText(/invalid|incorrect|locked|too many/i)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(MFA_LOCKOUT_RE)).toBeVisible({ timeout: 15_000 });
 }
 
 export async function mr036(f: NpMrFixtures): Promise<void> {
@@ -239,15 +256,15 @@ export async function mr036(f: NpMrFixtures): Promise<void> {
     await page.getByLabel('Email').fill(users.staff.email);
     await page.getByLabel('Password').fill(users.staff.password);
     await page.getByRole('button', { name: 'Login' }).click();
-    await expect(page.getByText(/invalid security code|captcha/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(CAPTCHA_ERROR_RE)).toBeVisible({ timeout: 10_000 });
   }
-  for (let i = 0; i < 5; i++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     await page.goto(`${resolveAppOrigin()}/nanosoft/Account/Login`);
     await page.getByLabel('Email').fill(users.staff.email);
     await page.getByLabel('Password').fill(WRONG_LOGIN_PROBE);
     await page.getByRole('button', { name: 'Login' }).click();
   }
-  await expect(page.getByText(/locked|too many|failed attempt|invalid login/i)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(LOCKOUT_MESSAGE_RE)).toBeVisible({ timeout: 15_000 });
   await page.getByLabel('Email').fill(users.staff.email);
   await page.getByLabel('Password').fill(users.staff.password);
   await page.getByRole('button', { name: 'Login' }).click();

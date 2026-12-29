@@ -7,6 +7,7 @@ import {
 } from './auth';
 import { attachBlockedUrlGuard, tenantUrl } from './app-url';
 import type { DemoUser } from './users';
+import { LABEL_PREVIEW_SHEET, PRINT_LABEL_BUTTON_RE, PRINT_TO_ZEBRA_RE } from './text-patterns';
 
 export const TENANT_NANOSOFT = 'nanosoft';
 export const TENANT_NIS = 'nis';
@@ -174,14 +175,14 @@ export async function archiveAssetOnDetails(page: Page): Promise<void> {
 
 /** Open label preview (Details header button → modal) without clicking any print action. */
 export async function openLabelPreviewOnly(page: Page): Promise<void> {
-  const openPreview = page.getByRole('button', { name: /^Print label$/i }).first();
+  const openPreview = page.getByRole('button', { name: PRINT_LABEL_BUTTON_RE }).first();
   await expect(openPreview).toBeVisible({ timeout: 10_000 });
   await openPreview.click();
   const modal = page.locator('#assetQrLabelModal');
   await expect(modal).toBeVisible({ timeout: 10_000 });
-  await expect(modal.locator('.am-asset-label-sheet')).toBeVisible({ timeout: 15_000 });
-  await expect(modal.getByRole('button', { name: /Print to Zebra/i })).toBeVisible();
-  await expect(modal.getByRole('button', { name: /^Print label$/i })).toBeVisible();
+  await expect(modal.locator(LABEL_PREVIEW_SHEET)).toBeVisible({ timeout: 15_000 });
+  await expect(modal.getByRole('button', { name: PRINT_TO_ZEBRA_RE })).toBeVisible();
+  await expect(modal.getByRole('button', { name: PRINT_LABEL_BUTTON_RE })).toBeVisible();
   await modal.getByRole('button', { name: 'Close' }).click();
 }
 

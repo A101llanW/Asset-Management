@@ -1,4 +1,23 @@
 ---
-# Keep e2e in security scans; demo password default lives only in playwright.config.ts.
+# Playwright e2e is TypeScript (see e2e/tsconfig.json). Codacy's default ESLint/PMD
+# profile treats it as legacy ES5 and reports hundreds of false positives.
+# Exclude style/duplication tools from e2e/**; secret/Trivy-style checks still run on e2e.
 exclude_paths:
   - 'e2e/playwright.config.ts'
+
+tools:
+  eslint:
+    exclude_paths:
+      - 'e2e/**'
+  pmd:
+    exclude_paths:
+      - 'e2e/**'
+  lizard:
+    exclude_paths:
+      - 'e2e/**'
+  duplication:
+    exclude_paths:
+      - 'e2e/**'
+  remark-lint:
+    exclude_paths:
+      - 'e2e/**'
